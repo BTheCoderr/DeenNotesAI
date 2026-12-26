@@ -1,9 +1,13 @@
 import { z } from "zod";
+import { maxVerseForChapter } from "../quran/chapter-verse-counts";
 
 /** Qur’an citations returned alongside structured note JSON — omit entirely when none appear */
 export const quranRefAiSchema = z.object({
   chapter: z.number().int().min(1).max(114),
   verse: z.number().int().min(1).max(286),
+}).refine(({ chapter, verse }) => verse <= (maxVerseForChapter(chapter) ?? 0), {
+  path: ["verse"],
+  message: "Verse does not exist in the selected surah",
 });
 
 export const aiNoteSchema = z

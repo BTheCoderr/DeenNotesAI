@@ -1,5 +1,5 @@
 import { Audio } from "expo-av";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Alert, Platform } from "react-native";
 
 import { captureAppIssue } from "../lib/sentry/mobile";
@@ -11,6 +11,7 @@ export type KhutbahRecorderPhase = "idle" | "recording" | "paused";
  */
 export function useKhutbahRecorder(): {
   phase: KhutbahRecorderPhase;
+  starting: boolean;
   elapsedMs: number;
   permissionDenied: boolean;
   start: () => Promise<void>;
@@ -20,12 +21,25 @@ export function useKhutbahRecorder(): {
   discard: () => Promise<void>;
   supportsPauseResume: boolean;
 } {
+  const startingRef = useRef(false);
+  const mountedRef = useRef(true);
   const recordingRef = useRef<Audio.Recording | null>(null);
+  const [starting, setStarting] = useState(false);
   const [phase, setPhase] = useState<KhutbahRecorderPhase>("idle");
   const [elapsedMs, setElapsedMs] = useState(0);
   const [permissionDenied, setPermissionDenied] = useState(false);
 
   const supportsPauseResume = Platform.OS === "android";
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      const rec = recordingRef.current;
+      recordingRef.current = null;
+      if (rec) void rec.stopAndUnloadAsync().catch(() => {});
+    };
+  }, []);
 
   const discard = useCallback(async () => {
     const rec = recordingRef.current;
@@ -42,39 +56,48 @@ export function useKhutbahRecorder(): {
   }, []);
 
   const start = useCallback(async () => {
+    if (recordingRef.current || startingRef.current) return;
+    startingRef.current = true;
+    setStarting(true);
     setPermissionDenied(false);
-    const perm = await Audio.requestPermissionsAsync();
-    if (!perm.granted) {
-      setPermissionDenied(true);
-      return;
-    }
-
-    await Audio.setAudioModeAsync({
-      allowsRecordingIOS: true,
-      playsInSilentModeIOS: true,
-      staysActiveInBackground: false,
-    });
-
-    if (recordingRef.current) return;
-
     try {
+      const perm = await Audio.requestPermissionsAsync();
+      if (!mountedRef.current) return;
+      if (!perm.granted) {
+        setPermissionDenied(true);
+        return;
+      }
+      await Audio.setAudioModeAsync({
+        allowsRecordingIOS: true,
+        playsInSilentModeIOS: true,
+        staysActiveInBackground: false,
+      });
+      if (!mountedRef.current) return;
       const { recording } = await Audio.Recording.createAsync(
         Audio.RecordingOptionsPresets.HIGH_QUALITY,
         (status) => {
-          if (!status.isRecording) return;
+          if (!mountedRef.current || !status.isRecording) return;
           if (typeof status.durationMillis === "number") {
             setElapsedMs(status.durationMillis);
           }
         },
         280,
       );
+      if (!mountedRef.current) {
+        await recording.stopAndUnloadAsync().catch(() => {});
+        return;
+      }
       recordingRef.current = recording;
       setElapsedMs(0);
       setPhase("recording");
     } catch (err) {
+      if (!mountedRef.current) return;
       captureAppIssue("khutbah_record_start", err);
       Alert.alert("Could not start", "Microphone recording failed to start. Try again briefly.");
       await discard();
+    } finally {
+      startingRef.current = false;
+      if (mountedRef.current) setStarting(false);
     }
   }, [discard]);
 
@@ -130,6 +153,7 @@ export function useKhutbahRecorder(): {
 
   return {
     phase,
+    starting,
     elapsedMs,
     permissionDenied,
     start,

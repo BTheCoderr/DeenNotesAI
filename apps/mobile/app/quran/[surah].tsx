@@ -165,6 +165,7 @@ function QuranReaderRouteInner() {
 
   return (
     <QuranSurahReader
+      key={`${chapterId}:${ayahStartQ ?? ""}:${ayahEndQ ?? ""}:${readingModeParsed ?? ""}`}
       chapterId={chapterId}
       chapterMeta={chapterMeta ?? null}
       effectivePayload={effectiveVersesPayload}

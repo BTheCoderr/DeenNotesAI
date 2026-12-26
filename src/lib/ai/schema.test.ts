@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { parseModelJson } from "./parse-json";
-import { aiNoteSchema } from "./schema";
+import { aiNoteSchema, quranRefAiSchema } from "./schema";
 
 const validPayload = {
   title: "Patience after a long week",
@@ -37,6 +37,20 @@ describe("aiNoteSchema", () => {
       quran_refs: [{ chapter: 2, verse: 255 }],
     });
     expect(parsed.quran_refs?.[0]).toEqual({ chapter: 2, verse: 255 });
+  });
+});
+
+describe("Quran citation bounds", () => {
+  it("rejects nonexistent and malformed ayah references", () => {
+    for (const ref of [{ chapter: 108, verse: 99 }, { chapter: 1, verse: 8 }, { chapter: 114, verse: 7 }, { chapter: 0, verse: 1 }, { chapter: 2, verse: 0 }, { chapter: 2, verse: 1.5 }]) {
+      expect(quranRefAiSchema.safeParse(ref).success).toBe(false);
+    }
+    expect(aiNoteSchema.safeParse({ ...validPayload, quran_refs: [{ chapter: 108, verse: 99 }] }).success).toBe(false);
+  });
+  it("accepts valid chapter-specific boundaries", () => {
+    for (const ref of [{ chapter: 108, verse: 3 }, { chapter: 1, verse: 7 }, { chapter: 2, verse: 286 }, { chapter: 114, verse: 6 }]) {
+      expect(quranRefAiSchema.safeParse(ref).success).toBe(true);
+    }
   });
 });
 

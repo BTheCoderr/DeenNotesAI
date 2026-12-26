@@ -33,27 +33,6 @@ import {
   stone,
 } from "../../src/theme";
 
-const BAR_HEIGHTS = [5, 9, 14, 7, 16, 10, 6, 12, 8, 11, 6, 13, 9, 7];
-
-function WaveformPlaceholder({ active }: { active: boolean }) {
-  return (
-    <View style={styles.waveRow} accessibilityLabel="Waveform placeholder">
-      {BAR_HEIGHTS.map((h, i) => (
-        <View
-          key={`wave-${i}-${h}`}
-          style={[
-            styles.waveBar,
-            {
-              height: h,
-              opacity: active ? 0.4 : 0.14,
-            },
-          ]}
-        />
-      ))}
-    </View>
-  );
-}
-
 function KhutbahRecordingSessionScreen() {
   const router = useRouter();
   const navigation = useNavigation();
@@ -61,6 +40,7 @@ function KhutbahRecordingSessionScreen() {
   const { canSaveRecordings } = usePremiumFeatureFlags();
   const {
     phase,
+    starting,
     elapsedMs,
     permissionDenied,
     start,
@@ -81,6 +61,7 @@ function KhutbahRecordingSessionScreen() {
 
   useEffect(() => {
     const sub = navigation.addListener("beforeRemove", (e) => {
+      if (starting) { e.preventDefault(); return; }
       if (phase === "idle") return;
       e.preventDefault();
       const leave = e.data?.action;
@@ -103,7 +84,7 @@ function KhutbahRecordingSessionScreen() {
       );
     });
     return sub;
-  }, [navigation, phase, discard]);
+  }, [navigation, phase, discard, starting]);
 
   const onStopAndSave = useCallback(async () => {
     if (phase === "idle") return;
@@ -160,8 +141,7 @@ function KhutbahRecordingSessionScreen() {
           <Text style={styles.overline}>DeenNotes Plus</Text>
           <Text style={styles.title}>Khutbah recording</Text>
           <Text style={styles.lead}>
-            Local-first khutbah capture and crafting stays with subscribers so we can steward storage, transcripts, and
-            privacy thoughtfully.
+            Local khutbah audio capture is available with DeenNotes Plus.
           </Text>
           <Pressable style={styles.primary} onPress={() => premium.openPaywall("khutbah_recording")}>
             <Text style={styles.primaryTxt}>Explore Plus calmly</Text>
@@ -178,11 +158,15 @@ function KhutbahRecordingSessionScreen() {
     <SafeAreaView style={styles.safe} edges={["top", "bottom", "left", "right"]}>
       <View style={styles.inner}>
         <Text style={styles.overline}>Local only</Text>
-        <Text style={styles.title}>Listen, then save</Text>
+        <Text style={styles.title}>Khutbah Studio</Text>
+        <Text style={styles.lead}>Record only with permission. Audio stays on this device unless you choose to share it.</Text>
         <Text style={styles.lead}>{hint}</Text>
 
         <View style={styles.card}>
-          <WaveformPlaceholder active={phase === "recording"} />
+          <View style={styles.statusRow}>
+            <View style={[styles.statusDot, phase === "recording" && { backgroundColor: emerald }]} />
+            <Text style={styles.lead}>{phase === "recording" ? "Recording" : phase === "paused" ? "Paused" : "Ready to record"}</Text>
+          </View>
           <Text style={styles.timer} accessibilityLabel="Elapsed recording time">
             {formatDurationShort(elapsedMs)}
           </Text>
@@ -192,11 +176,11 @@ function KhutbahRecordingSessionScreen() {
           <Pressable
             style={styles.primary}
             onPress={() => void start()}
-            disabled={saving}
+            disabled={saving || starting}
             accessibilityRole="button"
             accessibilityLabel="Start recording"
           >
-            <Text style={styles.primaryTxt}>Begin capture</Text>
+            <Text style={styles.primaryTxt}>{starting ? "Preparing microphone…" : "Begin capture"}</Text>
           </Pressable>
         ) : (
           <View style={styles.row}>
@@ -238,7 +222,7 @@ function KhutbahRecordingSessionScreen() {
             <Text style={styles.ghostTxt}>Discard</Text>
           </Pressable>
         ) : (
-          <Pressable style={styles.ghost} onPress={() => safeBack(router, navigation, "/(tabs)")}>
+          <Pressable style={styles.ghost} disabled={starting} onPress={() => safeBack(router, navigation, "/(tabs)")}>
             <Text style={styles.ghostTxt}>Close</Text>
           </Pressable>
         )}
@@ -281,20 +265,10 @@ const styles = StyleSheet.create({
     gap: spacing.lg,
     alignItems: "center",
   },
-  waveRow: {
-    flexDirection: "row",
-    alignItems: "flex-end",
-    justifyContent: "center",
-    gap: 5,
-    height: 40,
-  },
-  waveBar: {
-    width: 4,
-    borderRadius: 2,
-    backgroundColor: ink,
-  },
+  statusRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
+  statusDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: muted },
   timer: {
-    fontSize: 36,
+    fontSize: 52,
     fontVariant: ["tabular-nums"],
     color: ink,
     fontWeight: "600",

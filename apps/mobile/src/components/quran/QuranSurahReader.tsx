@@ -9,6 +9,7 @@ import {
 } from "react";
 import {
   Animated,
+  Modal,
   NativeScrollEvent,
   NativeSyntheticEvent,
   Pressable,
@@ -70,7 +71,7 @@ type Props = {
   readingModeLabel?: string | null;
 };
 
-/** Scroll + verse UI for one surah. Immersion, prefetch, playback controls. Auto-scroll anchor prep: refs on ScrollView — parent passes initialResumeAyah. */
+/** Scroll + verse UI for one surah. Immersion, prefetch, playback controls. Restores the saved verse after native layout. */
 export function QuranSurahReader({
   chapterId,
   chapterMeta,
@@ -88,6 +89,12 @@ export function QuranSurahReader({
 }: Props) {
   const router = useRouter();
   const navigation = useNavigation();
+  const scrollRef = useRef<ScrollView>(null);
+  const verseOffsets = useRef(new Map<number, number>());
+  const versesTop = useRef<number | null>(null);
+  const userScrolled = useRef(false);
+  const restored = useRef(false);
+  const [selectedVerse, setSelectedVerse] = useState<VerseDto | null>(null);
   const hideTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const headerOpacity = useRef(new Animated.Value(1)).current;
 
@@ -156,21 +163,21 @@ export function QuranSurahReader({
   const verseCountFull = chapterMeta?.versesCount ?? effectivePayload?.verses?.length ?? 0;
 
   const resumeAyah = useMemo(() => {
-    if (!effectivePayload?.verses?.length) return null;
-    const max = effectivePayload.verses.length;
-    const defaultStart = ayahRange?.start ?? 1;
-    const raw = initialResumeAyah ?? defaultStart;
-    let r = Math.max(1, Math.min(max, raw));
-    if (ayahRange) {
-      const lo = Math.max(1, ayahRange.start);
-      const hi =
-        ayahRange.end != null && Number.isFinite(ayahRange.end)
-          ? Math.min(max, ayahRange.end as number)
-          : max;
-      r = Math.max(lo, Math.min(hi, r));
-    }
-    return r;
-  }, [effectivePayload?.verses, initialResumeAyah, ayahRange]);
+    if (!versesView.length) return null;
+    const raw = initialResumeAyah ?? ayahRange?.start ?? versesView[0].verseNumber;
+    return versesView.find((v) => v.verseNumber >= raw)?.verseNumber ?? versesView[versesView.length - 1].verseNumber;
+  }, [versesView, initialResumeAyah, ayahRange]);
+
+  const jumpToSaved = useCallback((explicit = false) => {
+    if (!initialResumeAyah || resumeAyah == null || resumeAyah === versesView[0]?.verseNumber) return;
+    if (!explicit && (restored.current || userScrolled.current)) return;
+    const offset = verseOffsets.current.get(resumeAyah);
+    if (offset == null || versesTop.current == null || !scrollRef.current) return;
+    restored.current = true;
+    scrollRef.current.scrollTo({ y: Math.max(0, versesTop.current + offset - spacing.sm), animated: explicit });
+  }, [initialResumeAyah, resumeAyah, versesView]);
+
+  useEffect(() => { jumpToSaved(); }, [jumpToSaved]);
 
   const verseCount = verseCountFull;
 
@@ -303,7 +310,7 @@ export function QuranSurahReader({
   }
 
   const renderVerse = (v: VerseDto, index: number) => (
-    <View key={v.verseKey} collapsable={false}>
+    <View key={v.verseKey} collapsable={false} onLayout={(e) => { verseOffsets.current.set(v.verseNumber, e.nativeEvent.layout.y); jumpToSaved(); }}>
       <Pressable
         onPress={() => {
           void writeContinueReading({ surahId: chapterId, ayah: v.verseNumber });
@@ -348,15 +355,7 @@ export function QuranSurahReader({
         <View style={styles.rowActions}>
           <Pressable
             style={styles.secondaryAyah}
-            onPress={() =>
-              router.push({
-                pathname: "/compose/quran_reflection",
-                params: {
-                  surah: String(chapterId),
-                  ayah: String(v.verseNumber),
-                },
-              })
-            }
+            onPress={() => setSelectedVerse(v)}
           >
             <Text style={styles.secondaryAyahTxt}>Reflect on this</Text>
           </Pressable>
@@ -409,6 +408,8 @@ export function QuranSurahReader({
   return (
     <SafeAreaView style={styles.safe} edges={immersive ? ["left", "right"] : ["bottom", "left", "right"]}>
       <ScrollView
+        ref={scrollRef}
+        onScrollBeginDrag={() => { userScrolled.current = true; }}
         contentContainerStyle={[
           styles.pad,
           immersive && { paddingTop: spacing.lg, paddingHorizontal: spacing.lg + 4 },
@@ -439,6 +440,11 @@ export function QuranSurahReader({
           {readingModeLabel ? <Text style={styles.modeBadge}>{readingModeLabel}</Text> : null}
           {approxJuz != null ? (
             <Text style={styles.juzHint}>Approx. Juz {approxJuz} — for Ramadan continuity later.</Text>
+          ) : null}
+          {initialResumeAyah != null && resumeAyah != null && resumeAyah !== versesView[0]?.verseNumber ? (
+            <Pressable accessibilityRole="button" style={styles.imlToggle} onPress={() => jumpToSaved(true)}>
+              <Text style={styles.imlToggleTxt}>Return to ayah {resumeAyah}</Text>
+            </Pressable>
           ) : null}
           {hasAnyImlaei ? (
             <Pressable
@@ -476,7 +482,7 @@ export function QuranSurahReader({
           {wifiOnly ? <Text style={styles.wifiNote}>Wi‑Fi only downloads are on in settings.</Text> : null}
         </View>
 
-        <View style={styles.verses}>
+        <View style={styles.verses} onLayout={(e) => { versesTop.current = e.nativeEvent.layout.y; jumpToSaved(); }}>
           {showOfflineRibbon ? (
             <Text style={styles.offlineRibbon}>
               {versesHadError
@@ -491,12 +497,42 @@ export function QuranSurahReader({
           <Text style={styles.backTxt}>Back to list</Text>
         </Pressable>
       </ScrollView>
+      <Modal visible={selectedVerse !== null} transparent animationType="slide" onRequestClose={() => setSelectedVerse(null)}>
+        <View style={styles.sheetBackdrop}>
+          <Pressable style={StyleSheet.absoluteFill} onPress={() => setSelectedVerse(null)} accessibilityLabel="Close reflection preview" />
+          <View style={styles.sheet} accessibilityViewIsModal>
+            <View style={styles.headerRow}>
+              <Text style={styles.h1}>Ayah reflection</Text>
+              <Pressable accessibilityRole="button" onPress={() => setSelectedVerse(null)} style={styles.backGhost}><Text style={styles.backGhostTxt}>Close</Text></Pressable>
+            </View>
+            {selectedVerse ? (
+              <>
+                <Text style={styles.ayahNum}>{chapterId}:{selectedVerse.verseNumber} · {chapterMeta?.nameSimple ?? "Quran"}</Text>
+                <ScrollView style={{ maxHeight: 280 }} contentContainerStyle={{ gap: spacing.md }}>
+                  <Text style={[styles.uth, styles.uthImmersive, styles.arabicWrap]}>{selectedVerse.textUthmani}</Text>
+                  {selectedVerse.translations[0]?.text ? <Text style={styles.trans}>{selectedVerse.translations[0].text}</Text> : null}
+                  {selectedVerse.translations[0]?.resourceName ? <Text style={styles.bodyMuted}>{selectedVerse.translations[0].resourceName}</Text> : null}
+                </ScrollView>
+                <Pressable accessibilityRole="button" style={[styles.playAyah, { alignItems: "center", minHeight: 44, justifyContent: "center" }]} onPress={() => {
+                  const ayah = selectedVerse.verseNumber;
+                  setSelectedVerse(null);
+                  router.push({ pathname: "/compose/quran_reflection", params: { surah: String(chapterId), ayah: String(ayah) } });
+                }}>
+                  <Text style={styles.playAyahTxt}>Continue to reflection</Text>
+                </Pressable>
+              </>
+            ) : null}
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: stone },
+  sheetBackdrop: { flex: 1, justifyContent: "flex-end", backgroundColor: "rgba(0,0,0,0.35)" },
+  sheet: { backgroundColor: cardBg, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: spacing.xl, paddingBottom: 48, gap: spacing.md },
   pad: { padding: spacing.xl, paddingBottom: 48, gap: spacing.md },
   h1: {
     fontFamily: fontSerifHeading,
@@ -594,26 +630,26 @@ const styles = StyleSheet.create({
   ayahNum: { fontSize: fontSizes.xs, fontWeight: "800", color: bronze },
   ayahNumDim: { fontSize: fontSizes.xs, fontWeight: "600", color: muted },
   uth: {
-    fontSize: fontSizes.lg,
+    fontSize: 26,
     color: ink,
     textAlign: "right",
     writingDirection: "rtl",
-    lineHeight: 32,
+    lineHeight: 44,
   },
   uthImmersive: {
-    fontSize: 26,
-    lineHeight: 42,
+    fontSize: 30,
+    lineHeight: 50,
   },
   arabicWrap: {
     flexShrink: 1,
     width: "100%",
   },
   imlaei: {
-    fontSize: fontSizes.sm,
-    color: bronze,
-    lineHeight: 22,
-    textAlign: "left",
-    fontStyle: "italic",
+    fontSize: 20,
+    color: muted,
+    lineHeight: 34,
+    textAlign: "right",
+    writingDirection: "rtl",
   },
   trans: {
     fontSize: fontSizes.md,

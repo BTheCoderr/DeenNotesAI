@@ -28,73 +28,133 @@ export function KhutbahPlayer({ uri, durationMillis, caption }: Props) {
   const [duration, setDuration] = useState(durationMillis);
   const [playing, setPlaying] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [ready, setReady] = useState(false);
+  const [error, setError] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [trackWidth, setTrackWidth] = useState(1);
-
-  const onStatusUpdate = useCallback((s: AVPlaybackStatus) => {
-    if (!s.isLoaded) return;
-    setPositionMs(s.positionMillis ?? 0);
-    if (typeof s.durationMillis === "number" && s.durationMillis > 0) {
-      setDuration(s.durationMillis);
-    }
-    setPlaying(s.isPlaying ?? false);
-  }, []);
+  const operationRef = useRef(false);
 
   useEffect(() => {
     let cancelled = false;
-    void (async () => {
-      await Audio.setAudioModeAsync({
-        allowsRecordingIOS: false,
-        playsInSilentModeIOS: true,
-      });
-      const { sound } = await Audio.Sound.createAsync({ uri }, { shouldPlay: false }, onStatusUpdate);
-      if (cancelled) {
-        await sound.unloadAsync();
+    let activeSound: Audio.Sound | null = null;
+    setPositionMs(0);
+    setDuration(durationMillis);
+    setPlaying(false);
+    setReady(false);
+    setError(false);
+    setBusy(false);
+    operationRef.current = false;
+
+    const onStatusUpdate = (s: AVPlaybackStatus) => {
+      if (cancelled) return;
+      if (!s.isLoaded) {
+        setReady(false);
+        setPlaying(false);
+        if (s.error) setError(true);
         return;
       }
-      soundRef.current = sound;
+      setPositionMs(s.positionMillis ?? 0);
+      if (typeof s.durationMillis === "number" && s.durationMillis > 0) setDuration(s.durationMillis);
+      setPlaying(s.isPlaying);
+    };
+
+    void (async () => {
+      try {
+        await Audio.setAudioModeAsync({ allowsRecordingIOS: false, playsInSilentModeIOS: true });
+        if (cancelled) return;
+        const { sound, status } = await Audio.Sound.createAsync({ uri }, { shouldPlay: false }, onStatusUpdate);
+        activeSound = sound;
+        if (cancelled) {
+          await sound.unloadAsync().catch(() => {});
+          return;
+        }
+        if (!status.isLoaded) {
+          setError(true);
+          await sound.unloadAsync().catch(() => {});
+          activeSound = null;
+          return;
+        }
+        soundRef.current = sound;
+        onStatusUpdate(status);
+        setReady(true);
+      } catch {
+        if (!cancelled) {
+          setReady(false);
+          setError(true);
+        }
+      }
     })();
+
     return () => {
       cancelled = true;
-      void soundRef.current?.unloadAsync();
-      soundRef.current = null;
+      if (soundRef.current === activeSound) soundRef.current = null;
+      if (activeSound) void activeSound.unloadAsync().catch(() => {});
     };
-  }, [uri, onStatusUpdate]);
+  }, [uri, durationMillis, attempt]);
 
-  async function togglePlay() {
-    const s = soundRef.current;
-    if (!s || busy) return;
+  const perform = useCallback(async (action: (sound: Audio.Sound) => Promise<unknown>) => {
+    const sound = soundRef.current;
+    if (!sound || operationRef.current) return;
+    operationRef.current = true;
     setBusy(true);
     try {
-      const st = await s.getStatusAsync();
-      if (st.isLoaded && st.isPlaying) await s.pauseAsync();
-      else await s.playAsync();
+      await action(sound);
+    } catch {
+      if (soundRef.current === sound) {
+        setError(true);
+        setReady(false);
+        setPlaying(false);
+      }
     } finally {
-      setBusy(false);
+      if (soundRef.current === sound) {
+        operationRef.current = false;
+        setBusy(false);
+      }
     }
+  }, []);
+
+  function togglePlay() {
+    return perform(async (sound) => {
+      const status = await sound.getStatusAsync();
+      if (!status.isLoaded) throw new Error("Recording unavailable");
+      if (status.isPlaying) await sound.pauseAsync();
+      else {
+        if (status.didJustFinish || (status.durationMillis != null && status.positionMillis >= status.durationMillis)) {
+          await sound.setPositionAsync(0);
+        }
+        await sound.playAsync();
+      }
+    });
   }
 
-  async function seekToRatio(ratio: number) {
-    const s = soundRef.current;
-    if (!s || duration <= 0) return;
-    const clamped = Math.max(0, Math.min(1, ratio));
-    const nextMs = clamped * duration;
-    await s.setPositionAsync(nextMs);
+  function seekToRatio(ratio: number) {
+    if (duration <= 0 || !Number.isFinite(ratio)) return;
+    return perform((sound) => sound.setPositionAsync(Math.round(Math.max(0, Math.min(1, ratio)) * duration)));
   }
 
-  async function skip(deltaMs: number) {
-    const s = soundRef.current;
-    if (!s || duration <= 0) return;
-    const next = Math.max(0, Math.min(duration, positionMs + deltaMs));
-    await s.setPositionAsync(next);
+  function skip(deltaMs: number) {
+    if (duration <= 0) return;
+    return perform(async (sound) => {
+      const status = await sound.getStatusAsync();
+      if (!status.isLoaded) throw new Error("Recording unavailable");
+      await sound.setPositionAsync(Math.max(0, Math.min(duration, status.positionMillis + deltaMs)));
+    });
   }
 
-  const progress = duration > 0 ? positionMs / duration : 0;
+  const progress = duration > 0 ? Math.max(0, Math.min(1, positionMs / duration)) : 0;
+  const disabled = !ready || busy || error;
 
   return (
     <View style={styles.card}>
       {caption ? <Text style={styles.caption}>{caption}</Text> : null}
+      {error ? (
+        <View style={{ gap: spacing.sm }}>
+          <Text accessibilityRole="alert" style={styles.caption}>This recording could not be played. Its audio file might be missing or unavailable. Your saved note has not been deleted.</Text>
+          <Pressable accessibilityRole="button" style={styles.ghostSkip} onPress={() => setAttempt((value) => value + 1)}><Text style={styles.ghostSkipTxt}>Retry audio</Text></Pressable>
+        </View>
+      ) : !ready ? <Text style={styles.caption}>Loading recording…</Text> : null}
       <View style={styles.row}>
-        <Pressable style={styles.mainBtn} onPress={() => void togglePlay()} disabled={busy}>
+        <Pressable style={[styles.mainBtn, disabled && { opacity: 0.5 }]} accessibilityRole="button" onPress={() => void togglePlay()} disabled={disabled}>
           <Text style={styles.mainBtnTxt}>{playing ? "Pause" : "Play"}</Text>
         </Pressable>
         <Text style={styles.time}>
@@ -105,6 +165,11 @@ export function KhutbahPlayer({ uri, durationMillis, caption }: Props) {
       <Pressable
         onLayout={(e: LayoutChangeEvent) => setTrackWidth(Math.max(1, e.nativeEvent.layout.width))}
         style={styles.trackWrap}
+        disabled={disabled}
+        accessibilityState={{ disabled }}
+        accessibilityValue={{ min: 0, max: 100, now: Math.round(progress * 100) }}
+        accessibilityActions={[{ name: "increment" }, { name: "decrement" }]}
+        onAccessibilityAction={(e) => { if (!disabled) void skip(e.nativeEvent.actionName === "increment" ? 15000 : -15000); }}
         onPress={(evt) => {
           const x = evt.nativeEvent.locationX;
           void seekToRatio(x / trackWidth);
@@ -112,16 +177,16 @@ export function KhutbahPlayer({ uri, durationMillis, caption }: Props) {
         accessibilityRole="adjustable"
         accessibilityLabel="Seek recording"
       >
-        <View style={styles.track}>
+        <View style={styles.track} pointerEvents="none">
           <View style={[styles.trackFill, { width: `${progress * 100}%` }]} />
         </View>
       </Pressable>
 
       <View style={styles.skipRow}>
-        <Pressable style={styles.ghostSkip} onPress={() => void skip(-15_000)}>
+        <Pressable style={styles.ghostSkip} disabled={disabled} accessibilityRole="button" accessibilityLabel="Back 15 seconds" onPress={() => void skip(-15_000)}>
           <Text style={styles.ghostSkipTxt}>−15s</Text>
         </Pressable>
-        <Pressable style={styles.ghostSkip} onPress={() => void skip(15_000)}>
+        <Pressable style={styles.ghostSkip} disabled={disabled} accessibilityRole="button" accessibilityLabel="Forward 15 seconds" onPress={() => void skip(15_000)}>
           <Text style={styles.ghostSkipTxt}>+15s</Text>
         </Pressable>
       </View>
