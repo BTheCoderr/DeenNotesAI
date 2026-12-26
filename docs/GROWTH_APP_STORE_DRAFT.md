@@ -3,8 +3,8 @@
 Working draft, not submitted. Confirm feature behavior on TestFlight and check Apple field limits and localized search demand before release. Keep the app identity intact and avoid promising untested functionality.
 
 ## Candidate metadata (US English)
-- Name (28 characters): DeenNotes: Muslim Daily Guide
-- Subtitle (27 characters): Quran, Salah & Daily Planner
+- Name (29 characters): DeenNotes: Muslim Daily Guide
+- Subtitle (28 characters): Quran, Salah & Daily Planner
 - Promotional text: Make room for Quran reading, prayer planning and personal reflection. Create a private Ramadan preparation plan at your own pace.
 - Candidate keywords: muslim,islam,prayer,adhan,qibla,ramadan,journal,reflection,khutbah,learning
   Review actual indexed name/subtitle terms, search relevance, locale and duplicate terms before publishing. No keyword volume claims.
