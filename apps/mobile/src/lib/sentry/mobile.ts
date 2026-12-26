@@ -1,5 +1,6 @@
 import * as Sentry from "@sentry/react-native";
 import Constants from "expo-constants";
+import { validateProductMetric, type ProductMetric } from "@shared/product-analytics";
 
 let initialized = false;
 
@@ -51,6 +52,22 @@ export function initMobileMonitoring(): void {
     tracesSampleRate: __DEV__ ? 0 : 0.06,
     sendDefaultPii: false,
     beforeSend(event) {
+      if (event.tags?.product_analytics === "1") {
+        if (!isProductAnalyticsConfigured()) return null;
+        const safe = validateProductMetric(event.tags.metric, event.tags.dimension);
+        if (!safe) return null;
+        // Strip scope, device context, user, request, breadcrumbs, extras and stack traces.
+        return {
+          event_id: event.event_id,
+          timestamp: event.timestamp,
+          release: event.release,
+          environment: event.environment,
+          platform: event.platform,
+          level: "info",
+          message: "deennotes.product",
+          tags: { product_analytics: "1", metric: safe.metric, ...(safe.dimension ? { dimension: safe.dimension } : {}) },
+        };
+      }
       if (event.breadcrumbs) {
         event.breadcrumbs = event.breadcrumbs.map((b) =>
           b.message && b.message.length > 200 ? { ...b, message: `${b.message!.slice(0, 200)}…` } : b,
@@ -83,24 +100,17 @@ export function captureAppIssue(scope: string, err: unknown, extra?: Record<stri
   });
 }
 
-/**
- * Lightweight product funnel markers (non-PII). Breadcrumbs attach to future errors only;
- * for aggregate funnels use Sentry Releases / Discover with message patterns or add a dashboard later.
- */
-export function observeProductEvent(
-  event: string,
-  data?: Record<string, string | number | boolean>,
-): void {
-  if (__DEV__) {
-    console.info(`[deennotes:${event}]`, data ?? {});
-  }
-  const dsn = resolveDsn();
-  if (!dsn) return;
-  Sentry.addBreadcrumb({
-    category: "deennotes.product",
-    message: event.length > 80 ? `${event.slice(0, 80)}…` : event,
+/** Explicit build flag; no new service, and no uploads by default. */
+export function isProductAnalyticsConfigured(): boolean {
+  return !__DEV__ && process.env.EXPO_PUBLIC_PRODUCT_ANALYTICS === "true" && Boolean(resolveDsn());
+}
+
+export function sendProductMetric(metric: ProductMetric): void {
+  if (!initialized || !isProductAnalyticsConfigured()) return;
+  Sentry.captureEvent({
     level: "info",
-    data: data ?? {},
+    message: "deennotes.product",
+    tags: { product_analytics: "1", metric: metric.metric, ...(metric.dimension ? { dimension: metric.dimension } : {}) },
   });
 }
 

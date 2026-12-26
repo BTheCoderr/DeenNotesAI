@@ -1,14 +1,18 @@
 import type { CustomerInfo } from "react-native-purchases";
 
 import { getPremiumEntitlementId } from "../purchases/expo-extra";
-import { observeProductEvent } from "../sentry/mobile";
+import { isProductAnalyticsConfigured, sendProductMetric } from "../sentry/mobile";
+import { toProductMetric } from "@shared/product-analytics";
+import { hasAnalyticsConsent } from "./analytics-consent";
 
 /**
  * Lightweight, non-invasive product signals. No religious text, reflections, or drafts.
- * Wired to Sentry breadcrumbs when DSN is set; console in __DEV__ otherwise.
+ * Opt-in standalone aggregate counts, disabled unless the build explicitly enables them.
  */
 export type ProductEventName =
   | "onboarding_completed"
+  | "onboarding_step_view"
+  | "onboarding_skipped"
   | "first_reflection_saved"
   | "paywall_shown"
   | "paywall_dismissed"
@@ -25,25 +29,12 @@ export type ProductEventName =
 
 type SafeAttr = string | number | boolean;
 
-const ATTR_KEY = /^[a-z][a-z0-9_]{0,32}$/;
-const MAX_KEYS = 12;
-
-function sanitizeAttrs(data?: Record<string, SafeAttr>): Record<string, SafeAttr> | undefined {
-  if (!data) return undefined;
-  const out: Record<string, SafeAttr> = {};
-  let n = 0;
-  for (const [k, v] of Object.entries(data)) {
-    if (!ATTR_KEY.test(k) || n >= MAX_KEYS) continue;
-    if (typeof v === "string") {
-      out[k] = v.length > 80 ? `${v.slice(0, 80)}…` : v;
-    } else out[k] = v;
-    n += 1;
-  }
-  return Object.keys(out).length ? out : undefined;
-}
-
 export function logProductEvent(event: ProductEventName, data?: Record<string, SafeAttr>): void {
-  observeProductEvent(event, sanitizeAttrs(data));
+  const metric = toProductMetric(event, data);
+  if (!metric || !isProductAnalyticsConfigured()) return;
+  void hasAnalyticsConsent().then((allowed) => {
+    if (allowed) sendProductMetric(metric);
+  }).catch(() => {});
 }
 
 /** After RevenueCat identifies an active entitlement; never logs user ids. */

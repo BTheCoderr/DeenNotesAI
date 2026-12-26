@@ -1,11 +1,12 @@
 import { useRouter } from "expo-router";
 import * as Linking from "expo-linking";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   LayoutAnimation,
   Platform,
   Pressable,
   ScrollView,
+  Switch,
   StyleSheet,
   Text,
   UIManager,
@@ -42,7 +43,9 @@ import {
 import { writeMobileQuranPrefs } from "../src/lib/mobile-quran-prefs";
 import { logProductEvent } from "../src/lib/analytics/mobile-product-events";
 import { getLegalPrivacyUrl, getLegalTermsUrl } from "../src/lib/purchases/expo-extra";
-import { setPaywallTriggerAfterOnboarding } from "../src/lib/purchases/premium-storage";
+import { hasAnalyticsConsent, setAnalyticsConsent } from "../src/lib/analytics/analytics-consent";
+import { maybeLogRetentionDailyOpen } from "../src/lib/analytics/retention-daily";
+import { isProductAnalyticsConfigured } from "../src/lib/sentry/mobile";
 const DONE_KEY = "deennotes.mobile.onboarding.v1";
 const ANSWERS_KEY = "deennotes.mobile.onboarding.answers.v1";
 
@@ -64,6 +67,34 @@ export default function OnboardingScreen() {
     setStepIndex((i) => Math.max(0, Math.min(ONBOARDING_STEPS.length - 1, i + delta)));
   }
   const step = ONBOARDING_STEPS[stepIndex];
+  const [analyticsAllowed, setAnalyticsAllowed] = useState(false);
+  const [analyticsBusy, setAnalyticsBusy] = useState(false);
+  const [analyticsError, setAnalyticsError] = useState(false);
+  const seenSteps = useRef(new Set<number>());
+  const finishing = useRef(false);
+  const [finishError, setFinishError] = useState(false);
+  useEffect(() => {
+    void hasAnalyticsConsent().then(setAnalyticsAllowed);
+  }, []);
+  useEffect(() => {
+    if (!analyticsAllowed || seenSteps.current.has(stepIndex)) return;
+    seenSteps.current.add(stepIndex);
+    logProductEvent("onboarding_step_view", { step: stepIndex + 1 });
+  }, [analyticsAllowed, stepIndex]);
+  async function toggleAnalytics(value: boolean) {
+    setAnalyticsBusy(true);
+    setAnalyticsError(false);
+    try {
+      await setAnalyticsConsent(value);
+      setAnalyticsAllowed(value);
+      if (value) void maybeLogRetentionDailyOpen();
+    } catch {
+      setAnalyticsAllowed(false);
+      setAnalyticsError(true);
+    } finally {
+      setAnalyticsBusy(false);
+    }
+  }
 
   function toggleIntention(id: OnboardingIntentionId) {
     setIntentions((prev) => {
@@ -74,22 +105,29 @@ export default function OnboardingScreen() {
     });
   }
 
-  async function finish() {
+  async function finish(skipped = false) {
+    if (finishing.current) return;
+    finishing.current = true;
+    setFinishError(false);
+    try {
     const answers: OnboardingAnswersContract = {
       journeyGoals: [...intentions],
       preferredQuranEncTranslationKey: quranLang,
       reflectionLanguage: reflectionLang,
       completedAt: new Date().toISOString(),
     };
-    await AsyncStorage.setItem(DONE_KEY, "1");
-    await setPaywallTriggerAfterOnboarding();
     await AsyncStorage.setItem(ANSWERS_KEY, JSON.stringify(answers));
     await writeMobileQuranPrefs({
       language: reflectionLang,
       translationKey: quranLang,
     });
-    logProductEvent("onboarding_completed", { steps: ONBOARDING_STEPS.length });
+    await AsyncStorage.setItem(DONE_KEY, "1");
+    logProductEvent(skipped ? "onboarding_skipped" : "onboarding_completed");
     router.replace("/(tabs)");
+    } catch {
+      finishing.current = false;
+      setFinishError(true);
+    }
   }
 
   return (
@@ -101,12 +139,21 @@ export default function OnboardingScreen() {
         </Text>
         <Text style={styles.stepFoot}>
           {stepIndex === 0
-            ? "Tap Back to open Today — we'll save gentle defaults; you can change them in Settings anytime."
+            ? "Tap Skip to open Today — we'll save gentle defaults; you can change them in Settings anytime."
             : "You can go Back anytime — nothing here is scored or required."}
         </Text>
         <Text style={styles.title}>{step.title}</Text>
         <Text style={styles.prompt}>{step.emotionalPrompt}</Text>
         <Text style={styles.body}>{step.description}</Text>
+
+        {stepIndex === 0 && isProductAnalyticsConfigured() ? (
+          <View style={styles.card}>
+            <Text style={styles.chipTxt}>Share optional app usage counts</Text>
+            <Text style={styles.muted}>Help improve onboarding and reliability. No notes, location, account IDs or religious activity details are included. Off by default; change anytime in Privacy.</Text>
+            <Switch value={analyticsAllowed} disabled={analyticsBusy} onValueChange={(v) => void toggleAnalytics(v)} accessibilityLabel="Share optional app usage counts" />
+            {analyticsError ? <Text style={styles.muted}>Could not save preference. Sharing is off for now.</Text> : null}
+          </View>
+        ) : null}
 
         {step.id === "intentions" ? (
           <View style={styles.chips}>
@@ -188,6 +235,7 @@ export default function OnboardingScreen() {
           <View style={{ marginBottom: spacing.md }} />
         )}
 
+        {finishError ? <Text style={styles.muted}>Could not save your setup. Please try again.</Text> : null}
         <View style={styles.actions}>
           {stepIndex > 0 ? (
             <Pressable
@@ -200,13 +248,13 @@ export default function OnboardingScreen() {
             </Pressable>
           ) : (
             <Pressable
-              onPress={() => void finish()}
+              onPress={() => void finish(true)}
               style={styles.secondary}
               accessibilityRole="button"
               accessibilityLabel="Leave onboarding and open Today with defaults"
               accessibilityHint="Saves sensible language defaults and opens the Today tab."
             >
-              <Text style={styles.secondaryTxt}>Back</Text>
+              <Text style={styles.secondaryTxt}>Skip</Text>
             </Pressable>
           )}
           {stepIndex < ONBOARDING_STEPS.length - 1 ? (

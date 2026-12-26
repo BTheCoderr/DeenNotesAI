@@ -27,7 +27,6 @@ import {
   restorePurchasesNative,
 } from "../lib/purchases/revenuecat-bootstrap";
 import {
-  consumePaywallTriggerAfterOnboarding,
   clearPremiumCache,
   incrementFreeAiGenerationCount,
   readFreeAiGenerationCount,
@@ -212,19 +211,8 @@ export function PremiumProvider({ children }: PropsWithChildren) {
     return () => ac.remove();
   }, [refreshEntitlements]);
 
-  useEffect(() => {
-    if (!isHydrated) return;
-    let cancelled = false;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    void consumePaywallTriggerAfterOnboarding().then((pending) => {
-      if (!pending || cancelled) return;
-      timer = setTimeout(() => openPaywall("after_onboarding"), 2800);
-    });
-    return () => {
-      cancelled = true;
-      if (timer) clearTimeout(timer);
-    };
-  }, [isHydrated, openPaywall]);
+  // Premium remains available on explicit requests and at existing feature/quota gates.
+  // No timed interruption after onboarding or the first successful generation.
 
   const closePaywall = useCallback(() => {
     setPaywallOpen(false);
@@ -295,11 +283,8 @@ export function PremiumProvider({ children }: PropsWithChildren) {
     }
     const n = await incrementFreeAiGenerationCount();
     setFreeUsed(n);
-    if (n === 1) {
-      setTimeout(() => openPaywall("after_first_generation"), 2200);
-    }
     return n;
-  }, [openPaywall]);
+  }, []);
 
   const purchasesAvailable =
     Platform.OS === "ios" && isRevenueCatAvailable();
