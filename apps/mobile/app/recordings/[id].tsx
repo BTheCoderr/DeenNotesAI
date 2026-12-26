@@ -1,4 +1,6 @@
-import { useNavigation } from "@react-navigation/native";
+import { MARKER_NOTE_LIMIT } from "@shared/khutbah-session";
+import { formatDurationShort } from "../../src/lib/khutbah-compose";
+import { useNavigation, usePreventRemove } from "@react-navigation/native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useLayoutEffect, useState } from "react";
 import {
@@ -8,6 +10,7 @@ import {
   StyleSheet,
   Text,
   TextInput,
+  View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -16,7 +19,7 @@ import { ScreenErrorBoundary } from "../../src/components/ScreenErrorBoundary";
 import {
   deleteKhutbahRecording,
   getKhutbahRecording,
-  updateKhutbahRecordingTitle,
+  saveRecordingDetails,
 } from "../../src/lib/khutbah-recordings-storage";
 import { safeBack } from "../../src/lib/navigation/safe-back";
 import {
@@ -54,12 +57,17 @@ function RecordingDetailScreenInner() {
   const id = Array.isArray(raw) ? raw[0] : raw;
 
   const [meta, setMeta] = useState<Awaited<ReturnType<typeof getKhutbahRecording>>>(null);
+  const [notes, setNotes] = useState<Record<string, string>>({});
+  const [saving, setSaving] = useState(false);
+  const [loaded, setLoaded] = useState(false);
   const [titleEdit, setTitleEdit] = useState("");
 
   useEffect(() => {
     let alive = true;
     void getKhutbahRecording(id ?? "").then((m) => {
       if (!alive) return;
+      setLoaded(true);
+      setNotes(m?.markerNotes ?? {});
       setMeta(m);
       setTitleEdit(m?.title ?? "");
     });
@@ -72,17 +80,35 @@ function RecordingDetailScreenInner() {
     navigation.setOptions({ title: titleEdit.trim() || "Recording" });
   }, [navigation, titleEdit]);
 
-  async function persistTitle() {
-    if (!id) return;
-    const t = titleEdit.trim();
-    await updateKhutbahRecordingTitle(id, t || undefined);
-    const next = await getKhutbahRecording(id);
-    setMeta(next);
+  const dirty = !!meta && (titleEdit !== (meta.title ?? "") ||
+    (meta.markersMs ?? []).some(ms => (notes[ms] ?? "") !== (meta.markerNotes?.[ms] ?? "")));
+
+  usePreventRemove(dirty || saving, ({ data }) => {
+    if (saving) return;
+    Alert.alert("Discard changes?", "Your title or timestamp notes have unsaved edits.", [
+      { text: "Keep editing", style: "cancel" },
+      { text: "Discard", style: "destructive", onPress: () => navigation.dispatch(data.action) },
+    ]);
+  });
+
+  async function save() {
+    if (!id || saving || !dirty) return;
+    setSaving(true);
+    try {
+      const next = await saveRecordingDetails(id, titleEdit, notes);
+      setMeta(next);
+      setNotes(next.markerNotes);
+      setTitleEdit(next.title ?? "");
+    } catch {
+      Alert.alert("Could not save", "Your edits are still here. Try again.");
+    } finally {
+      setSaving(false);
+    }
   }
 
   function confirmDelete() {
     if (!id) return;
-    Alert.alert("Remove recording?", "The audio file will be deleted from this device.", [
+    Alert.alert("Remove recording?", "The audio file and its timestamp notes will be deleted from this device.", [
       { text: "Cancel", style: "cancel" },
       {
         text: "Delete",
@@ -107,7 +133,7 @@ function RecordingDetailScreenInner() {
   if (!meta) {
     return (
       <SafeAreaView style={styles.safe}>
-        <Text style={styles.muted}>Gathering that capture from memory…</Text>
+        <Text style={styles.muted}>{loaded ? "Recording unavailable on this device." : "Opening recording…"}</Text>
       </SafeAreaView>
     );
   }
@@ -124,12 +150,25 @@ function RecordingDetailScreenInner() {
           placeholderTextColor={muted}
           value={titleEdit}
           onChangeText={setTitleEdit}
-          onEndEditing={() => void persistTitle()}
+          editable={!saving}
         />
 
         <KhutbahPlayer markersMs={meta.markersMs} uri={meta.fileUri} durationMillis={meta.durationMillis} />
 
-        {meta.linkedReflectionId ? (
+        {meta.markersMs?.length ? <Text style={styles.when}>Timestamp notes are visible to anyone using this recording library on this device.</Text> : null}
+        {meta.markersMs?.map(ms => (
+          <View key={ms} style={{ gap: 6 }}>
+            <Text style={styles.overline}>{formatDurationShort(ms)}</Text>
+            <TextInput multiline editable={!saving} style={styles.input} maxLength={MARKER_NOTE_LIMIT}
+              accessibilityLabel={`Note at ${formatDurationShort(ms)}`} placeholder="What stood out here?"
+              placeholderTextColor={muted} value={notes[ms] ?? ""}
+              onChangeText={text => setNotes(prev => ({ ...prev, [ms]: text }))} />
+          </View>
+        ))}
+        {dirty || saving ? <Pressable accessibilityRole="button" disabled={saving} style={styles.primary} onPress={() => void save()}>
+          <Text style={styles.primaryTxt}>{saving ? "Saving…" : "Save changes"}</Text>
+        </Pressable> : null}
+        {!dirty && !saving && (meta.linkedReflectionId ? (
           <Pressable
             style={styles.linkReflect}
             onPress={() => router.push(`/notes/${meta.linkedReflectionId}`)}
@@ -145,9 +184,9 @@ function RecordingDetailScreenInner() {
           >
             <Text style={styles.primaryTxt}>Craft reflection</Text>
           </Pressable>
-        )}
+        ))}
 
-        <Pressable style={styles.danger} onPress={confirmDelete}>
+        <Pressable disabled={dirty || saving} style={[styles.danger, (dirty || saving) && { opacity: 0.4 }]} onPress={confirmDelete}>
           <Text style={styles.dangerTxt}>Delete recording</Text>
         </Pressable>
       </ScrollView>

@@ -1,4 +1,4 @@
-import { recordingMarkers } from "@shared/khutbah-session";
+import { markerNotes, recordingMarkers } from "@shared/khutbah-session";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as FileSystem from "expo-file-system/legacy";
 
@@ -28,12 +28,12 @@ function sortByCreatedDesc(a: KhutbahRecordingMeta, b: KhutbahRecordingMeta): nu
   return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
 }
 
-async function readRawList(): Promise<KhutbahRecordingMeta[]> {
+async function readRawList(strict = false): Promise<KhutbahRecordingMeta[]> {
   try {
     const raw = await AsyncStorage.getItem(STORAGE_KEY);
     if (!raw) return [];
     const parsed = JSON.parse(raw) as unknown;
-    if (!Array.isArray(parsed)) return [];
+    if (!Array.isArray(parsed)) throw new Error("Invalid recording library");
     const out: KhutbahRecordingMeta[] = [];
     for (const row of parsed) {
       if (!row || typeof row !== "object") continue;
@@ -45,11 +45,13 @@ async function readRawList(): Promise<KhutbahRecordingMeta[]> {
         typeof o.createdAt === "string" &&
         o.schemaVersion === 1
       ) {
+        const markersMs = recordingMarkers(o.markersMs, o.durationMillis);
         out.push({
           schemaVersion: 1,
           id: o.id,
           fileUri: o.fileUri,
-          markersMs: recordingMarkers(o.markersMs, o.durationMillis),
+          markersMs,
+          markerNotes: markerNotes(o.markerNotes, markersMs),
           durationMillis: Math.max(0, Math.floor(o.durationMillis)),
           createdAt: o.createdAt,
           title: typeof o.title === "string" ? o.title : undefined,
@@ -63,8 +65,10 @@ async function readRawList(): Promise<KhutbahRecordingMeta[]> {
         });
       }
     }
+    if (strict && out.length !== parsed.length) throw new Error("Incomplete recording library");
     return out.sort(sortByCreatedDesc);
-  } catch {
+  } catch (error) {
+    if (strict) throw error;
     return [];
   }
 }
@@ -110,8 +114,13 @@ export async function commitKhutbahRecording(input: {
     linkedReflectionId: null,
     source: "record_khutbah_session",
   };
-  const prev = await readRawList();
-  await writeRawList([meta, ...prev.filter((x) => x.id !== id)]);
+  try {
+    const prev = await readRawList(true);
+    await writeRawList([meta, ...prev.filter((x) => x.id !== id)]);
+  } catch (error) {
+    await FileSystem.deleteAsync(dest, { idempotent: true }).catch(() => {});
+    throw error;
+  }
   return meta;
 }
 
@@ -119,7 +128,7 @@ export async function updateKhutbahRecordingTitle(
   id: string,
   title: string | undefined,
 ): Promise<void> {
-  const rows = await readRawList();
+  const rows = await readRawList(true);
   const next = rows.map((r) =>
     r.id === id ? { ...r, title: title?.trim() || undefined } : r,
   );
@@ -130,7 +139,7 @@ export async function linkKhutbahRecordingToReflection(
   recordingId: string,
   reflectionNoteId: string,
 ): Promise<void> {
-  const rows = await readRawList();
+  const rows = await readRawList(true);
   const next = rows.map((r) =>
     r.id === recordingId ? { ...r, linkedReflectionId: reflectionNoteId } : r,
   );
@@ -145,7 +154,7 @@ export async function findRecordingForReflection(
 }
 
 export async function deleteKhutbahRecording(id: string): Promise<void> {
-  const rows = await readRawList();
+  const rows = await readRawList(true);
   const target = rows.find((r) => r.id === id);
   const rest = rows.filter((r) => r.id !== id);
   await writeRawList(rest);
@@ -157,4 +166,15 @@ export async function deleteKhutbahRecording(id: string): Promise<void> {
       /* ignore */
     }
   }
+}
+
+// An edit reads the latest metadata and only replaces the editable fields.
+export async function saveRecordingDetails(id: string, title: string, notes: Record<string, string>) {
+  const rows = await readRawList(true);
+  const current = rows.find(row => row.id === id);
+  if (!current) throw new Error("Recording unavailable");
+  const updated = { ...current, title: title.trim() || undefined,
+    markerNotes: markerNotes(notes, current.markersMs ?? []) };
+  await writeRawList(rows.map(row => row.id === id ? updated : row));
+  return updated;
 }

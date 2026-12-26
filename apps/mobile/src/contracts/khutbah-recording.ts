@@ -14,6 +14,7 @@ export type KhutbahRecordingMeta = {
   fileUri: string;
   durationMillis: number;
   markersMs?: number[];
+  markerNotes?: Record<string, string>;
   createdAt: string;
   /** User-editable later from detail screen */
   title?: string;

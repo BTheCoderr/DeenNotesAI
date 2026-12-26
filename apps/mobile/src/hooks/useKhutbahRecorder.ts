@@ -1,17 +1,17 @@
 import { meterLevel } from "@shared/khutbah-session";
 import { Audio } from "expo-av";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Alert, Platform } from "react-native";
+import { Alert, AppState, Platform } from "react-native";
 
 import { captureAppIssue } from "../lib/sentry/mobile";
 
 async function restorePlaybackMode() {
   if (Platform.OS !== "ios") return;
-  await Audio.setAudioModeAsync({ allowsRecordingIOS: false, playsInSilentModeIOS: true })
+  await Audio.setAudioModeAsync({ allowsRecordingIOS: false, playsInSilentModeIOS: true, staysActiveInBackground: false })
     .catch(() => { Alert.alert("Audio unavailable", "Reopen DeenNotes if playback sounds quiet."); });
 }
 
-export type KhutbahRecorderPhase = "idle" | "recording" | "paused";
+export type KhutbahRecorderPhase = "idle" | "recording" | "paused" | "interrupted";
 
 /**
  * Lightweight recorder for khutbah capture. Pause/resume exposed on Android (API 24+); iOS expo-av only supports pause on Android per SDK typing.
@@ -22,7 +22,7 @@ export function useKhutbahRecorder(): {
   elapsedMs: number;
   level: number | null;
   permissionDenied: boolean;
-  start: () => Promise<void>;
+  start: (background?: boolean) => Promise<void>;
   pause: () => Promise<void>;
   resume: () => Promise<void>;
   stop: () => Promise<{ uri: string | null; durationMillis: number }>;
@@ -50,6 +50,27 @@ export function useKhutbahRecorder(): {
     };
   }, []);
 
+  useEffect(() => {
+    if (phase !== "recording" && phase !== "interrupted") return;
+    const rec = recordingRef.current;
+    if (!rec) return;
+    let active = true;
+    const check = async () => {
+      try {
+        const status = await rec.getStatusAsync();
+        if (!active || recordingRef.current !== rec) return;
+        setPhase(status.isRecording ? "recording" : "interrupted");
+        if (!status.isRecording) setLevel(null);
+      } catch {
+        if (active && recordingRef.current === rec) setPhase("interrupted");
+      }
+    };
+    const subscription = AppState.addEventListener("change", state => {
+      if (state === "active") void check();
+    });
+    return () => { active = false; subscription.remove(); };
+  }, [phase]);
+
   const discard = useCallback(async () => {
     const rec = recordingRef.current;
     recordingRef.current = null;
@@ -66,7 +87,7 @@ export function useKhutbahRecorder(): {
     setElapsedMs(0);
   }, []);
 
-  const start = useCallback(async () => {
+  const start = useCallback(async (background = false) => {
     if (recordingRef.current || startingRef.current) return;
     startingRef.current = true;
     setStarting(true);
@@ -84,13 +105,20 @@ export function useKhutbahRecorder(): {
       await Audio.setAudioModeAsync({
         allowsRecordingIOS: true,
         playsInSilentModeIOS: true,
-        staysActiveInBackground: false,
+        staysActiveInBackground: Platform.OS === "ios" && background,
       });
       if (!mountedRef.current) return;
+      let current: Audio.Recording | null = null;
       const { recording } = await Audio.Recording.createAsync(
         { ...Audio.RecordingOptionsPresets.HIGH_QUALITY, isMeteringEnabled: true },
         (status) => {
-          if (!mountedRef.current || !status.isRecording) return;
+          if (!mountedRef.current || !current || current !== recordingRef.current) return;
+          if (!status.isRecording) {
+            setLevel(null);
+            setPhase(prev => prev === "recording" ? "interrupted" : prev);
+            return;
+          }
+          setPhase(prev => prev === "interrupted" ? "recording" : prev);
           setLevel(meterLevel(status.metering));
           if (typeof status.durationMillis === "number") {
             setElapsedMs(status.durationMillis);
@@ -102,6 +130,7 @@ export function useKhutbahRecorder(): {
         await recording.stopAndUnloadAsync().catch(() => {});
         return;
       }
+      current = recording;
       recordingRef.current = recording;
       setElapsedMs(0);
       setPhase("recording");

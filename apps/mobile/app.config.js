@@ -13,7 +13,7 @@ const LEGAL_TERMS_URL = "https://deennotesai.netlify.app/terms";
 const LEGAL_PRIVACY_URL = "https://deennotesai.netlify.app/privacy";
 
 const APP_STORE_REVIEW_NOTE_BACKGROUND_AUDIO =
-  "DeenNotes AI uses background audio for Quran recitation playback so users can continue listening while the device is locked or while using other apps.";
+  "DeenNotes AI uses background audio for Quran recitation playback so users can continue listening while the device is locked or while using other apps. Users can also opt into continuing a manually started khutbah recording while the screen is locked or another app is open.";
 
 const mobileDir = __dirname;
 const repoRoot = path.resolve(mobileDir, "..", "..");

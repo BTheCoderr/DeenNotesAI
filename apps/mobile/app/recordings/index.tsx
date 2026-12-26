@@ -1,3 +1,4 @@
+import { matchesRecording } from "@shared/khutbah-session";
 import { useFocusEffect } from "@react-navigation/native";
 import { useRouter } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
@@ -7,6 +8,7 @@ import {
   RefreshControl,
   StyleSheet,
   Text,
+  TextInput,
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -57,11 +59,18 @@ export default function KhutbahRecordingsScreen() {
     }, [load]),
   );
 
-  const data = useMemo(() => rows, [rows]);
+  const [query, setQuery] = useState("");
+  const data = useMemo(() => rows.filter(row => matchesRecording(row, query)), [rows, query]);
 
   return (
     <SafeAreaView style={styles.safe} edges={["bottom", "left", "right"]}>
+      {rows.length ? <TextInput accessibilityLabel="Search titles and timestamp notes"
+        value={query} onChangeText={setQuery} clearButtonMode="while-editing"
+        placeholder="Search titles and timestamp notes" placeholderTextColor={muted}
+        style={{ borderColor: border, borderWidth: 1, marginHorizontal: spacing.lg, marginTop: spacing.md,
+          backgroundColor: cardBg, color: ink, borderRadius: radii.md, padding: spacing.md }} /> : null}
       <FlatList
+        keyboardShouldPersistTaps="handled"
         data={data}
         keyExtractor={(item) => item.id}
         contentContainerStyle={styles.list}
@@ -81,7 +90,7 @@ export default function KhutbahRecordingsScreen() {
             <Text style={styles.sub}>Saved on this device only.</Text>
           </View>
         }
-        ListEmptyComponent={
+        ListEmptyComponent={rows.length ? <Text style={styles.emptyBody}>No matching recordings. Try another search.</Text> :
           <View style={styles.empty}>
             <Text style={styles.emptyTitle}>No recordings yet</Text>
             <Text style={styles.emptyBody}>
@@ -102,7 +111,7 @@ export default function KhutbahRecordingsScreen() {
                 {item.title?.trim() || "Untitled khutbah"}
               </Text>
               <Text style={styles.rowMeta}>
-                {formatWhen(item.createdAt)} · {formatDurationShort(item.durationMillis)}
+                {formatWhen(item.createdAt)} · {formatDurationShort(item.durationMillis)}{Object.keys(item.markerNotes ?? {}).length ? ` · ${Object.keys(item.markerNotes ?? {}).length} notes` : ""}
               </Text>
             </View>
             {item.linkedReflectionId ? (

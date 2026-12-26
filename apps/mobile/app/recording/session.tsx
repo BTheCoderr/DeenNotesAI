@@ -1,4 +1,4 @@
-import { useNavigation } from "@react-navigation/native";
+import { useNavigation, usePreventRemove } from "@react-navigation/native";
 import { useRouter } from "expo-router";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from "react";
 import {
@@ -8,6 +8,7 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
+  Switch,
   Text,
   View,
 } from "react-native";
@@ -53,70 +54,65 @@ function KhutbahRecordingSessionScreen() {
     supportsPauseResume,
   } = useKhutbahRecorder();
 
+  const [savedId, setSavedId] = useState<string | null>(null);
+  const [background, setBackground] = useState(false);
+  const [pending, setPending] = useState<{ uri: string; durationMillis: number } | null>(null);
   const [markers, setMarkers] = useState<number[]>([]);
   const [saving, setSaving] = useState(false);
 
-  const active = phase === "recording" || phase === "paused";
+  const active = phase !== "idle" || pending !== null;
 
   useLayoutEffect(() => {
     navigation.setOptions({ title: "Khutbah" });
   }, [navigation]);
 
+  usePreventRemove(active || saving || starting, ({ data }) => {
+    if (starting || saving) return;
+    Alert.alert("Leave without saving?", "The recording and timestamps will be discarded.", [
+      { text: "Stay", style: "cancel" },
+      { text: "Discard", style: "destructive", onPress: async () => {
+        await discard();
+        navigation.dispatch(data.action);
+      } },
+    ]);
+  });
+
   useEffect(() => {
-    const sub = navigation.addListener("beforeRemove", (e) => {
-      if (starting) { e.preventDefault(); return; }
-      if (phase === "idle") return;
-      e.preventDefault();
-      const leave = e.data?.action;
-      Alert.alert(
-        "Leave without saving?",
-        "This will discard the current capture. Nothing is uploaded.",
-        [
-          { text: "Stay", style: "cancel" },
-          {
-            text: "Discard",
-            style: "destructive",
-            onPress: () => {
-              void (async () => {
-                await discard();
-                if (leave) navigation.dispatch(leave);
-              })();
-            },
-          },
-        ],
-      );
-    });
-    return sub;
-  }, [navigation, phase, discard, starting]);
+    if (savedId && !active && !saving) router.replace(`/recordings/${savedId}`);
+  }, [savedId, active, saving, router]);
 
   const onStopAndSave = useCallback(async () => {
-    if (phase === "idle") return;
+    if (!active || saving) return;
     setSaving(true);
     try {
-      const { uri, durationMillis } = await stop();
+      const { uri, durationMillis } = pending ?? await stop();
       if (!uri) {
         Alert.alert("Could not save", "No audio file was created. Try recording again.");
         return;
       }
+      setPending({ uri, durationMillis });
       const meta = await commitKhutbahRecording({
         tempFileUri: uri,
         markersMs: markers,
         durationMillis,
       });
-      router.replace(`/compose/record_khutbah?recordingId=${encodeURIComponent(meta.id)}`);
+      setPending(null);
+      setSavedId(meta.id);
     } catch {
-      Alert.alert("Could not save", "We could not copy the recording to your library.");
+      Alert.alert("Could not save", "Keep this screen open and retry saving the recording.");
     } finally {
       setSaving(false);
     }
-  }, [phase, stop, router, markers]);
+  }, [active, saving, pending, stop, markers]);
 
   const hint = useMemo(() => {
+    if (pending) return "Audio capture ended. Retry saving before you leave.";
+    if (phase === "interrupted") return "Recording was interrupted. Try saving the audio captured so far.";
     if (permissionDenied) {
       return "Microphone access is off. Enable it in Settings to capture here.";
     }
     if (!supportsPauseResume && Platform.OS === "ios") {
-      return "On iPhone, recording runs until you stop — keep the app open, then save when you are ready.";
+      return background ? "The microphone can stay on when you lock your phone or switch apps. Return here to stop." : "Keep this screen open while recording.";
     }
     if (!supportsPauseResume && Platform.OS === "android") {
       return "Recording stops if you leave this screen — stay here until you stop & save.";
@@ -125,7 +121,7 @@ function KhutbahRecordingSessionScreen() {
       return "Pause if you need a quiet moment; resume when the speaker continues.";
     }
     return "Capture what you can; you can add written notes when you craft the reflection.";
-  }, [permissionDenied, supportsPauseResume]);
+  }, [permissionDenied, supportsPauseResume, background, pending, phase]);
 
   const gateRecording =
     premium.purchasesAvailable && premium.isHydrated && !canSaveRecordings;
@@ -166,13 +162,20 @@ function KhutbahRecordingSessionScreen() {
         <Text style={styles.lead}>Record only with permission. Audio stays on this device unless you choose to share it.</Text>
         <Text style={styles.lead}>{hint}</Text>
 
+        {Platform.OS === "ios" && !active ? (
+          <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.sm }}>
+            <Text style={[styles.lead, { flex: 1 }]}>Keep recording when locked or in another app</Text>
+            <Switch accessibilityLabel="Continue recording in background" value={background}
+              disabled={starting || saving} onValueChange={setBackground} />
+          </View>
+        ) : null}
         <View style={styles.card}>
           <View style={styles.statusRow}>
             <View style={[styles.statusDot, phase === "recording" && { backgroundColor: emerald }]} />
-            <Text style={styles.lead}>{phase === "recording" ? "Recording" : phase === "paused" ? "Paused" : "Ready to record"}</Text>
+            <Text style={styles.lead}>{saving ? "Saving…" : pending ? "Unsaved recording" : phase === "interrupted" ? "Interrupted" : phase === "recording" ? "Recording" : phase === "paused" ? "Paused" : "Ready to record"}</Text>
           </View>
           <Text style={styles.timer} accessibilityLabel="Elapsed recording time">
-            {formatDurationShort(elapsedMs)}
+            {formatDurationShort(pending?.durationMillis ?? elapsedMs)}
           </Text>
           {phase === "recording" && level !== null ? (
             <View accessibilityRole="progressbar" accessibilityLabel="Microphone level"
@@ -181,7 +184,7 @@ function KhutbahRecordingSessionScreen() {
               <View style={{ backgroundColor: emerald, height: 8, width: `${level * 100}%` }} />
             </View>
           ) : null}
-          {active ? <>
+          {active && !pending ? <>
             <Pressable accessibilityRole="button" style={styles.secondary} disabled={saving || phase !== "recording" || elapsedMs < 1}
               onPress={() => {
                 const ms = Math.floor(elapsedMs);
@@ -193,10 +196,10 @@ function KhutbahRecordingSessionScreen() {
           </> : null}
         </View>
 
-        {phase === "idle" ? (
+        {!active ? (
           <Pressable
             style={styles.primary}
-            onPress={() => { setMarkers([]); void start(); }}
+            onPress={() => { setMarkers([]); void start(background); }}
             disabled={saving || starting}
             accessibilityRole="button"
             accessibilityLabel="Start recording"
@@ -205,7 +208,7 @@ function KhutbahRecordingSessionScreen() {
           </Pressable>
         ) : (
           <View style={styles.row}>
-            {supportsPauseResume ? (
+            {supportsPauseResume && !pending && phase !== "interrupted" && !saving ? (
               phase === "recording" ? (
                 <Pressable style={styles.secondary} onPress={() => void pause()}>
                   <Text style={styles.secondaryTxt}>Pause</Text>
@@ -221,7 +224,7 @@ function KhutbahRecordingSessionScreen() {
               onPress={() => void onStopAndSave()}
               disabled={saving}
             >
-              <Text style={styles.primaryTxt}>{saving ? "Saving…" : "Stop & save"}</Text>
+              <Text style={styles.primaryTxt}>{saving ? "Saving…" : pending ? "Retry save" : "Stop & save"}</Text>
             </Pressable>
           </View>
         )}
@@ -229,13 +232,14 @@ function KhutbahRecordingSessionScreen() {
         {active ? (
           <Pressable
             style={styles.ghost}
+            disabled={saving}
             onPress={() => {
               Alert.alert("Discard capture?", "The audio will not be kept.", [
                 { text: "Cancel", style: "cancel" },
                 {
                   text: "Discard",
                   style: "destructive",
-                  onPress: () => void discard(),
+                  onPress: () => { setPending(null); void discard(); },
                 },
               ]);
             }}
