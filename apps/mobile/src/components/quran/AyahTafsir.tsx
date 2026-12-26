@@ -1,5 +1,4 @@
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { attributedPassage, liveSources, type TafsirSource } from "@shared/ayah-tafsir";
 import { splitQuranApiJson } from "../../api/types";
@@ -31,15 +30,15 @@ function Passage({ verseKey, source }: { verseKey: string; source: TafsirSource 
   if (query.isError) return <Retry retry={() => void query.refetch()} />;
   if (query.isPending) return <Text style={styles.hint}>{query.isPaused ? "Waiting for connection…" : "Loading commentary…"}</Text>;
   if (!query.data) return <Text style={styles.hint}>No matching commentary available for this ayah and source.</Text>;
+  const arabic = /^(arabic|ar|العربية)$/i.test(source.languageName ?? "");
   return <View style={{ gap: 10 }}>
     <Text style={styles.title}>{source.name}</Text>
     <Text style={styles.hint}>{[source.authorName, source.languageName, "Quran Foundation", verseKey].filter(Boolean).join(" · ")}</Text>
-    <Text selectable style={styles.body}>{query.data}</Text>
+    <Text selectable accessibilityLanguage={arabic ? "ar" : undefined} style={[styles.body, arabic && { textAlign: "right", writingDirection: "rtl", lineHeight: 36 }]}>{query.data}</Text>
   </View>;
 }
 
-export function AyahTafsir({ verseKey }: { verseKey: string }) {
-  const [selected, select] = useState<number | null>(null);
+export function AyahTafsir({ verseKey, selected, select }: { verseKey: string; selected: number | null; select: (value: number | null) => void }) {
   const sources = useQuery({
     queryKey: ["ayah-tafsir-sources"],
     queryFn: async ({ signal }) => {

@@ -1,3 +1,7 @@
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { localVerseKey } from "@shared/ayah-note";
+import { useMobileSession } from "../../hooks/useMobileSession";
+import { useFocusEffect } from "expo-router";
 import { isLoaded } from "expo-font";
 import { AyahReflectionSheet } from "./AyahReflectionSheet";
 import { useNavigation, useRouter } from "expo-router";
@@ -97,6 +101,23 @@ export function QuranSurahReader({
   const userScrolled = useRef(false);
   const restored = useRef(false);
   const [selectedVerse, setSelectedVerse] = useState<VerseDto | null>(null);
+  const session = useMobileSession();
+  const owner = session.session?.user.id ?? null;
+  const [noted, setNoted] = useState<{ owner: string | null; verses: Set<number> } | null>(null);
+  useFocusEffect(useCallback(() => {
+    if (!session.ready || selectedVerse) return;
+    let active = true;
+    void AsyncStorage.getAllKeys().then(keys => {
+      if (!active) return;
+      const verses = new Set<number>();
+      for (const key of keys) {
+        const ref = localVerseKey(owner, key);
+        if (ref?.chapter === chapterId) verses.add(ref.verse);
+      }
+      setNoted({ owner, verses });
+    }).catch(() => { if (active) setNoted(null); });
+    return () => { active = false; };
+  }, [session.ready, owner, chapterId, selectedVerse]));
   const hideTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const headerOpacity = useRef(new Animated.Value(1)).current;
 
@@ -378,7 +399,7 @@ export function QuranSurahReader({
             style={styles.secondaryAyah}
             onPress={() => setSelectedVerse(v)}
           >
-            <Text style={styles.secondaryAyahTxt}>Reflect on this</Text>
+            <Text style={styles.secondaryAyahTxt}>{noted && noted.owner === owner && noted.verses.has(v.verseNumber) ? "View my note" : "Reflect on this"}</Text>
           </Pressable>
           <Pressable
             style={[

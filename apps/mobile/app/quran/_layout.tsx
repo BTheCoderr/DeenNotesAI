@@ -16,6 +16,7 @@ export default function QuranSubgroupLayout() {
         headerLeft: () => <AppBackHeaderButton fallback={QuranHub} />,
       }}
     >
+      <Stack.Screen name="notes" options={{ title: "My Ayah Notes" }} />
       <Stack.Screen name="settings" options={{ title: "Quran Preferences" }} />
       <Stack.Screen name="reading" options={{ title: "Reading modes" }} />
       <Stack.Screen name="[surah]" options={{ title: "Reader" }} />

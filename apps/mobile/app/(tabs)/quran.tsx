@@ -133,6 +133,10 @@ function QuranSurahListScreen() {
           <SettingsGearButton href={SETTINGS_PROFILE_ROUTE} accessibilityLabel="Settings" />
         </View>
       </View>
+      <Pressable accessibilityRole="button" onPress={() => router.push("/quran/notes")}
+        style={{ minHeight: 44, justifyContent: "center", paddingHorizontal: 18 }}>
+        <Text style={styles.secondaryTxt}>My Ayah Notes  ›</Text>
+      </Pressable>
       {subtitle ? <Text style={styles.note}>{subtitle}</Text> : null}
       {isOfflineListFallback ? (
         <Text style={styles.offlineRibbon}>

@@ -18,20 +18,21 @@ type Props = {
 
 export function AyahReflectionSheet(props: Props) {
   const auth = useMobileSession();
+  const drafts = useRef(new Map<string, string>());
   const closeRef = useRef<(() => void) | null>(null);
   const owner = auth.session?.user.id ?? null;
   const storageKey = ayahNoteKey(owner, props.chapter, props.verse.verseNumber);
   return (
     <Modal visible transparent animationType="slide" onRequestClose={() => auth.ready ? closeRef.current?.() : props.close()}>
-      {auth.ready ? <Editor {...props} key={storageKey} storageKey={storageKey} guest={!owner} closeRef={closeRef} /> : (
+      {auth.ready ? <Editor {...props} pendingDrafts={drafts.current} key={storageKey} storageKey={storageKey} guest={!owner} closeRef={closeRef} /> : (
         <View style={styles.backdrop}><Pressable style={styles.primary} onPress={props.close}><Text style={styles.white}>Close</Text></Pressable></View>
       )}
     </Modal>
   );
 }
 
-function Editor({ chapter, verse, close, compose, storageKey, guest, closeRef }: Props & {
-  storageKey: string; guest: boolean; closeRef: { current: (() => void) | null };
+function Editor({ pendingDrafts, chapter, verse, close, compose, storageKey, guest, closeRef }: Props & {
+  pendingDrafts: Map<string, string>; storageKey: string; guest: boolean; closeRef: { current: (() => void) | null };
 }) {
   const insets = useSafeAreaInsets();
   const [draft, setDraft] = useState("");
@@ -41,6 +42,7 @@ function Editor({ chapter, verse, close, compose, storageKey, guest, closeRef }:
   const [message, setMessage] = useState("");
   const busy = useRef(false);
   const mounted = useRef(false);
+  const [sourceId, setSourceId] = useState<number | null>(null);
   const [study, setStudy] = useState(false);
   const translation = verse.translations[0];
 
@@ -51,18 +53,20 @@ function Editor({ chapter, verse, close, compose, storageKey, guest, closeRef }:
     void AsyncStorage.getItem(storageKey).then(readAyahNote).then((body) => {
       if (!active) return;
       setOriginal(body);
-      setDraft(body);
+      const recovered = pendingDrafts.get(storageKey);
+      setDraft(recovered ?? body);
+      if (recovered !== undefined) setMessage("Unsaved draft restored");
       setPhase("ready");
     }).catch(() => { if (active) setPhase("failed"); });
     return () => { active = false; mounted.current = false; };
-  }, [storageKey, attempt]);
+  }, [storageKey, attempt, pendingDrafts]);
 
   function leave(action: () => void) {
     if (busy.current) return;
-    if (original === draft) return action();
-    Alert.alert("Discard unsaved changes?", "Your edits will be lost.", [
+    if (original === draft && pendingDrafts.size === 0) return action();
+    Alert.alert("Discard unsaved changes?", "Closing discards all unsaved drafts in this sheet. If you switched accounts, switch back first to recover the earlier draft.", [
       { text: "Keep writing", style: "cancel" },
-      { text: "Discard changes", style: "destructive", onPress: action },
+      { text: "Discard changes", style: "destructive", onPress: () => { pendingDrafts.delete(storageKey); action(); } },
     ]);
   }
 
@@ -80,6 +84,7 @@ function Editor({ chapter, verse, close, compose, storageKey, guest, closeRef }:
     try {
       if (remove) await AsyncStorage.removeItem(storageKey);
       else await AsyncStorage.setItem(storageKey, encodeAyahNote(draft));
+      pendingDrafts.delete(storageKey);
       if (!mounted.current) return;
       const next = remove ? "" : draft;
       setOriginal(next);
@@ -115,7 +120,7 @@ function Editor({ chapter, verse, close, compose, storageKey, guest, closeRef }:
           <Text style={[styles.arabic, isLoaded("AmiriQuran") && { fontFamily: "AmiriQuran" }]} accessibilityLanguage="ar">{verse.textUthmani}</Text>
           {translation?.text ? <Text style={styles.body}>{translation.text}</Text> : null}
           {translation?.resourceName ? <Text style={styles.hint}>{translation.resourceName}</Text> : null}
-          {study ? <AyahTafsir verseKey={chapter + ":" + verse.verseNumber} /> : <>
+          {study ? <AyahTafsir selected={sourceId} select={setSourceId} verseKey={chapter + ":" + verse.verseNumber} /> : <>
           {phase === "loading" ? <Text style={styles.hint}>Opening note…</Text> : phase === "failed" ? (
             <Pressable style={styles.link} accessibilityRole="button" onPress={() => retry(n => n + 1)}><Text style={styles.action}>Couldn’t open this note. Tap to retry.</Text></Pressable>
           ) : (
@@ -123,8 +128,13 @@ function Editor({ chapter, verse, close, compose, storageKey, guest, closeRef }:
               <Text style={styles.label}>My reflection</Text>
               <TextInput multiline editable={phase === "ready"} maxLength={AYAH_NOTE_LIMIT}
                 accessibilityLabel="My reflection" value={draft} placeholder="What stood out to you?"
-                placeholderTextColor={muted} style={styles.field} onChangeText={text => { setDraft(text); setMessage(""); }} />
+                placeholderTextColor={muted} style={styles.field} onChangeText={text => {
+                  if (text === original) pendingDrafts.delete(storageKey);
+                  else pendingDrafts.set(storageKey, text);
+                  setDraft(text); setMessage("");
+                }} />
               <Text style={styles.hint}>{guest ? "Anyone using guest mode on this device can read this note." : "Saved locally for this account. No sync or AI processing."}</Text>
+              <Text style={styles.hint}>{draft.length} / {AYAH_NOTE_LIMIT}</Text>
               {message ? <Text accessibilityLiveRegion="polite" style={styles.label}>{message}</Text> : null}
               <Pressable accessibilityRole="button" disabled={!enabled} style={[styles.primary, !enabled && styles.disabled]} onPress={() => void persist(false)}>
                 <Text style={styles.white}>{phase === "writing" ? "Updating…" : original ? "Save changes" : "Save on this device"}</Text>
