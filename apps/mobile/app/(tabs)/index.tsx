@@ -1,3 +1,4 @@
+import { RestMode } from "../../src/components/RestMode";
 import { Ionicons } from "@expo/vector-icons";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -77,19 +78,20 @@ function TodayScreenInner() {
           <SettingsGearButton href={SETTINGS_PROFILE_ROUTE}/>
         </View>
         <CompactPrayerSummary data={prayer} now={now} loading={isLoading} refreshing={isRefetching} onRetry={() => void refetch()}/>
+        <RestMode/>
         <TodayRhythmCard day={day} reading={reading} plannerDone={planner.done} plannerTotal={planner.total}/>
         <Pressable style={styles.prep} accessibilityRole="button" onPress={() => router.push("/ramadan-prep")}>
           <View style={styles.prepIcon}><Ionicons name="moon-outline" size={22} color={emerald}/></View>
           <View style={styles.heading}><Text style={styles.prepTitle}>Ramadan preparation</Text><Text style={styles.date}>Make a plan at your own pace.</Text></View>
           <Ionicons name="chevron-forward" size={18} color={muted}/>
         </Pressable>
+        <DailyAyahCard/>
         <Pressable style={styles.more} accessibilityRole="button" accessibilityState={{ expanded }} onPress={() => setExpanded((v) => !v)}>
           <Text style={styles.moreLabel}>More for today</Text>
           <Ionicons name={expanded ? "chevron-up" : "chevron-down"} color={muted} size={20}/>
         </Pressable>
         {expanded ? <View style={styles.extra}>
           <DailyFocusCard/>
-          <DailyAyahCard/>
           <JourneyWeekStrip revision={revision}/>
         </View> : null}
         <Text style={styles.disclaimer}>{DEENNOTES_SAFETY_DISCLAIMER}</Text>

@@ -1,3 +1,4 @@
+import { RestMode, useRestMode } from "../../src/components/RestMode";
 import { Ionicons } from "@expo/vector-icons";
 import { useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
@@ -65,6 +66,8 @@ export default function SalahPlannerScreen() {
 }
 
 function SalahPlannerInner() {
+  const rest = useRestMode();
+  const canMark = rest.ready && !rest.paused && !rest.busy;
   const insets = useSafeAreaInsets();
   const { data: prayerData, isLoading: prayerLoading } = usePrayerToday();
   const [day, setDay] = useState<SalahPlannerDay | null>(null);
@@ -145,6 +148,7 @@ function SalahPlannerInner() {
               : "Organise today's intentions around the five daily prayers."}
           </Text>
 
+          <RestMode/>
           {prayerLoading ? (
             <View style={styles.loadingBox} accessibilityRole="progressbar">
               <CalmPulseBlock height={72} />
@@ -183,7 +187,7 @@ function SalahPlannerInner() {
 
                   {tasks.map((task) => (
                     <View key={task.id} style={styles.taskRow}>
-                      <Pressable
+                      {canMark && <Pressable
                         onPress={() => void onToggle(slot, task.id)}
                         style={styles.checkBtn}
                         accessibilityRole="checkbox"
@@ -195,9 +199,9 @@ function SalahPlannerInner() {
                           size={24}
                           color={task.done ? emerald : muted}
                         />
-                      </Pressable>
+                      </Pressable>}
                       <Text
-                        style={[styles.taskText, task.done && styles.taskTextDone]}
+                        style={[styles.taskText, canMark && task.done && styles.taskTextDone]}
                         numberOfLines={3}
                       >
                         {task.text}

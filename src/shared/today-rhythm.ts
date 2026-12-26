@@ -20,3 +20,8 @@ export function minutesUntil(next: number | null | undefined, now: number): numb
   if (typeof next !== "number" || !Number.isFinite(next) || !Number.isFinite(now) || next <= now) return null;
   return Math.ceil((next - now) / 60000);
 }
+
+export function visibleRhythm(state: RhythmState, paused: boolean) {
+  const ids = RHYTHM_IDS.filter(id => !paused || id !== "salah");
+  return { ids, complete: ids.every(id => state.marked.includes(id)) };
+}

@@ -1,3 +1,7 @@
+import { useQuery } from "@tanstack/react-query";
+import { Share, Alert } from "react-native";
+import { apiUrl } from "../../lib/apiBase";
+import { shareableAyah } from "@shared/ayah-share";
 import { Link } from "expo-router";
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
 
@@ -18,45 +22,43 @@ import {
 export function DailyAyahCard() {
   const q = useDailyAyahGlance();
 
+  const chapter = q.data?.ref.surahId, ayah = q.data?.ref.ayah;
+  const live = useQuery({
+    queryKey: ["shareable-ayah", chapter, ayah],
+    enabled: !!chapter && !!ayah,
+    staleTime: 1800000,
+    retry: false,
+    queryFn: async ({ signal }) => {
+      if (!chapter || !ayah) return null;
+      const response = await fetch(apiUrl("/api/quran/verse/" + encodeURIComponent(chapter + ":" + ayah)), { signal });
+      if (!response.ok) throw new Error("Verse unavailable");
+      return shareableAyah(chapter, ayah, await response.json());
+    },
+  });
+  const card = live.isError ? null : live.data;
   return (
     <View style={styles.card}>
-      <Text style={styles.kicker}>Today&apos;s devotional</Text>
-      <Text style={styles.h2}>One verse, anchored gently to today</Text>
-
-      {q.isPending ? (
-        <View style={styles.center}>
-          <ActivityIndicator color={emerald} />
+      <Text style={styles.kicker}>Today’s ayah</Text>
+      {card ? <>
+        <View style={{ padding: 16, borderColor: bronze, borderRadius: 14, borderWidth: 1, gap: 12 }}>
+          <Text style={styles.meta}>Quran {card.key}</Text>
+          <Text selectable accessibilityLanguage="ar" style={[styles.ar, { fontSize: 26, lineHeight: 48 }]}>{card.arabic}</Text>
+          <Text selectable style={styles.h2}>{card.translation}</Text>
+          <Text style={styles.bodyMuted}>{card.source}</Text>
         </View>
-      ) : q.isError ? (
-        <Text style={styles.bodyMuted}>
-          {q.error instanceof Error ? q.error.message : "Could not resolve today’s ayah yet."}
-        </Text>
-      ) : q.data ? (
-        <>
-          <Text style={styles.meta}>
-            {q.data.surahName ?? `Surah ${q.data.ref.surahId}`} · Ayah {q.data.ref.ayah}
-          </Text>
-          {q.data.arabic ? (
-            <Text style={styles.ar} numberOfLines={3}>
-              {q.data.arabic}
-            </Text>
-          ) : null}
-          {q.data.translation ? (
-            <Text style={styles.body} numberOfLines={4}>
-              {q.data.translation}
-            </Text>
-          ) : (
-            <Text style={styles.bodyMuted}>
-              Open this surah once while online — we’ll cache translation lines for calmer offline
-              reads and widgets.
-            </Text>
-          )}
-        </>
-      ) : (
-        <Text style={styles.bodyMuted}>Receiving the surah list without rush…</Text>
-      )}
-
-      <Link href={q.data ? `/quran/${q.data.ref.surahId}` : "/quran"} asChild>
+        <Pressable accessibilityRole="button" style={{ backgroundColor: emerald, padding: 15, borderRadius: 14 }}
+          onPress={() => void Share.share({ message: card.message }).catch(() => Alert.alert("Couldn’t open sharing. Please try again."))}>
+          <Text style={{ color: "white", fontWeight: "600", textAlign: "center" }}>Share verse as text</Text>
+        </Pressable>
+      </> : q.isPending || (live.isFetching && !live.data) ? <ActivityIndicator color={emerald}/> : <>
+        {chapter && ayah ? <Text style={styles.meta}>Quran {chapter}:{ayah}</Text> : null}
+        {q.data?.arabic ? <Text style={styles.ar}>{q.data.arabic}</Text> : null}
+        <Text style={styles.bodyMuted}>Sharing needs a matching verse and attributed translation.</Text>
+        <Pressable accessibilityRole="button" style={{ paddingVertical: 12 }} onPress={() => chapter ? void live.refetch() : void q.refetch()}>
+          <Text style={styles.btnTxt}>Check again</Text>
+        </Pressable>
+      </>}
+      <Link href={chapter && ayah ? `/quran/${chapter}?ayahStart=${ayah}&mode=continueReading` : "/quran"} asChild>
         <Pressable style={styles.btn} accessibilityRole="button">
           <Text style={styles.btnTxt}>{q.data ? "Open in reader" : "Browse surahs"}</Text>
         </Pressable>

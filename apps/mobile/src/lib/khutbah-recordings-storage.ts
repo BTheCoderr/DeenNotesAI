@@ -4,7 +4,7 @@ import * as FileSystem from "expo-file-system/legacy";
 
 import type { KhutbahRecordingMeta } from "../contracts/khutbah-recording";
 
-const STORAGE_KEY = "deennotes.mobile.khutbahRecordings.v1";
+export const RECORDINGS_KEY = "deennotes.mobile.khutbahRecordings.v1";
 
 export function recordingsDir(): string {
   const base = FileSystem.documentDirectory;
@@ -30,7 +30,7 @@ function sortByCreatedDesc(a: KhutbahRecordingMeta, b: KhutbahRecordingMeta): nu
 
 async function readRawList(strict = false): Promise<KhutbahRecordingMeta[]> {
   try {
-    const raw = await AsyncStorage.getItem(STORAGE_KEY);
+    const raw = await AsyncStorage.getItem(RECORDINGS_KEY);
     if (!raw) return [];
     const parsed = JSON.parse(raw) as unknown;
     if (!Array.isArray(parsed)) throw new Error("Invalid recording library");
@@ -74,7 +74,7 @@ async function readRawList(strict = false): Promise<KhutbahRecordingMeta[]> {
 }
 
 async function writeRawList(rows: KhutbahRecordingMeta[]): Promise<void> {
-  await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(rows.sort(sortByCreatedDesc)));
+  await AsyncStorage.setItem(RECORDINGS_KEY, JSON.stringify(rows.sort(sortByCreatedDesc)));
 }
 
 export async function listKhutbahRecordings(): Promise<KhutbahRecordingMeta[]> {

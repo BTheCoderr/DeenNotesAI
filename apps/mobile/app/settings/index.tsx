@@ -126,7 +126,8 @@ export default function SettingsIndexScreen() {
   }
 
   async function runAccountDeletion() {
-    if (!supabase || !auth.accessToken) {
+    const owner = auth.session?.user.id;
+    if (!owner || !supabase || !auth.accessToken) {
       Alert.alert("Not signed in", "Sign in again, then delete your account if you still want to.");
       return;
     }
@@ -135,13 +136,14 @@ export default function SettingsIndexScreen() {
     setDeletingAccount(true);
     try {
       await deleteAccountOnServer(auth.accessToken);
-      await logoutRevenueCatIfConfigured();
-      await refreshPremiumStatus();
-      await supabase.auth.signOut();
-      await clearAllLocalPersistedAppData();
+      let incomplete = false;
+      try { await logoutRevenueCatIfConfigured(); } catch { incomplete = true; }
+      try { if ((await supabase.auth.signOut()).error) incomplete = true; } catch { incomplete = true; }
+      try { await clearAllLocalPersistedAppData(owner); } catch { incomplete = true; }
+      try { await refreshPremiumStatus(); } catch { incomplete = true; }
       setDeleteOpen(false);
       setDeleteTyping("");
-      Alert.alert("Account deleted", "Your DeenNotes account and synced server data have been removed.", [
+      Alert.alert("Account deleted", incomplete ? "Server deletion succeeded. Device cleanup may be incomplete. Restart and check sign-in and local data." : "Your account was removed. Shared device recordings remain in Recordings.", [
         { text: "OK", onPress: () => router.replace("/login") },
       ]);
     } catch {
@@ -313,7 +315,7 @@ export default function SettingsIndexScreen() {
             >
               <Text style={styles.deleteHintTxt}>Delete account</Text>
               <Text style={styles.deleteHintSub}>
-                Permanently removes your profile, synced reflections, and sign-in. Local device data is wiped. Apple
+                Permanently removes your profile, synced reflections, and sign-in. Device recordings remain. Apple
                 subscriptions are managed separately in Settings → Apple ID → Subscriptions.
               </Text>
             </Pressable>
@@ -435,10 +437,11 @@ export default function SettingsIndexScreen() {
       >
         <View style={styles.deleteModalScrim}>
           <View style={styles.deleteModalCard}>
+            <ScrollView keyboardShouldPersistTaps="handled">
             <Text style={styles.deleteModalTitle}>Delete your account?</Text>
             <Text style={styles.deleteModalBody}>
               This removes your DeenNotes profile, saved share cards, onboarding profile, and synced reflections from
-              our servers. Local data on this phone is cleared. This cannot be undone.
+              our servers. This also clears your local ayah notes, shared planner data and app settings. Guest and other accounts’ ayah notes remain. Recordings and markers stay accessible to anyone using this app on this device. Delete sensitive recordings in Recordings first. Account deletion cannot be undone.
             </Text>
             <Text style={styles.deleteModalBodySmall}>
               Active Apple subscriptions remain with Apple until you cancel in Settings → Apple ID → Subscriptions.
@@ -485,6 +488,7 @@ export default function SettingsIndexScreen() {
                 )}
               </Pressable>
             </View>
+            </ScrollView>
           </View>
         </View>
       </Modal>

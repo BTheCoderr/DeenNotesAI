@@ -1,8 +1,9 @@
+import { useRestMode } from "../RestMode";
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import { normalizeRhythm, RHYTHM_IDS, toggleRhythm, type RhythmId, type RhythmState } from "@shared/today-rhythm";
+import { normalizeRhythm, visibleRhythm, toggleRhythm, type RhythmId, type RhythmState } from "@shared/today-rhythm";
 import { readTodayRhythm, writeTodayRhythm } from "../../lib/today-rhythm-storage";
 import type { ContinueReadingState } from "../../lib/quran-continue-reading";
 import { border, cardBg, emerald, fontSerifHeading, fontSizes, ink, muted, radii, spacing } from "../../theme";
@@ -18,6 +19,8 @@ export function TodayRhythmCard({ day, reading, plannerDone, plannerTotal }: Pro
   const currentDay = useRef(day);
   currentDay.current = day;
   const state = normalizeRhythm(saved, day);
+  const rest = useRestMode();
+  const { ids, complete } = visibleRhythm(state, rest.paused || !rest.ready);
   const ready = saved?.day === day;
   useEffect(() => {
     let active = true;
@@ -50,9 +53,9 @@ export function TodayRhythmCard({ day, reading, plannerDone, plannerTotal }: Pro
   return (
     <View style={styles.section}>
       <Text style={styles.title}>Today’s rhythm</Text>
-      <Text style={styles.subtitle}>Three optional steps. No streak to keep.</Text>
+      <Text style={styles.subtitle}>{ids.length === 3 ? "Three" : "Two"} optional steps. No streak to keep.</Text>
       <View style={styles.list}>
-        {RHYTHM_IDS.map((id, index) => {
+        {ids.map((id, index) => {
           const item = copy[id], done = state.marked.includes(id);
           return (
             <View key={id} style={[styles.row, index > 0 && styles.separator]}>
@@ -70,7 +73,7 @@ export function TodayRhythmCard({ day, reading, plannerDone, plannerTotal }: Pro
         })}
       </View>
       {error ? <Text accessibilityRole="alert" style={styles.subtitle}>Could not update your local checklist. You can still use each feature.</Text> : null}
-      {ready && state.marked.length === RHYTHM_IDS.length ? <Text style={styles.end}>You have marked your three steps. You can stop here.</Text> : null}
+      {ready && rest.ready && complete ? <Text style={styles.end}>You’ve marked today’s steps. You can stop here.</Text> : null}
     </View>
   );
 }
