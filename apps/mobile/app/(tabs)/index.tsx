@@ -1,4 +1,3 @@
-import { Ionicons } from "@expo/vector-icons";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import {
@@ -18,6 +17,7 @@ import { ScreenErrorBoundary } from "../../src/components/ScreenErrorBoundary";
 import { SkeletonHeroCard } from "../../src/components/skeleton/CalmSkeleton";
 import { SalahPlannerEntryCard } from "../../src/components/salah-planner/SalahPlannerEntryCard";
 import { ContinueReadingCard } from "../../src/components/today/ContinueReadingCard";
+import { DailyFocusCard } from "../../src/components/today/DailyFocusCard";
 import { DailyAyahCard } from "../../src/components/today/DailyAyahCard";
 import { JourneyWeekStrip } from "../../src/components/today/JourneyWeekStrip";
 import { QuietReflectionSection } from "../../src/components/today/QuietReflectionSection";
@@ -26,7 +26,6 @@ import { NextPrayerCard } from "../../src/components/prayer/NextPrayerCard";
 import { SettingsGearButton } from "../../src/components/settings/SettingsGearButton";
 import { SETTINGS_PROFILE_ROUTE } from "../../src/contracts/nav";
 import { DEENNOTES_SAFETY_DISCLAIMER } from "../../src/contracts/safety-copy";
-import { readJourneyStreak } from "../../src/lib/continuity-storage";
 import { readLearningMode } from "../../src/lib/learning-mode-storage";
 import { readSalahPlannerCompletionSummary } from "../../src/lib/salah-planner-storage";
 import {
@@ -35,7 +34,6 @@ import {
 } from "../../src/lib/quran-continue-reading";
 import {
   border,
-  bronze,
   cardBg,
   emerald,
   fontSerifHeading,
@@ -71,7 +69,6 @@ function TodayScreenInner() {
   const [continueReading, setContinueReading] = useState<ContinueReadingState | null>(
     null,
   );
-  const [streak, setStreak] = useState(0);
   const [weekRev, setWeekRev] = useState(0);
   const [plannerDone, setPlannerDone] = useState(0);
   const [plannerTotal, setPlannerTotal] = useState(0);
@@ -83,7 +80,6 @@ function TodayScreenInner() {
   useFocusEffect(
     useCallback(() => {
       setWeekRev((n) => n + 1);
-      void readJourneyStreak().then(setStreak);
       void readSalahPlannerCompletionSummary().then(({ done, total }) => {
         setPlannerDone(done);
         setPlannerTotal(total);
@@ -137,25 +133,11 @@ function TodayScreenInner() {
         <View style={styles.headerRow}>
           <Text style={styles.h1}>Today&apos;s Journey</Text>
           <View style={styles.headerRight}>
-            <View style={styles.streakPill} accessibilityLabel={`Journey streak ${streak} days`}>
-              <Ionicons name="flame" size={18} color={bronze} />
-              <Text style={styles.streakNum}>{streak}</Text>
-            </View>
             <SettingsGearButton href={SETTINGS_PROFILE_ROUTE} />
           </View>
         </View>
 
-        <JourneyWeekStrip revision={weekRev} />
-
-        <DailyAyahCard />
-
-        <SalahPlannerEntryCard
-          completed={plannerDone}
-          total={plannerTotal}
-          learningMode={learningMode}
-        />
-
-        <QuietReflectionSection promptLine={quietLine} />
+        <DailyFocusCard />
 
         {isLoading ? (
           <View style={styles.prayerSlot} accessibilityRole="progressbar">
@@ -208,6 +190,18 @@ function TodayScreenInner() {
 
         <ContinueReadingCard state={continueReading} />
 
+        <DailyAyahCard />
+
+        <SalahPlannerEntryCard
+          completed={plannerDone}
+          total={plannerTotal}
+          learningMode={learningMode}
+        />
+
+        <QuietReflectionSection promptLine={quietLine} />
+
+        <JourneyWeekStrip revision={weekRev} />
+
         <View style={styles.disclaimer}>
           <Text style={styles.disclaimerTxt}>{DEENNOTES_SAFETY_DISCLAIMER}</Text>
         </View>
@@ -227,18 +221,6 @@ const styles = StyleSheet.create({
     gap: spacing.md,
   },
   headerRight: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
-  streakPill: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 6,
-    borderRadius: radii.pill,
-    backgroundColor: "rgba(184,134,11,0.14)",
-    borderWidth: 1,
-    borderColor: "rgba(184,134,11,0.35)",
-  },
-  streakNum: { fontSize: fontSizes.md, fontWeight: "800", color: ink, minWidth: 18 },
   h1: {
     flex: 1,
     fontFamily: fontSerifHeading,

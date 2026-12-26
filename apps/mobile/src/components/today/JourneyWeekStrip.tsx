@@ -42,10 +42,11 @@ export function JourneyWeekStrip({ revision = 0 }: Props) {
     };
   }, [revision]);
 
+  const todayKey = localCalendarDayKey();
   const { cells } = useMemo(() => {
     const now = new Date();
     const start = startOfWeekSunday(now);
-    const tk = localCalendarDayKey(now);
+    const tk = todayKey;
     const list: { key: string; dayNum: number; letter: string; isToday: boolean }[] = [];
     for (let i = 0; i < 7; i += 1) {
       const cell = new Date(start);
@@ -59,7 +60,7 @@ export function JourneyWeekStrip({ revision = 0 }: Props) {
       });
     }
     return { cells: list };
-  }, []);
+  }, [todayKey]);
 
   return (
     <View style={styles.card} accessibilityRole="summary">
