@@ -1,3 +1,4 @@
+import { explicitVerseKeys, normalizeQuranRefs } from "../quran/extract-quran-refs";
 import { z } from "zod";
 import { maxVerseForChapter } from "../quran/chapter-verse-counts";
 
@@ -26,3 +27,20 @@ export const aiNoteSchema = z
   .strict();
 
 export type AiNotePayload = z.infer<typeof aiNoteSchema>;
+
+
+/** Discard unsupported optional pointers while keeping all other schema checks strict. */
+export function parseGeneratedNote(value: unknown, input: string): AiNotePayload {
+  if (!value || typeof value !== "object" || Array.isArray(value) || !("quran_refs" in value)) {
+    return aiNoteSchema.parse(value);
+  }
+  const allowed = explicitVerseKeys(input);
+  const refs = Array.isArray(value.quran_refs) ? value.quran_refs : [];
+  const valid = refs.flatMap((candidate: unknown) => {
+    const result = quranRefAiSchema.safeParse(candidate);
+    if (!result.success) return [];
+    const { chapter, verse } = result.data;
+    return allowed.has(`${chapter}:${verse}`) ? [result.data] : [];
+  });
+  return aiNoteSchema.parse({ ...value, quran_refs: normalizeQuranRefs(valid).slice(0, 48) });
+}

@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import { parseModelJson } from "./parse-json";
-import { aiNoteSchema, type AiNotePayload } from "./schema";
+import { parseGeneratedNote, type AiNotePayload } from "./schema";
 import { AI_SYSTEM_PROMPT, buildUserPrompt } from "./system-prompt";
 import { createAnthropicProvider } from "./providers/anthropic";
 import { createGroqProvider } from "./providers/groq";
@@ -43,10 +43,10 @@ export async function generateNoteFromRaw(input: {
   });
   const parsed = parseModelJson(raw);
   try {
-    return aiNoteSchema.parse(parsed);
+    return parseGeneratedNote(parsed, input.rawInput);
   } catch (e) {
     if (e instanceof z.ZodError) {
-      console.error("DeenNotes AI output failed validation", e.flatten());
+      console.error("DeenNotes AI output failed validation");
     }
     throw e;
   }

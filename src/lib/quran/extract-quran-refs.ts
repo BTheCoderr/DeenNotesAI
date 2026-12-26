@@ -1,21 +1,14 @@
 import type { QuranRef } from "@/lib/quran/types";
 
-import { maxVerseForChapter } from "./chapter-verse-counts";
-
-/** Chapter:verse patterns (ASCII digits only; conservative word boundaries). */
-const COLON_PAIR = /\b([1-9]\d{0,2})\s*:\s*(\d{1,3})\b/g;
+import { checkedVerseKey } from "./chapter-verse-counts";
 
 export function normalizeQuranRefs(refs: QuranRef[]): QuranRef[] {
   const seen = new Set<string>();
   const out: QuranRef[] = [];
   for (const r of refs) {
-    const c = Math.trunc(r.chapter);
-    const v = Math.trunc(r.verse);
-    if (c < 1 || c > 114 || v < 1) continue;
-    const max = maxVerseForChapter(c);
-    if (!max || v > max) continue;
-    const k = `${c}:${v}`;
-    if (seen.has(k)) continue;
+    const { chapter: c, verse: v } = r;
+    const k = checkedVerseKey(c, v);
+    if (!k || seen.has(k)) continue;
     seen.add(k);
     out.push({ chapter: c, verse: v });
   }
@@ -23,13 +16,24 @@ export function normalizeQuranRefs(refs: QuranRef[]): QuranRef[] {
 }
 
 export function extractQuranRefsFromPlainText(text: string): QuranRef[] {
-  if (!text) return [];
-  const found: QuranRef[] = [];
-  for (const m of text.matchAll(COLON_PAIR)) {
-    found.push({
-      chapter: Number(m[1]),
-      verse: Number(m[2]),
-    });
+  return Array.from(explicitVerseKeys(text), (key) => {
+    const [chapter, verse] = key.split(":").map(Number);
+    return { chapter, verse };
+  });
+}
+
+/** Only accept explicit numeric references. Bare clock times and timestamps are ambiguous. */
+export function explicitVerseKeys(input: string): Set<string> {
+  const keys = new Set<string>();
+  const patterns = [
+    /\b(?:qur['’]?an|surah?|ayah|verse|q)\s*(?:[\[(#:]\s*)?(\d{1,3})\s*:\s*(\d{1,3})\b(?!\s*(?:[ap]\.?m\.?\b|:\d|\.\d))/gi,
+    /\bsurah?\s+(\d{1,3})\s*,?\s+(?:ayah|verse)\s+(\d{1,3})\b(?!\.\d)/gi,
+  ];
+  for (const pattern of patterns) {
+    for (const match of input.matchAll(pattern)) {
+      const key = checkedVerseKey(Number(match[1]), Number(match[2]));
+      if (key) keys.add(key);
+    }
   }
-  return normalizeQuranRefs(found);
+  return keys;
 }

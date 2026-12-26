@@ -25,7 +25,8 @@ type Props = {
 export function KhutbahPlayer({ uri, durationMillis, caption }: Props) {
   const soundRef = useRef<Audio.Sound | null>(null);
   const [positionMs, setPositionMs] = useState(0);
-  const [duration, setDuration] = useState(durationMillis);
+  const [nativeDuration, setNativeDuration] = useState<number | null>(null);
+  const duration = nativeDuration ?? durationMillis;
   const [playing, setPlaying] = useState(false);
   const [busy, setBusy] = useState(false);
   const [ready, setReady] = useState(false);
@@ -38,7 +39,7 @@ export function KhutbahPlayer({ uri, durationMillis, caption }: Props) {
     let cancelled = false;
     let activeSound: Audio.Sound | null = null;
     setPositionMs(0);
-    setDuration(durationMillis);
+    setNativeDuration(null);
     setPlaying(false);
     setReady(false);
     setError(false);
@@ -54,7 +55,7 @@ export function KhutbahPlayer({ uri, durationMillis, caption }: Props) {
         return;
       }
       setPositionMs(s.positionMillis ?? 0);
-      if (typeof s.durationMillis === "number" && s.durationMillis > 0) setDuration(s.durationMillis);
+      if (typeof s.durationMillis === "number" && s.durationMillis > 0) setNativeDuration(s.durationMillis);
       setPlaying(s.isPlaying);
     };
 
@@ -90,7 +91,7 @@ export function KhutbahPlayer({ uri, durationMillis, caption }: Props) {
       if (soundRef.current === activeSound) soundRef.current = null;
       if (activeSound) void activeSound.unloadAsync().catch(() => {});
     };
-  }, [uri, durationMillis, attempt]);
+  }, [uri, attempt]);
 
   const perform = useCallback(async (action: (sound: Audio.Sound) => Promise<unknown>) => {
     const sound = soundRef.current;

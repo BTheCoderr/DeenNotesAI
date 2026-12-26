@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { parseModelJson } from "./parse-json";
-import { aiNoteSchema, quranRefAiSchema } from "./schema";
+import { aiNoteSchema, parseGeneratedNote, quranRefAiSchema } from "./schema";
 
 const validPayload = {
   title: "Patience after a long week",
@@ -58,5 +58,24 @@ describe("parseModelJson", () => {
   it("strips markdown json fences", () => {
     const raw = "```json\n{\"a\":1}\n```";
     expect(parseModelJson(raw)).toEqual({ a: 1 });
+  });
+});
+
+
+describe("parseGeneratedNote", () => {
+  it("keeps an explicitly cited ayah while dropping invalid, invented and clock references", () => {
+    const ref = { chapter: 2, verse: 255 };
+    const note = parseGeneratedNote({ ...validPayload, quran_refs: [
+      null, ref, ref, { chapter: 108, verse: 99 }, { chapter: 12, verse: 30 },
+      { chapter: 94, verse: 5 }, { chapter: 2, verse: 255.1 },
+    ] }, "Qur’an 2:255 at 12:30 pm. Surah 108:99");
+    expect(note.quran_refs).toEqual([ref]);
+    expect(note.title).toBe(validPayload.title);
+  });
+  it("recognizes the mobile reader seed and preserves strict note validation", () => {
+    const ref = { chapter: 94, verse: 6 };
+    expect(parseGeneratedNote({ ...validPayload, quran_refs: [ref] }, "Reflection — Surah 94, Ayah 6").quran_refs).toEqual([ref]);
+    expect(parseGeneratedNote({ ...validPayload, quran_refs: "bad" }, "").quran_refs).toEqual([]);
+    expect(() => parseGeneratedNote({ ...validPayload, title: "", quran_refs: [null] }, "")).toThrow();
   });
 });

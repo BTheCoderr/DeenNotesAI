@@ -4,6 +4,12 @@ import { Alert, Platform } from "react-native";
 
 import { captureAppIssue } from "../lib/sentry/mobile";
 
+async function restorePlaybackMode() {
+  if (Platform.OS !== "ios") return;
+  await Audio.setAudioModeAsync({ allowsRecordingIOS: false, playsInSilentModeIOS: true })
+    .catch(() => { Alert.alert("Audio unavailable", "Reopen DeenNotes if playback sounds quiet."); });
+}
+
 export type KhutbahRecorderPhase = "idle" | "recording" | "paused";
 
 /**
@@ -37,7 +43,7 @@ export function useKhutbahRecorder(): {
       mountedRef.current = false;
       const rec = recordingRef.current;
       recordingRef.current = null;
-      if (rec) void rec.stopAndUnloadAsync().catch(() => {});
+      if (rec) void rec.stopAndUnloadAsync().catch(() => {}).finally(restorePlaybackMode);
     };
   }, []);
 
@@ -49,6 +55,8 @@ export function useKhutbahRecorder(): {
         await rec.stopAndUnloadAsync();
       } catch {
         /* already unloaded or too short */
+      } finally {
+        await restorePlaybackMode();
       }
     }
     setPhase("idle");
@@ -59,6 +67,7 @@ export function useKhutbahRecorder(): {
     if (recordingRef.current || startingRef.current) return;
     startingRef.current = true;
     setStarting(true);
+    let attemptedAudioMode = false;
     setPermissionDenied(false);
     try {
       const perm = await Audio.requestPermissionsAsync();
@@ -67,6 +76,7 @@ export function useKhutbahRecorder(): {
         setPermissionDenied(true);
         return;
       }
+      attemptedAudioMode = true;
       await Audio.setAudioModeAsync({
         allowsRecordingIOS: true,
         playsInSilentModeIOS: true,
@@ -96,6 +106,7 @@ export function useKhutbahRecorder(): {
       Alert.alert("Could not start", "Microphone recording failed to start. Try again briefly.");
       await discard();
     } finally {
+      if (attemptedAudioMode && !recordingRef.current) await restorePlaybackMode();
       startingRef.current = false;
       if (mountedRef.current) setStarting(false);
     }
@@ -148,6 +159,8 @@ export function useKhutbahRecorder(): {
       setPhase("idle");
       setElapsedMs(0);
       return { uri: null, durationMillis: elapsedMs };
+    } finally {
+      await restorePlaybackMode();
     }
   }, [elapsedMs]);
 

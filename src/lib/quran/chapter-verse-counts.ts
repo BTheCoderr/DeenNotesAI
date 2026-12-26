@@ -12,3 +12,9 @@ export function maxVerseForChapter(chapter: number): number | undefined {
   if (chapter < 1 || chapter > CHAPTER_VERSE_COUNTS.length) return undefined;
   return CHAPTER_VERSE_COUNTS[chapter - 1];
 }
+
+export function checkedVerseKey(chapter: number, ayah: number): `${number}:${number}` | null {
+  if (!Number.isInteger(chapter) || !Number.isInteger(ayah) || ayah < 1 ||
+      ayah > (maxVerseForChapter(chapter) ?? 0)) return null;
+  return `${chapter}:${ayah}`;
+}
