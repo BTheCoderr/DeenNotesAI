@@ -1,3 +1,4 @@
+import { isLoaded } from "expo-font";
 import { AyahReflectionSheet } from "./AyahReflectionSheet";
 import { useNavigation, useRouter } from "expo-router";
 import {
@@ -13,7 +14,7 @@ import {
   NativeScrollEvent,
   NativeSyntheticEvent,
   Pressable,
-  ScrollView,
+  FlatList,
   StyleSheet,
   Text,
   View,
@@ -89,9 +90,10 @@ export function QuranSurahReader({
 }: Props) {
   const router = useRouter();
   const navigation = useNavigation();
-  const scrollRef = useRef<ScrollView>(null);
-  const verseOffsets = useRef(new Map<number, number>());
-  const versesTop = useRef<number | null>(null);
+  const scrollRef = useRef<FlatList<VerseDto>>(null);
+  const retryTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const target = useRef<number | null>(null);
+  const attempts = useRef(0);
   const userScrolled = useRef(false);
   const restored = useRef(false);
   const [selectedVerse, setSelectedVerse] = useState<VerseDto | null>(null);
@@ -168,16 +170,34 @@ export function QuranSurahReader({
     return versesView.find((v) => v.verseNumber >= raw)?.verseNumber ?? versesView[versesView.length - 1].verseNumber;
   }, [versesView, initialResumeAyah, ayahRange]);
 
-  const jumpToSaved = useCallback((explicit = false) => {
-    if (!initialResumeAyah || resumeAyah == null || resumeAyah === versesView[0]?.verseNumber) return;
-    if (!explicit && (restored.current || userScrolled.current)) return;
-    const offset = verseOffsets.current.get(resumeAyah);
-    if (offset == null || versesTop.current == null || !scrollRef.current) return;
-    restored.current = true;
-    scrollRef.current.scrollTo({ y: Math.max(0, versesTop.current + offset - spacing.sm), animated: explicit });
-  }, [initialResumeAyah, resumeAyah, versesView]);
+  const cancelJump = useCallback(() => {
+    if (retryTimer.current != null) clearTimeout(retryTimer.current);
+    retryTimer.current = null;
+    target.current = null;
+  }, []);
 
-  useEffect(() => { jumpToSaved(); }, [jumpToSaved]);
+  const positionTarget = useCallback(() => {
+    const index = target.current;
+    if (index === null || !scrollRef.current) return;
+    scrollRef.current.scrollToIndex({ index, animated: false, viewOffset: spacing.sm });
+  }, []);
+
+  const jumpToSaved = useCallback((explicit = false) => {
+    if (!initialResumeAyah || !scrollRef.current || (!explicit && (restored.current || userScrolled.current))) return;
+    const index = versesView.findIndex(v => v.verseNumber === resumeAyah);
+    if (index <= 0) return;
+    cancelJump();
+    restored.current = true;
+    attempts.current = 0;
+    target.current = index;
+    positionTarget();
+  }, [initialResumeAyah, resumeAyah, versesView, cancelJump, positionTarget]);
+
+  useEffect(() => () => cancelJump(), [cancelJump]);
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => jumpToSaved());
+    return () => cancelAnimationFrame(frame);
+  }, [jumpToSaved]);
 
   const verseCount = verseCountFull;
 
@@ -310,7 +330,7 @@ export function QuranSurahReader({
   }
 
   const renderVerse = (v: VerseDto, index: number) => (
-    <View key={v.verseKey} collapsable={false} onLayout={(e) => { verseOffsets.current.set(v.verseNumber, e.nativeEvent.layout.y); jumpToSaved(); }}>
+    <View key={v.verseKey}>
       <Pressable
         onPress={() => {
           void writeContinueReading({ surahId: chapterId, ayah: v.verseNumber });
@@ -330,7 +350,8 @@ export function QuranSurahReader({
           {chapterId}:{v.verseNumber}
         </Text>
         <Text
-          style={[styles.uth, immersive ? styles.uthImmersive : null, styles.arabicWrap]}
+          accessibilityLanguage="ar"
+          style={[styles.uth, immersive ? styles.uthImmersive : null, styles.arabicWrap, isLoaded("AmiriQuran") && { fontFamily: "AmiriQuran" }]}
           maxFontSizeMultiplier={immersive ? 1.35 : undefined}
         >
           {v.textUthmani}
@@ -407,9 +428,22 @@ export function QuranSurahReader({
 
   return (
     <SafeAreaView style={styles.safe} edges={immersive ? ["left", "right"] : ["bottom", "left", "right"]}>
-      <ScrollView
+      <FlatList<VerseDto>
         ref={scrollRef}
-        onScrollBeginDrag={() => { userScrolled.current = true; }}
+        data={versesView}
+        keyExtractor={verse => verse.verseKey}
+        renderItem={({ item, index }) => renderVerse(item, index)}
+        initialNumToRender={6}
+        maxToRenderPerBatch={6}
+        windowSize={7}
+        removeClippedSubviews={false}
+        onScrollToIndexFailed={({ index, averageItemLength }) => {
+          if (target.current !== index) return;
+          if (++attempts.current > 5) { cancelJump(); return; }
+          scrollRef.current?.scrollToOffset({ offset: index * (averageItemLength || 260), animated: false });
+          retryTimer.current = setTimeout(positionTarget, 140 * attempts.current);
+        }}
+        onScrollBeginDrag={() => { userScrolled.current = true; cancelJump(); }}
         contentContainerStyle={[
           styles.pad,
           immersive && { paddingTop: spacing.lg, paddingHorizontal: spacing.lg + 4 },
@@ -418,7 +452,8 @@ export function QuranSurahReader({
         showsVerticalScrollIndicator={false}
         onScroll={onScroll}
         scrollEventThrottle={32}
-      >
+        ListHeaderComponent={(
+          <View style={{ gap: spacing.md }}>
         <Animated.View style={{ opacity: headerOpacity }}>
           <View style={styles.headerRow}>
             <Pressable onPress={() => safeBack(router, navigation, "/(tabs)/quran")} style={styles.backGhost}>
@@ -482,7 +517,6 @@ export function QuranSurahReader({
           {wifiOnly ? <Text style={styles.wifiNote}>Wi‑Fi only downloads are on in settings.</Text> : null}
         </View>
 
-        <View style={styles.verses} onLayout={(e) => { versesTop.current = e.nativeEvent.layout.y; jumpToSaved(); }}>
           {showOfflineRibbon ? (
             <Text style={styles.offlineRibbon}>
               {versesHadError
@@ -490,13 +524,14 @@ export function QuranSurahReader({
                 : "Updating… meanwhile here is what we kept on this phone."}
             </Text>
           ) : null}
-          {versesView.map((v, i) => renderVerse(v, i))}
-        </View>
-
+          </View>
+        )}
+        ListFooterComponent={(
         <Pressable onPress={() => safeBack(router, navigation, "/(tabs)/quran")} style={styles.back}>
           <Text style={styles.backTxt}>Back to list</Text>
         </Pressable>
-      </ScrollView>
+        )}
+      />
       {selectedVerse ? (
         <AyahReflectionSheet chapter={chapterId} verse={selectedVerse}
           close={() => setSelectedVerse(null)}
@@ -583,7 +618,6 @@ const styles = StyleSheet.create({
   },
   toolBtnTxt: { fontWeight: "700", color: ink, fontSize: fontSizes.sm },
   wifiNote: { fontSize: fontSizes.xs, color: muted, lineHeight: 18 },
-  verses: { gap: spacing.md, marginTop: spacing.xs },
   offlineRibbon: {
     fontSize: fontSizes.sm,
     color: muted,
@@ -616,11 +650,11 @@ const styles = StyleSheet.create({
     color: ink,
     textAlign: "right",
     writingDirection: "rtl",
-    lineHeight: 44,
+    lineHeight: 56,
   },
   uthImmersive: {
     fontSize: 30,
-    lineHeight: 50,
+    lineHeight: 64,
   },
   arabicWrap: {
     flexShrink: 1,

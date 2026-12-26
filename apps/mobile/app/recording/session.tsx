@@ -6,6 +6,7 @@ import {
   Alert,
   Platform,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   View,
@@ -42,6 +43,7 @@ function KhutbahRecordingSessionScreen() {
     phase,
     starting,
     elapsedMs,
+    level,
     permissionDenied,
     start,
     pause,
@@ -51,6 +53,7 @@ function KhutbahRecordingSessionScreen() {
     supportsPauseResume,
   } = useKhutbahRecorder();
 
+  const [markers, setMarkers] = useState<number[]>([]);
   const [saving, setSaving] = useState(false);
 
   const active = phase === "recording" || phase === "paused";
@@ -97,6 +100,7 @@ function KhutbahRecordingSessionScreen() {
       }
       const meta = await commitKhutbahRecording({
         tempFileUri: uri,
+        markersMs: markers,
         durationMillis,
       });
       router.replace(`/compose/record_khutbah?recordingId=${encodeURIComponent(meta.id)}`);
@@ -105,7 +109,7 @@ function KhutbahRecordingSessionScreen() {
     } finally {
       setSaving(false);
     }
-  }, [phase, stop, router]);
+  }, [phase, stop, router, markers]);
 
   const hint = useMemo(() => {
     if (permissionDenied) {
@@ -156,7 +160,7 @@ function KhutbahRecordingSessionScreen() {
 
   return (
     <SafeAreaView style={styles.safe} edges={["top", "bottom", "left", "right"]}>
-      <View style={styles.inner}>
+      <ScrollView contentContainerStyle={[styles.inner, { flex: 0, flexGrow: 1 }]}>
         <Text style={styles.overline}>Local only</Text>
         <Text style={styles.title}>Khutbah Studio</Text>
         <Text style={styles.lead}>Record only with permission. Audio stays on this device unless you choose to share it.</Text>
@@ -170,12 +174,29 @@ function KhutbahRecordingSessionScreen() {
           <Text style={styles.timer} accessibilityLabel="Elapsed recording time">
             {formatDurationShort(elapsedMs)}
           </Text>
+          {phase === "recording" && level !== null ? (
+            <View accessibilityRole="progressbar" accessibilityLabel="Microphone level"
+              accessibilityValue={{ min: 0, max: 100, now: Math.round(level * 100) }}
+              style={{ width: "100%", height: 8, borderRadius: 4, backgroundColor: border, overflow: "hidden" }}>
+              <View style={{ backgroundColor: emerald, height: 8, width: `${level * 100}%` }} />
+            </View>
+          ) : null}
+          {active ? <>
+            <Pressable accessibilityRole="button" style={styles.secondary} disabled={saving || phase !== "recording" || elapsedMs < 1}
+              onPress={() => {
+                const ms = Math.floor(elapsedMs);
+                setMarkers(prev => prev.includes(ms) ? prev : [...prev, ms]);
+              }}>
+              <Text style={styles.secondaryTxt}>Add timestamp</Text>
+            </Pressable>
+            {markers.length ? <Text style={styles.lead}>Marked {formatDurationShort(markers[markers.length - 1])} · {markers.length} total</Text> : null}
+          </> : null}
         </View>
 
         {phase === "idle" ? (
           <Pressable
             style={styles.primary}
-            onPress={() => void start()}
+            onPress={() => { setMarkers([]); void start(); }}
             disabled={saving || starting}
             accessibilityRole="button"
             accessibilityLabel="Start recording"
@@ -226,7 +247,7 @@ function KhutbahRecordingSessionScreen() {
             <Text style={styles.ghostTxt}>Close</Text>
           </Pressable>
         )}
-      </View>
+      </ScrollView>
     </SafeAreaView>
   );
 }

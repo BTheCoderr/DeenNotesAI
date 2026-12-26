@@ -13,6 +13,7 @@ export type KhutbahRecordingMeta = {
   /** Writable path under documentDirectory — persists across sessions. */
   fileUri: string;
   durationMillis: number;
+  markersMs?: number[];
   createdAt: string;
   /** User-editable later from detail screen */
   title?: string;

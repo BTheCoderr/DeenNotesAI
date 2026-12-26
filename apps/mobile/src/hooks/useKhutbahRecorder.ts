@@ -1,3 +1,4 @@
+import { meterLevel } from "@shared/khutbah-session";
 import { Audio } from "expo-av";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Alert, Platform } from "react-native";
@@ -19,6 +20,7 @@ export function useKhutbahRecorder(): {
   phase: KhutbahRecorderPhase;
   starting: boolean;
   elapsedMs: number;
+  level: number | null;
   permissionDenied: boolean;
   start: () => Promise<void>;
   pause: () => Promise<void>;
@@ -32,6 +34,7 @@ export function useKhutbahRecorder(): {
   const recordingRef = useRef<Audio.Recording | null>(null);
   const [starting, setStarting] = useState(false);
   const [phase, setPhase] = useState<KhutbahRecorderPhase>("idle");
+  const [level, setLevel] = useState<number | null>(null);
   const [elapsedMs, setElapsedMs] = useState(0);
   const [permissionDenied, setPermissionDenied] = useState(false);
 
@@ -67,6 +70,7 @@ export function useKhutbahRecorder(): {
     if (recordingRef.current || startingRef.current) return;
     startingRef.current = true;
     setStarting(true);
+    setLevel(null);
     let attemptedAudioMode = false;
     setPermissionDenied(false);
     try {
@@ -84,9 +88,10 @@ export function useKhutbahRecorder(): {
       });
       if (!mountedRef.current) return;
       const { recording } = await Audio.Recording.createAsync(
-        Audio.RecordingOptionsPresets.HIGH_QUALITY,
+        { ...Audio.RecordingOptionsPresets.HIGH_QUALITY, isMeteringEnabled: true },
         (status) => {
           if (!mountedRef.current || !status.isRecording) return;
+          setLevel(meterLevel(status.metering));
           if (typeof status.durationMillis === "number") {
             setElapsedMs(status.durationMillis);
           }
@@ -168,6 +173,7 @@ export function useKhutbahRecorder(): {
     phase,
     starting,
     elapsedMs,
+    level,
     permissionDenied,
     start,
     pause,

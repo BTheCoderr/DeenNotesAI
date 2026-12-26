@@ -31,6 +31,7 @@ void SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts({
+    AmiriQuran: require("../assets/fonts/AmiriQuran-Regular.ttf"),
     Fraunces_600SemiBold,
     Fraunces_700Bold,
   });

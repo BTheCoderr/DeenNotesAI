@@ -1,3 +1,4 @@
+import { isLoaded } from "expo-font";
 import { AyahTafsir } from "./AyahTafsir";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useEffect, useRef, useState } from "react";
@@ -111,7 +112,7 @@ function Editor({ chapter, verse, close, compose, storageKey, guest, closeRef }:
           })}
         </View>
         <ScrollView key={study ? "study" : "write"} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" contentContainerStyle={styles.content}>
-          <Text style={styles.arabic} accessibilityLanguage="ar">{verse.textUthmani}</Text>
+          <Text style={[styles.arabic, isLoaded("AmiriQuran") && { fontFamily: "AmiriQuran" }]} accessibilityLanguage="ar">{verse.textUthmani}</Text>
           {translation?.text ? <Text style={styles.body}>{translation.text}</Text> : null}
           {translation?.resourceName ? <Text style={styles.hint}>{translation.resourceName}</Text> : null}
           {study ? <AyahTafsir verseKey={chapter + ":" + verse.verseNumber} /> : <>
@@ -152,7 +153,7 @@ const styles = StyleSheet.create({
   tab: { flex: 1, minHeight: 44, alignItems: "center", justifyContent: "center", borderRadius: 12 },
   heading: { flexShrink: 1, fontFamily: fontSerifHeading, fontSize: 24, color: ink },
   content: { gap: 10, paddingVertical: 12 },
-  arabic: { writingDirection: "rtl", textAlign: "right", fontSize: 28, lineHeight: 48, color: ink },
+  arabic: { writingDirection: "rtl", textAlign: "right", fontSize: 28, lineHeight: 60, color: ink },
   body: { fontSize: 17, lineHeight: 25, color: ink },
   hint: { fontSize: 14, lineHeight: 20, color: muted },
   label: { fontSize: 16, fontWeight: "600", color: ink, marginTop: 6 },

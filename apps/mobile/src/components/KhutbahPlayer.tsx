@@ -18,11 +18,12 @@ import {
 type Props = {
   uri: string;
   durationMillis: number;
+  markersMs?: number[];
   /** Optional subtitle e.g. "Recorded during this khutbah" */
   caption?: string;
 };
 
-export function KhutbahPlayer({ uri, durationMillis, caption }: Props) {
+export function KhutbahPlayer({ uri, durationMillis, caption, markersMs }: Props) {
   const soundRef = useRef<Audio.Sound | null>(null);
   const [positionMs, setPositionMs] = useState(0);
   const [nativeDuration, setNativeDuration] = useState<number | null>(null);
@@ -191,6 +192,20 @@ export function KhutbahPlayer({ uri, durationMillis, caption }: Props) {
           <Text style={styles.ghostSkipTxt}>+15s</Text>
         </Pressable>
       </View>
+      {markersMs?.length ? (
+        <View style={{ gap: spacing.sm }}>
+          <Text style={styles.caption}>Timestamps</Text>
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.sm }}>
+            {markersMs.map((ms, i) => (
+              <Pressable key={ms} accessibilityRole="button" disabled={disabled || ms >= duration}
+                accessibilityLabel={`Go to marker ${i + 1}, ${formatDurationShort(ms)}`}
+                style={styles.ghostSkip} onPress={() => void perform(sound => sound.setPositionAsync(ms))}>
+                <Text style={styles.ghostSkipTxt}>{formatDurationShort(ms)}</Text>
+              </Pressable>
+            ))}
+          </View>
+        </View>
+      ) : null}
     </View>
   );
 }

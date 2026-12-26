@@ -127,7 +127,7 @@ function RecordingDetailScreenInner() {
           onEndEditing={() => void persistTitle()}
         />
 
-        <KhutbahPlayer uri={meta.fileUri} durationMillis={meta.durationMillis} />
+        <KhutbahPlayer markersMs={meta.markersMs} uri={meta.fileUri} durationMillis={meta.durationMillis} />
 
         {meta.linkedReflectionId ? (
           <Pressable

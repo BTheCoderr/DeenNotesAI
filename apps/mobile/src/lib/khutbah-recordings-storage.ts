@@ -1,3 +1,4 @@
+import { recordingMarkers } from "@shared/khutbah-session";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as FileSystem from "expo-file-system/legacy";
 
@@ -48,6 +49,7 @@ async function readRawList(): Promise<KhutbahRecordingMeta[]> {
           schemaVersion: 1,
           id: o.id,
           fileUri: o.fileUri,
+          markersMs: recordingMarkers(o.markersMs, o.durationMillis),
           durationMillis: Math.max(0, Math.floor(o.durationMillis)),
           createdAt: o.createdAt,
           title: typeof o.title === "string" ? o.title : undefined,
@@ -89,6 +91,7 @@ export function newKhutbahRecordingId(): string {
  */
 export async function commitKhutbahRecording(input: {
   tempFileUri: string;
+  markersMs?: number[];
   durationMillis: number;
   title?: string;
 }): Promise<KhutbahRecordingMeta> {
@@ -100,6 +103,7 @@ export async function commitKhutbahRecording(input: {
     schemaVersion: 1,
     id,
     fileUri: dest,
+    markersMs: recordingMarkers(input.markersMs, input.durationMillis),
     durationMillis: Math.max(0, Math.floor(input.durationMillis)),
     createdAt: new Date().toISOString(),
     title: input.title?.trim() || undefined,
