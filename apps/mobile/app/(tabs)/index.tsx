@@ -1,274 +1,114 @@
+import { Ionicons } from "@expo/vector-icons";
 import { useFocusEffect, useRouter } from "expo-router";
-import { useCallback, useEffect, useState } from "react";
-import {
-  Pressable,
-  RefreshControl,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from "react-native";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
-
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { rhythmDayKey } from "@shared/today-rhythm";
 
 import { usePrayerToday } from "../../src/api/hooks/usePrayerToday";
 import { ScreenErrorBoundary } from "../../src/components/ScreenErrorBoundary";
-import { SkeletonHeroCard } from "../../src/components/skeleton/CalmSkeleton";
-import { SalahPlannerEntryCard } from "../../src/components/salah-planner/SalahPlannerEntryCard";
-import { ContinueReadingCard } from "../../src/components/today/ContinueReadingCard";
+import { CompactPrayerSummary } from "../../src/components/today/CompactPrayerSummary";
+import { TodayRhythmCard } from "../../src/components/today/TodayRhythmCard";
 import { DailyFocusCard } from "../../src/components/today/DailyFocusCard";
 import { DailyAyahCard } from "../../src/components/today/DailyAyahCard";
 import { JourneyWeekStrip } from "../../src/components/today/JourneyWeekStrip";
-import { QuietReflectionSection } from "../../src/components/today/QuietReflectionSection";
-import { TodayPrayerHero } from "../../src/components/today/TodayPrayerHero";
-import { NextPrayerCard } from "../../src/components/prayer/NextPrayerCard";
 import { SettingsGearButton } from "../../src/components/settings/SettingsGearButton";
 import { SETTINGS_PROFILE_ROUTE } from "../../src/contracts/nav";
 import { DEENNOTES_SAFETY_DISCLAIMER } from "../../src/contracts/safety-copy";
-import { readLearningMode } from "../../src/lib/learning-mode-storage";
 import { readSalahPlannerCompletionSummary } from "../../src/lib/salah-planner-storage";
-import {
-  readContinueReading,
-  type ContinueReadingState,
-} from "../../src/lib/quran-continue-reading";
-import {
-  border,
-  cardBg,
-  emerald,
-  fontSerifHeading,
-  fontSizes,
-  ink,
-  muted,
-  radii,
-  spacing,
-  stone,
-} from "../../src/theme";
+import { readContinueReading, type ContinueReadingState } from "../../src/lib/quran-continue-reading";
+import { border, cardBg, emerald, fontSerifHeading, fontSizes, ink, muted, radii, spacing, stone } from "../../src/theme";
 
 const ONBOARDING_DONE_KEY = "deennotes.mobile.onboarding.v1";
 
-const QUIET_LINES = [
-  "Let your next step be small and sincere.",
-  "Quiet moments shape lasting habits.",
-  "Return to remembrance without rushing.",
-];
-
 export default function TodayScreen() {
-  return (
-    <ScreenErrorBoundary scope="today">
-      <TodayScreenInner />
-    </ScreenErrorBoundary>
-  );
+  return <ScreenErrorBoundary scope="today"><TodayScreenInner /></ScreenErrorBoundary>;
 }
-
 function TodayScreenInner() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { data, isLoading, error, refetch, isRefetching } = usePrayerToday();
-  const [, setTick] = useState(0);
-  const [continueReading, setContinueReading] = useState<ContinueReadingState | null>(
-    null,
-  );
-  const [weekRev, setWeekRev] = useState(0);
-  const [plannerDone, setPlannerDone] = useState(0);
-  const [plannerTotal, setPlannerTotal] = useState(0);
-  const [learningMode, setLearningMode] = useState(false);
+  const { data, isLoading, isError, refetch, isRefetching, isFetching } = usePrayerToday();
+  const [now, setNow] = useState(Date.now);
+  const [reading, setReading] = useState<ContinueReadingState | null>(null);
+  const [planner, setPlanner] = useState({ done: 0, total: 0 });
+  const [revision, setRevision] = useState(0);
+  const [expanded, setExpanded] = useState(false);
+  const refreshedEpoch = useRef<number | null>(null);
+  const day = rhythmDayKey(new Date(now));
 
-  const quietLine =
-    QUIET_LINES[Math.floor(Date.now() / 60_000) % QUIET_LINES.length];
-
-  useFocusEffect(
-    useCallback(() => {
-      setWeekRev((n) => n + 1);
-      void readSalahPlannerCompletionSummary().then(({ done, total }) => {
-        setPlannerDone(done);
-        setPlannerTotal(total);
-      });
-      void readLearningMode().then((lm) => setLearningMode(lm.enabled));
-    }, []),
-  );
-
-  useFocusEffect(
-    useCallback(() => {
-      void readContinueReading().then(setContinueReading);
-    }, []),
-  );
-
+  useFocusEffect(useCallback(() => {
+    let active = true;
+    setNow(Date.now());
+    setRevision((v) => v + 1);
+    void readContinueReading().then((value) => { if (active) setReading(value); }).catch(() => {});
+    void readSalahPlannerCompletionSummary().then((value) => { if (active) setPlanner(value); }).catch(() => {});
+    void refetch();
+    const timer = setInterval(() => setNow(Date.now()), 15_000);
+    return () => { active = false; clearInterval(timer); };
+  }, [refetch]));
   useEffect(() => {
+    let alive = true;
     void AsyncStorage.getItem(ONBOARDING_DONE_KEY).then((v) => {
-      if (v !== "1") {
-        router.replace("/onboarding");
-      }
-    });
+      if (alive && v !== "1") router.replace("/onboarding");
+    }).catch(() => {});
+    return () => { alive = false; };
   }, [router]);
 
+  const prayer = !isError && data?.ok ? data : null;
+  const epoch = prayer?.schedule.nextAtEpochMs ?? null;
   useEffect(() => {
-    const id = setInterval(() => setTick((t) => t + 1), 1000);
-    return () => clearInterval(id);
-  }, []);
-
-  const nextMs =
-    data && "ok" in data && data.ok && data.schedule.nextAtEpochMs
-      ? data.schedule.nextAtEpochMs - Date.now()
-      : null;
-
-  const prayerOk = Boolean(data && "ok" in data && data.ok);
+    if (epoch !== null && Number.isFinite(epoch) && epoch <= now && !isFetching && refreshedEpoch.current !== epoch) {
+      refreshedEpoch.current = epoch;
+      void refetch();
+    }
+  }, [epoch, now, isFetching, refetch]);
 
   return (
     <SafeAreaView style={styles.safe} edges={["top", "left", "right"]}>
-      <ScrollView
-        contentContainerStyle={[
-          styles.scroll,
-          { paddingBottom: Math.max(insets.bottom, 28) + spacing.xl },
-        ]}
+      <ScrollView contentContainerStyle={[styles.scroll, { paddingBottom: Math.max(insets.bottom, 24) + spacing.lg }]}
         showsVerticalScrollIndicator={false}
-        refreshControl={
-          <RefreshControl
-            refreshing={isRefetching}
-            onRefresh={() => void refetch()}
-            tintColor={emerald}
-          />
-        }
-      >
-        <View style={styles.headerRow}>
-          <Text style={styles.h1}>Today&apos;s Journey</Text>
-          <View style={styles.headerRight}>
-            <SettingsGearButton href={SETTINGS_PROFILE_ROUTE} />
+        refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={() => { setNow(Date.now()); void refetch(); }} tintColor={emerald}/>}>
+        <View style={styles.header}>
+          <View style={styles.heading}>
+            <Text style={styles.greeting}>As-salamu alaykum</Text>
+            <Text style={styles.date}>{new Date(now).toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}</Text>
           </View>
+          <SettingsGearButton href={SETTINGS_PROFILE_ROUTE}/>
         </View>
-
-        <DailyFocusCard />
-
-        {isLoading ? (
-          <View style={styles.prayerSlot} accessibilityRole="progressbar">
-            <SkeletonHeroCard lines={3} />
-            <Text style={styles.loadingHint}>Gathering salah times for your rhythm…</Text>
-          </View>
-        ) : error || !data || !("ok" in data) || !data.ok ? (
-          <View style={styles.prayerFallback}>
-            <Text style={styles.errorTitle}>Next salah</Text>
-            <Text style={styles.muted}>
-              Prayer times need a quick online check. Pull to refresh after you reconnect, or tune city in
-              Settings → Prayer Preferences.
-            </Text>
-            {__DEV__ && data && "ok" in data && !data.ok && typeof (data as { error?: string }).error === "string" ? (
-              <Text style={styles.devErr}>{(data as { error: string }).error}</Text>
-            ) : null}
-            {__DEV__ && error instanceof Error ? (
-              <Text style={styles.devErr}>{error.message}</Text>
-            ) : null}
-            <Pressable
-              onPress={() => void refetch()}
-              style={styles.btn}
-              accessibilityRole="button"
-              accessibilityLabel="Retry loading prayer times"
-            >
-              <Text style={styles.btnTxt}>{isRefetching ? "Refreshing…" : "Retry"}</Text>
-            </Pressable>
-          </View>
-        ) : (
-          <TodayPrayerHero data={data} nextCountdownMs={nextMs} />
-        )}
-
-        {prayerOk ? (
-          <NextPrayerCard
-            showFallback={false}
-            data={
-              data && "ok" in data && data.ok
-                ? data
-                : undefined
-            }
-            onManageReminders={() => router.push("/(tabs)/prayer")}
-          />
-        ) : null}
-
-        {prayerOk ? (
-          <Text style={styles.pullHint}>
-            Pull gently to refresh when you travel or reconnect.
-          </Text>
-        ) : null}
-
-        <ContinueReadingCard state={continueReading} />
-
-        <DailyAyahCard />
-
-        <SalahPlannerEntryCard
-          completed={plannerDone}
-          total={plannerTotal}
-          learningMode={learningMode}
-        />
-
-        <QuietReflectionSection promptLine={quietLine} />
-
-        <JourneyWeekStrip revision={weekRev} />
-
-        <View style={styles.disclaimer}>
-          <Text style={styles.disclaimerTxt}>{DEENNOTES_SAFETY_DISCLAIMER}</Text>
-        </View>
+        <CompactPrayerSummary data={prayer} now={now} loading={isLoading} refreshing={isRefetching} onRetry={() => void refetch()}/>
+        <TodayRhythmCard day={day} reading={reading} plannerDone={planner.done} plannerTotal={planner.total}/>
+        <Pressable style={styles.prep} accessibilityRole="button" onPress={() => router.push("/ramadan-prep")}>
+          <View style={styles.prepIcon}><Ionicons name="moon-outline" size={22} color={emerald}/></View>
+          <View style={styles.heading}><Text style={styles.prepTitle}>Ramadan preparation</Text><Text style={styles.date}>Make a plan at your own pace.</Text></View>
+          <Ionicons name="chevron-forward" size={18} color={muted}/>
+        </Pressable>
+        <Pressable style={styles.more} accessibilityRole="button" accessibilityState={{ expanded }} onPress={() => setExpanded((v) => !v)}>
+          <Text style={styles.moreLabel}>More for today</Text>
+          <Ionicons name={expanded ? "chevron-up" : "chevron-down"} color={muted} size={20}/>
+        </Pressable>
+        {expanded ? <View style={styles.extra}>
+          <DailyFocusCard/>
+          <DailyAyahCard/>
+          <JourneyWeekStrip revision={revision}/>
+        </View> : null}
+        <Text style={styles.disclaimer}>{DEENNOTES_SAFETY_DISCLAIMER}</Text>
       </ScrollView>
     </SafeAreaView>
   );
 }
-
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: stone },
-  scroll: { paddingHorizontal: spacing.xl, gap: spacing.lg },
-  headerRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginBottom: spacing.xs,
-    gap: spacing.md,
-  },
-  headerRight: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
-  h1: {
-    flex: 1,
-    fontFamily: fontSerifHeading,
-    fontSize: fontSizes.xxl,
-    fontWeight: "600",
-    color: ink,
-  },
-  prayerSlot: { paddingVertical: spacing.sm, alignItems: "stretch", gap: spacing.sm },
-  loadingHint: {
-    fontSize: fontSizes.sm,
-    color: muted,
-    textAlign: "center",
-    lineHeight: 20,
-  },
-  prayerFallback: {
-    backgroundColor: cardBg,
-    borderRadius: radii.lg,
-    borderWidth: 1,
-    borderColor: border,
-    padding: spacing.md,
-    gap: spacing.xs,
-  },
-  muted: { fontSize: fontSizes.sm, color: muted, lineHeight: 20 },
-  devErr: { fontSize: fontSizes.xs, color: "#8b2942", marginTop: 4 },
-  errorTitle: { fontSize: fontSizes.lg, fontWeight: "700", color: ink },
-  btn: {
-    alignSelf: "flex-start",
-    marginTop: spacing.sm,
-    backgroundColor: emerald,
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.sm,
-    borderRadius: radii.pill,
-    minHeight: 48,
-    justifyContent: "center",
-  },
-  btnTxt: { color: "#fff", fontWeight: "700" },
-  pullHint: {
-    fontSize: fontSizes.sm,
-    color: muted,
-    textAlign: "center",
-    lineHeight: 20,
-    paddingHorizontal: spacing.sm,
-  },
-  disclaimer: { paddingVertical: spacing.md },
-  disclaimerTxt: {
-    fontSize: fontSizes.xs,
-    color: muted,
-    lineHeight: 18,
-    textAlign: "center",
-  },
+  safe:{flex:1,backgroundColor:stone},
+  scroll:{paddingHorizontal:spacing.lg,paddingTop:spacing.sm,gap:spacing.lg},
+  header:{flexDirection:"row",alignItems:"center",gap:spacing.sm},
+  heading:{flex:1,gap:4},
+  greeting:{fontFamily:fontSerifHeading,fontSize:fontSizes.xxl,color:emerald},
+  date:{fontSize:fontSizes.sm,color:muted,lineHeight:20},
+  prep:{flexDirection:"row",alignItems:"center",gap:spacing.sm,minHeight:72,backgroundColor:cardBg,borderWidth:1,borderColor:border,borderRadius:radii.lg,padding:spacing.md},
+  prepIcon:{width:40,height:40,borderRadius:radii.md,alignItems:"center",justifyContent:"center",backgroundColor:"rgba(18,122,99,0.08)"},
+  prepTitle:{fontSize:fontSizes.md,fontWeight:"700",color:ink},
+  more:{flexDirection:"row",alignItems:"center",justifyContent:"space-between",minHeight:44},
+  moreLabel:{fontSize:fontSizes.md,fontWeight:"700",color:emerald},
+  extra:{gap:spacing.md},
+  disclaimer:{fontSize:fontSizes.xs,color:muted,lineHeight:18,paddingBottom:spacing.sm},
 });
