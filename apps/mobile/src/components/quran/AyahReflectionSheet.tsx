@@ -1,3 +1,4 @@
+import { AyahTafsir } from "./AyahTafsir";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useEffect, useRef, useState } from "react";
 import { Alert, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
@@ -39,6 +40,7 @@ function Editor({ chapter, verse, close, compose, storageKey, guest, closeRef }:
   const [message, setMessage] = useState("");
   const busy = useRef(false);
   const mounted = useRef(false);
+  const [study, setStudy] = useState(false);
   const translation = verse.translations[0];
 
   useEffect(() => {
@@ -96,13 +98,23 @@ function Editor({ chapter, verse, close, compose, storageKey, guest, closeRef }:
       <Pressable style={StyleSheet.absoluteFill} onPress={() => leave(close)} accessible={false} />
       <View style={[styles.sheet, { paddingBottom: Math.max(16, insets.bottom) }]} accessibilityViewIsModal>
         <View style={styles.row}>
-          <Text style={styles.heading}>Reflect · {chapter}:{verse.verseNumber}</Text>
+          <Text style={styles.heading}>Ayah · {chapter}:{verse.verseNumber}</Text>
           <Pressable style={styles.link} accessibilityRole="button" onPress={() => leave(close)}><Text style={styles.action}>Close</Text></Pressable>
         </View>
-        <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" contentContainerStyle={styles.content}>
+        <View style={styles.tabs}>
+          {["Reflect", "Tafsir"].map((label, index) => {
+            const active = study === (index === 1);
+            return <Pressable key={label} accessibilityRole="tab" accessibilityState={{ selected: active }}
+              style={[styles.tab, active && { backgroundColor: emerald }]} onPress={() => setStudy(index === 1)}>
+              <Text style={active ? styles.white : styles.action}>{label}</Text>
+            </Pressable>;
+          })}
+        </View>
+        <ScrollView key={study ? "study" : "write"} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" contentContainerStyle={styles.content}>
           <Text style={styles.arabic} accessibilityLanguage="ar">{verse.textUthmani}</Text>
           {translation?.text ? <Text style={styles.body}>{translation.text}</Text> : null}
           {translation?.resourceName ? <Text style={styles.hint}>{translation.resourceName}</Text> : null}
+          {study ? <AyahTafsir verseKey={chapter + ":" + verse.verseNumber} /> : <>
           {phase === "loading" ? <Text style={styles.hint}>Opening note…</Text> : phase === "failed" ? (
             <Pressable style={styles.link} accessibilityRole="button" onPress={() => retry(n => n + 1)}><Text style={styles.action}>Couldn’t open this note. Tap to retry.</Text></Pressable>
           ) : (
@@ -125,6 +137,7 @@ function Editor({ chapter, verse, close, compose, storageKey, guest, closeRef }:
           <Pressable accessibilityRole="button" style={styles.link} onPress={() => leave(compose)}>
             <Text style={styles.action}>Start a separate AI reflection</Text>
           </Pressable>
+          </>}
         </ScrollView>
       </View>
     </KeyboardAvoidingView>
@@ -135,6 +148,8 @@ const styles = StyleSheet.create({
   backdrop: { flex: 1, backgroundColor: "rgba(0,0,0,0.36)", justifyContent: "flex-end" },
   sheet: { maxHeight: "95%", flexShrink: 1, backgroundColor: cardBg, borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingHorizontal: 20, paddingTop: 10 },
   row: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
+  tabs: { flexDirection: "row", backgroundColor: stone, borderRadius: 14, padding: 3 },
+  tab: { flex: 1, minHeight: 44, alignItems: "center", justifyContent: "center", borderRadius: 12 },
   heading: { flexShrink: 1, fontFamily: fontSerifHeading, fontSize: 24, color: ink },
   content: { gap: 10, paddingVertical: 12 },
   arabic: { writingDirection: "rtl", textAlign: "right", fontSize: 28, lineHeight: 48, color: ink },
