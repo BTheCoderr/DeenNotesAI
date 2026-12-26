@@ -30,8 +30,11 @@ export default function HijriRamadanSettingsScreen() {
           <Text style={styles.lead}>
             Seasonal guidance and overlays on mobile stay curated for DeenNotes Plus subscribers so we can steward month-aware copy without rush.
           </Text>
-          <Pressable style={styles.primary} onPress={() => openPaywall("ramadan_planning")}>
-            <Text style={styles.primaryTxt}>Explore Plus calmly</Text>
+          <Pressable style={styles.primary} onPress={() => router.push("/ramadan-prep")}>
+            <Text style={styles.primaryTxt}>Open free preparation plan</Text>
+          </Pressable>
+          <Pressable style={styles.secondary} onPress={() => openPaywall("ramadan_planning")}>
+            <Text style={styles.secondaryTxt}>Explore Plus timetable</Text>
           </Pressable>
           <Pressable style={styles.secondary} onPress={() => router.push("/(tabs)/prayer")}>
             <Text style={styles.secondaryTxt}>Prayer basics stay open →</Text>
@@ -55,8 +58,11 @@ export default function HijriRamadanSettingsScreen() {
             in the month.
           </Text>
         </View>
-        <Pressable style={styles.primary} onPress={() => router.push("/(tabs)/prayer")}>
-          <Text style={styles.primaryTxt}>Open Prayer</Text>
+        <Pressable style={styles.primary} onPress={() => router.push("/ramadan-prep")}>
+          <Text style={styles.primaryTxt}>Open preparation plan</Text>
+        </Pressable>
+        <Pressable style={styles.secondary} onPress={() => router.push("/(tabs)/prayer")}>
+          <Text style={styles.secondaryTxt}>Open Prayer</Text>
         </Pressable>
       </View>
     </SafeAreaView>

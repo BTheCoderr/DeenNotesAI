@@ -60,6 +60,16 @@ export default function RootLayout() {
               <Stack screenOptions={{ headerShown: false }}>
                 <Stack.Screen name="internal" options={{ headerShown: false }} />
                 <Stack.Screen name="onboarding" />
+                <Stack.Screen
+                  name="ramadan-prep"
+                  options={{
+                    headerShown: true,
+                    title: "Ramadan preparation",
+                    headerStyle: { backgroundColor: headerSurface },
+                    headerTintColor: emerald,
+                    headerLeft: () => <AppBackHeaderButton fallback="/(tabs)" />,
+                  }}
+                />
                 <Stack.Screen name="(tabs)" />
                 <Stack.Screen
                   name="settings"

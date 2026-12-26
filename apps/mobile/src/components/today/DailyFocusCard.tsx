@@ -95,6 +95,12 @@ export function DailyFocusCard() {
         <Switch accessibilityLabel="Ramadan preparation" value={pref.preparingForRamadan} disabled={busy}
           onValueChange={(preparingForRamadan) => void save({ ...pref, preparingForRamadan })} />
       </View>
+      {pref.preparingForRamadan ? (
+        <Pressable accessibilityRole="button" onPress={() => router.push("/ramadan-prep")} style={styles.prepLink}>
+          <Text style={styles.changeText}>Open preparation plan</Text>
+          <Ionicons name="chevron-forward" size={18} color={emerald} />
+        </Pressable>
+      ) : null}
       {error ? <Text accessibilityRole="alert" style={styles.body}>Could not save your preference. Please try again.</Text> : null}
     </View>
   );
@@ -117,5 +123,6 @@ const styles = StyleSheet.create({
   primaryText: { color: "#fff", fontSize: fontSizes.md, fontWeight: "700" },
   preference: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.sm, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: border, paddingTop: spacing.md },
   prefLabel: { fontSize: fontSizes.sm, fontWeight: "700", color: ink },
+  prepLink: { flexDirection: "row", minHeight: 44, alignItems: "center", justifyContent: "space-between", gap: spacing.sm },
   small: { fontSize: fontSizes.xs, color: muted },
 });

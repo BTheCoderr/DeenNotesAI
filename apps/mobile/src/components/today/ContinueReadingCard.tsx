@@ -20,7 +20,7 @@ export function ContinueReadingCard({ state }: Props) {
       <Text style={styles.meta}>{line}</Text>
       <Text style={styles.soft}>Return gently. The page will wait for you.</Text>
       <Link
-        href={state != null ? `/quran/${state.surahId}` : "/quran/1"}
+        href={state != null ? `/quran/${state.surahId}?ayahStart=${state.ayah}&mode=continueReading` : "/(tabs)/quran"}
         asChild
       >
         <Pressable style={styles.btn} accessibilityRole="button">

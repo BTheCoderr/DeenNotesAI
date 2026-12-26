@@ -114,24 +114,28 @@ function QuranReaderRouteInner() {
 
   const versesQ = useChapterVerses(chapterId);
 
-  const [cachedPayload, setCachedPayload] = useState<ChapterVersesResponse | null>(null);
-  const [resumeAyah, setResumeAyah] = useState<number | null>(null);
+  const [cached, setCached] = useState<{ chapterId: number; payload: ChapterVersesResponse | null } | null>(null);
+  const cachedPayload = cached?.chapterId === chapterId ? cached.payload : null;
+  const [resume, setResume] = useState<{ chapterId: number; ayah: number | null } | null>(null);
+  const resumeAyah = ayahStartQ ?? (resume?.chapterId === chapterId ? resume.ayah : null);
 
   useEffect(() => {
     if (chapterId == null) return;
-    void readCachedChapterVerses(chapterId).then(setCachedPayload);
+    let cancelled = false;
+    void readCachedChapterVerses(chapterId).then((payload) => {
+      if (!cancelled) setCached({ chapterId, payload });
+    }).catch(() => {});
+    return () => { cancelled = true; };
   }, [chapterId]);
 
   useEffect(() => {
     if (chapterId == null) return;
-    if (ayahStartQ != null) {
-      setResumeAyah(ayahStartQ);
-      return;
-    }
+    if (ayahStartQ != null) return;
+    let cancelled = false;
     void readContinueReading().then((c) => {
-      if (c?.surahId === chapterId) setResumeAyah(c.ayah);
-      else setResumeAyah(null);
+      if (!cancelled) setResume({ chapterId, ayah: c?.surahId === chapterId ? c.ayah : null });
     });
+    return () => { cancelled = true; };
   }, [chapterId, ayahStartQ]);
 
   const effectiveVersesPayload = versesQ.data?.verses?.length
