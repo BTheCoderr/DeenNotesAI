@@ -1,3 +1,4 @@
+import { AyahReflectionSheet } from "./AyahReflectionSheet";
 import { useNavigation, useRouter } from "expo-router";
 import {
   useCallback,
@@ -9,7 +10,6 @@ import {
 } from "react";
 import {
   Animated,
-  Modal,
   NativeScrollEvent,
   NativeSyntheticEvent,
   Pressable,
@@ -497,42 +497,24 @@ export function QuranSurahReader({
           <Text style={styles.backTxt}>Back to list</Text>
         </Pressable>
       </ScrollView>
-      <Modal visible={selectedVerse !== null} transparent animationType="slide" onRequestClose={() => setSelectedVerse(null)}>
-        <View style={styles.sheetBackdrop}>
-          <Pressable style={StyleSheet.absoluteFill} onPress={() => setSelectedVerse(null)} accessibilityLabel="Close reflection preview" />
-          <View style={styles.sheet} accessibilityViewIsModal>
-            <View style={styles.headerRow}>
-              <Text style={styles.h1}>Ayah reflection</Text>
-              <Pressable accessibilityRole="button" onPress={() => setSelectedVerse(null)} style={styles.backGhost}><Text style={styles.backGhostTxt}>Close</Text></Pressable>
-            </View>
-            {selectedVerse ? (
-              <>
-                <Text style={styles.ayahNum}>{chapterId}:{selectedVerse.verseNumber} · {chapterMeta?.nameSimple ?? "Quran"}</Text>
-                <ScrollView style={{ maxHeight: 280 }} contentContainerStyle={{ gap: spacing.md }}>
-                  <Text style={[styles.uth, styles.uthImmersive, styles.arabicWrap]}>{selectedVerse.textUthmani}</Text>
-                  {selectedVerse.translations[0]?.text ? <Text style={styles.trans}>{selectedVerse.translations[0].text}</Text> : null}
-                  {selectedVerse.translations[0]?.resourceName ? <Text style={styles.bodyMuted}>{selectedVerse.translations[0].resourceName}</Text> : null}
-                </ScrollView>
-                <Pressable accessibilityRole="button" style={[styles.playAyah, { alignItems: "center", minHeight: 44, justifyContent: "center" }]} onPress={() => {
-                  const ayah = selectedVerse.verseNumber;
-                  setSelectedVerse(null);
-                  router.push({ pathname: "/compose/quran_reflection", params: { surah: String(chapterId), ayah: String(ayah) } });
-                }}>
-                  <Text style={styles.playAyahTxt}>Continue to reflection</Text>
-                </Pressable>
-              </>
-            ) : null}
-          </View>
-        </View>
-      </Modal>
+      {selectedVerse ? (
+        <AyahReflectionSheet chapter={chapterId} verse={selectedVerse}
+          close={() => setSelectedVerse(null)}
+          compose={() => {
+            const ayah = selectedVerse.verseNumber;
+            setSelectedVerse(null);
+            router.push({ pathname: "/compose/quran_reflection", params: { surah: String(chapterId), ayah: String(ayah) } });
+          }}
+        />
+      ) : null}
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: stone },
-  sheetBackdrop: { flex: 1, justifyContent: "flex-end", backgroundColor: "rgba(0,0,0,0.35)" },
-  sheet: { backgroundColor: cardBg, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: spacing.xl, paddingBottom: 48, gap: spacing.md },
+
+
   pad: { padding: spacing.xl, paddingBottom: 48, gap: spacing.md },
   h1: {
     fontFamily: fontSerifHeading,
