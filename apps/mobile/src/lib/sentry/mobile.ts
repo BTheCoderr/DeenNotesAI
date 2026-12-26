@@ -58,6 +58,7 @@ export function initMobileMonitoring(): void {
         if (!safe) return null;
         // Strip scope, device context, user, request, breadcrumbs, extras and stack traces.
         return {
+          type: event.type,
           event_id: event.event_id,
           timestamp: event.timestamp,
           release: event.release,
