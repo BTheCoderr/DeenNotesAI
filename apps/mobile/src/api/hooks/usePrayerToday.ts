@@ -14,8 +14,8 @@ export function usePrayerToday() {
       const q = prayerTodayQueryFromPrefs(stored);
       return fetchPrayerToday(q);
     },
-    staleTime: 60_000,
+    staleTime: 15 * 60_000,
     gcTime: 86_400_000,
-    refetchOnMount: "always",
+    refetchOnMount: true,
   });
 }

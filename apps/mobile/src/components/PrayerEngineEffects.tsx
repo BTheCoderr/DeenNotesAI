@@ -1,8 +1,9 @@
+import { prayerRefreshAt } from "@shared/prayer-refresh";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useReducer } from "react";
 import { AppState } from "react-native";
 
-import { usePrayerToday } from "../api/hooks/usePrayerToday";
+import { prayerTodayQueryKey, usePrayerToday } from "../api/hooks/usePrayerToday";
 import { readMobilePrayerLocationPrefs } from "../lib/mobile-prayer-prefs";
 import { readMobileReminderPrefs } from "../lib/prayer-reminder-storage";
 import { prayerDataMarkSynced, prayerDataShouldInvalidate } from "../lib/prayer-stale";
@@ -23,30 +24,33 @@ function usePrayerPrefsTick(): number {
  */
 export function PrayerEngineEffects() {
   const qc = useQueryClient();
-  const { data, isFetching, isSuccess } = usePrayerToday();
+  const { data, isFetching, isSuccess, dataUpdatedAt, errorUpdatedAt } = usePrayerToday();
   const tick = usePrayerPrefsTick();
 
   useEffect(() => {
-    void (async () => {
-      const prefs = await readMobilePrayerLocationPrefs();
-      if (await prayerDataShouldInvalidate(prefs)) {
-        await qc.invalidateQueries({ queryKey: ["prayer"] });
-      }
-    })();
-  }, [qc]);
-
-  useEffect(() => {
-    const sub = AppState.addEventListener("change", (s) => {
-      if (s !== "active") return;
-      void (async () => {
+    if (isFetching || !(dataUpdatedAt || errorUpdatedAt)) return;
+    const epoch = data?.ok ? data.schedule.nextAtEpochMs : null;
+    const updated = Math.max(dataUpdatedAt, errorUpdatedAt);
+    const due = prayerRefreshAt(updated, epoch);
+    let active = true;
+    let running = false;
+    const check = async () => {
+      if (!active || running || AppState.currentState === "background") return;
+      running = true;
+      try {
         const prefs = await readMobilePrayerLocationPrefs();
-        if (await prayerDataShouldInvalidate(prefs)) {
-          await qc.invalidateQueries({ queryKey: ["prayer"] });
+        const changed = await prayerDataShouldInvalidate(prefs);
+        if (active && (changed || !data?.ok || Date.now() >= due)) {
+          await qc.invalidateQueries({ queryKey: prayerTodayQueryKey }, { cancelRefetch: false });
         }
-      })();
+      } finally { running = false; }
+    };
+    const timer = setTimeout(() => void check(), Math.max(0, due - Date.now()));
+    const sub = AppState.addEventListener("change", state => {
+      if (state === "active") void check();
     });
-    return () => sub.remove();
-  }, [qc]);
+    return () => { active = false; clearTimeout(timer); sub.remove(); };
+  }, [qc, data, dataUpdatedAt, errorUpdatedAt, isFetching]);
 
   useEffect(() => {
     let cancelled = false;

@@ -20,7 +20,7 @@ export function useChapterVerses(chapterId: number | null) {
       try {
         const off = await readOfflineReadingPreferences();
         if (off.cacheEnabled) {
-          void cacheChapterVersesResponse(chapterId as number, data, off.maxCachedSurahs);
+          void cacheChapterVersesResponse(chapterId as number, data, off.maxCachedSurahs).catch(() => {});
         }
       } catch {
         /* cache is best-effort */

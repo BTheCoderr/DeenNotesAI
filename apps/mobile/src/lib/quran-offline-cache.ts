@@ -1,3 +1,4 @@
+import { validReaderChapter } from "@shared/quran-reader-source";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as FileSystem from "expo-file-system/legacy";
 
@@ -59,7 +60,7 @@ export async function cacheChapterVersesResponse(
   payload: ChapterVersesResponse,
   maxChapters: number,
 ): Promise<void> {
-  if (!FileSystem.documentDirectory || !maxChapters) return;
+  if (!validReaderChapter(chapterId, payload.verses) || !FileSystem.documentDirectory || !maxChapters) return;
   await ensureDir();
   const uri = offlineVersesFile(chapterId);
   await FileSystem.writeAsStringAsync(uri, JSON.stringify(payload), {
@@ -95,7 +96,7 @@ export async function readCachedChapterVerses(
     if (!inf.exists) return null;
     const raw = await FileSystem.readAsStringAsync(uri);
     const o = JSON.parse(raw) as ChapterVersesResponse;
-    if (!o || !Array.isArray(o.verses)) return null;
+    if (!o || !validReaderChapter(chapterId, o.verses)) return null;
     return o;
   } catch {
     return null;

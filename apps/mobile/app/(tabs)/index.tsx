@@ -1,7 +1,7 @@
 import { RestMode } from "../../src/components/RestMode";
 import { Ionicons } from "@expo/vector-icons";
 import { useFocusEffect, useRouter } from "expo-router";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -29,13 +29,12 @@ export default function TodayScreen() {
 function TodayScreenInner() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { data, isLoading, isError, refetch, isRefetching, isFetching } = usePrayerToday();
+  const { data, isLoading, isError, refetch, isRefetching } = usePrayerToday();
   const [now, setNow] = useState(Date.now);
   const [reading, setReading] = useState<ContinueReadingState | null>(null);
   const [planner, setPlanner] = useState({ done: 0, total: 0 });
   const [revision, setRevision] = useState(0);
   const [expanded, setExpanded] = useState(false);
-  const refreshedEpoch = useRef<number | null>(null);
   const day = rhythmDayKey(new Date(now));
 
   useFocusEffect(useCallback(() => {
@@ -44,10 +43,9 @@ function TodayScreenInner() {
     setRevision((v) => v + 1);
     void readContinueReading().then((value) => { if (active) setReading(value); }).catch(() => {});
     void readSalahPlannerCompletionSummary().then((value) => { if (active) setPlanner(value); }).catch(() => {});
-    void refetch();
     const timer = setInterval(() => setNow(Date.now()), 15_000);
     return () => { active = false; clearInterval(timer); };
-  }, [refetch]));
+  }, []));
   useEffect(() => {
     let alive = true;
     void AsyncStorage.getItem(ONBOARDING_DONE_KEY).then((v) => {
@@ -57,13 +55,7 @@ function TodayScreenInner() {
   }, [router]);
 
   const prayer = !isError && data?.ok ? data : null;
-  const epoch = prayer?.schedule.nextAtEpochMs ?? null;
-  useEffect(() => {
-    if (epoch !== null && Number.isFinite(epoch) && epoch <= now && !isFetching && refreshedEpoch.current !== epoch) {
-      refreshedEpoch.current = epoch;
-      void refetch();
-    }
-  }, [epoch, now, isFetching, refetch]);
+
 
   return (
     <SafeAreaView style={styles.safe} edges={["top", "left", "right"]}>

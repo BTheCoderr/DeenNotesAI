@@ -1,3 +1,4 @@
+import { notifyWidgetChange } from "./widget-change";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
 export type PreferredReadingSlice = "daily" | "taraweeh";
@@ -44,6 +45,7 @@ export async function writeContinueReading(
     updatedAt: Date.now(),
   };
   await AsyncStorage.setItem(KEY, JSON.stringify(payload));
+  notifyWidgetChange();
 }
 
 export async function writePreferredReadingSlice(slice: PreferredReadingSlice) {
