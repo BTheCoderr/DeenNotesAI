@@ -100,17 +100,19 @@ function ComposeModeScreen() {
       setKhLoading(false);
       return;
     }
+    setKhMeta(null);
+    if (!session.ready) return;
     setKhLoading(true);
     let cancelled = false;
-    void getKhutbahRecording(recordingIdResolved).then((m) => {
+    void getKhutbahRecording(recordingIdResolved, session.session?.user.id ?? null).then((m) => {
       if (cancelled) return;
       setKhMeta(m);
       setKhLoading(false);
-    });
+    }).catch(() => { if (!cancelled) { setKhMeta(null); setKhLoading(false); } });
     return () => {
       cancelled = true;
     };
-  }, [id, recordingIdResolved]);
+  }, [id, recordingIdResolved, session.ready, session.session?.user.id]);
 
   useEffect(() => {
     if (id !== "quran_reflection" || quranDraftSeededRef.current) return;
@@ -164,7 +166,7 @@ function ComposeModeScreen() {
       const { noteId } = await postGenerateNote(token, body);
       if (id === "record_khutbah" && recordingIdResolved) {
         try {
-          await linkKhutbahRecordingToReflection(recordingIdResolved, noteId);
+          await linkKhutbahRecordingToReflection(recordingIdResolved, noteId, session.session?.user.id ?? null);
         } catch {
           /* local metadata only; reflection still succeeded */
         }

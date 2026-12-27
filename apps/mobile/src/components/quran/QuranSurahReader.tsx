@@ -326,7 +326,7 @@ export function QuranSurahReader({
               ? "This surah isn’t saved on your phone yet — open once when you have calm connection, and we will keep a reverent offline copy nearby."
               : "No verses to show yet."}
           </Text>
-          <Pressable onPress={() => safeBack(router, navigation, "/(tabs)/quran")} style={styles.back}>
+          <Pressable accessibilityRole="button" onPress={() => safeBack(router, navigation, "/(tabs)/quran")} style={styles.back}>
             <Text style={styles.backTxt}>Back to list</Text>
           </Pressable>
         </View>
@@ -342,7 +342,7 @@ export function QuranSurahReader({
           <Text style={styles.bodyMuted}>
             Nothing in this reading window overlaps this surah — widen your ayah range or pick another chapter.
           </Text>
-          <Pressable onPress={() => safeBack(router, navigation, "/quran/reading")} style={styles.back}>
+          <Pressable accessibilityRole="button" onPress={() => safeBack(router, navigation, "/quran/reading")} style={styles.back}>
             <Text style={styles.backTxt}>Reading hub</Text>
           </Pressable>
         </View>
@@ -477,11 +477,11 @@ export function QuranSurahReader({
           <View style={{ gap: spacing.md }}>
         <Animated.View style={{ opacity: headerOpacity }}>
           <View style={styles.headerRow}>
-            <Pressable onPress={() => safeBack(router, navigation, "/(tabs)/quran")} style={styles.backGhost}>
+            <Pressable accessibilityRole="button" onPress={() => safeBack(router, navigation, "/(tabs)/quran")} style={styles.backGhost}>
               <Text style={styles.backGhostTxt}>← Back</Text>
             </Pressable>
             {immersive ? (
-              <Pressable onPress={() => setTranslationsRevealed((t) => !t)}>
+              <Pressable accessibilityRole="button" style={{ minHeight: 44, justifyContent: "center" }} onPress={() => setTranslationsRevealed((t) => !t)}>
                 <Text style={styles.toggleHint}>{translationsRevealed ? "Calm Arabic" : "Show translation"}</Text>
               </Pressable>
             ) : null}
@@ -517,7 +517,7 @@ export function QuranSurahReader({
         </Animated.View>
 
         <View style={styles.toolRow}>
-          <Pressable
+          <Pressable accessibilityRole="button"
             style={[styles.toolBtn, downloadBusy && { opacity: 0.6 }]}
             onPress={() => void onDownloadSurahAudio()}
             disabled={downloadBusy}
@@ -548,7 +548,7 @@ export function QuranSurahReader({
           </View>
         )}
         ListFooterComponent={(
-        <Pressable onPress={() => safeBack(router, navigation, "/(tabs)/quran")} style={styles.back}>
+        <Pressable accessibilityRole="button" onPress={() => safeBack(router, navigation, "/(tabs)/quran")} style={styles.back}>
           <Text style={styles.backTxt}>Back to list</Text>
         </Pressable>
         )}
@@ -591,7 +591,7 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     marginBottom: spacing.sm,
   },
-  backGhost: { paddingVertical: 6 },
+  backGhost: { minHeight: 44, minWidth: 44, paddingVertical: 6 },
   backGhostTxt: { fontSize: fontSizes.sm, color: emerald, fontWeight: "700" },
   toggleHint: { fontSize: fontSizes.xs, color: bronze, fontWeight: "700" },
   sub: { fontSize: fontSizes.sm, color: muted },
@@ -628,7 +628,7 @@ const styles = StyleSheet.create({
   imlToggleTxt: { fontSize: fontSizes.xs, color: emerald, fontWeight: "700" },
   toolRow: { gap: spacing.xs, marginBottom: spacing.sm },
   toolRowHelper: { fontSize: fontSizes.xs, color: muted, lineHeight: 18 },
-  toolBtn: {
+  toolBtn: { minHeight: 44,
     alignSelf: "flex-start",
     paddingVertical: 10,
     paddingHorizontal: 16,
@@ -738,7 +738,7 @@ const styles = StyleSheet.create({
     borderColor: "rgba(18,122,99,0.25)",
   },
   playAyahTxt: { fontSize: fontSizes.sm, fontWeight: "800", color: emerald },
-  back: {
+  back: { minHeight: 44,
     alignSelf: "flex-start",
     marginTop: spacing.lg,
     paddingVertical: 12,

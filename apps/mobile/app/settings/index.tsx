@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { KeyboardAvoidingView, Platform } from "react-native";
-import { resetRestMode } from "../../src/components/RestMode";
+import { clearWidgetSnapshot } from "../../src/lib/widget-snapshot";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import type { ComponentProps } from "react";
 import { useState } from "react";
@@ -122,8 +122,13 @@ export default function SettingsIndexScreen() {
     if (!supabase) return;
     setBusy(true);
     try {
-      await logoutRevenueCatIfConfigured();
-      await supabase.auth.signOut();
+      await logoutRevenueCatIfConfigured().catch(() => {});
+      const { error } = await supabase.auth.signOut();
+      queryClient.clear();
+      await clearWidgetSnapshot();
+      if (error) Alert.alert("Sign out incomplete", "Please retry before sharing this device.");
+    } catch {
+      Alert.alert("Check sign out", "Session or widget cleanup may be incomplete.");
     } finally {
       setBusy(false);
     }
@@ -146,7 +151,7 @@ export default function SettingsIndexScreen() {
       try { await clearAllLocalPersistedAppData(owner); } catch { incomplete = true; }
       try { await refreshPremiumStatus(); } catch { incomplete = true; }
       queryClient.clear();
-      resetRestMode();
+      try { await clearWidgetSnapshot(); } catch { incomplete = true; }
       setDeleteOpen(false);
       setDeleteTyping("");
       Alert.alert("Account deleted", incomplete ? "Server deletion succeeded. Device cleanup may be incomplete. Restart and check sign-in and local data." : "Your account was removed. This account’s local recordings, ayah notes and drafts were removed.", [
@@ -447,7 +452,7 @@ export default function SettingsIndexScreen() {
             <Text style={styles.deleteModalTitle}>Delete your account?</Text>
             <Text style={styles.deleteModalBody}>
               This removes your DeenNotes profile, saved share cards, onboarding profile, and synced reflections from
-              our servers. This permanently deletes this account’s local recordings, markers, ayah notes and drafts. Shared planner data, preferences, guest data, older unassigned recordings and other accounts’ libraries stay on this device. This cannot be undone.
+              our servers. This permanently deletes this account’s local recordings, markers, ayah notes and drafts. Scheduled reminders, Rest mode, shared planner data, preferences, guest data, older unassigned recordings and other accounts’ libraries stay on this device. This cannot be undone.
             </Text>
             <Text style={styles.deleteModalBodySmall}>
               Active Apple subscriptions remain with Apple until you cancel in Settings → Apple ID → Subscriptions.

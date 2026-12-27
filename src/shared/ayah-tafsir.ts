@@ -40,6 +40,6 @@ export function plainQuranText(raw: string): string | null {
     })
     .replace(/&(ldquo|rdquo|lsquo|rsquo|ndash|mdash|hellip);/gi, (_, name: string) =>
       ({ ldquo: "“", rdquo: "”", lsquo: "‘", rsquo: "’", ndash: "–", mdash: "—", hellip: "…" } as Record<string, string>)[name.toLowerCase()])
-    .replace(/&amp;/gi, "&").replace(/\n{3,}/g, "\n\n").trim();
+    .replace(/&copy;/gi, "©").replace(/&amp;/gi, "&").replace(/\n{3,}/g, "\n\n").trim();
   return text || null;
 }

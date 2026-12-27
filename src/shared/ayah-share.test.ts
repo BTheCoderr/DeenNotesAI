@@ -28,6 +28,7 @@ test("translation footnotes and ordinary vocabulary are distinct from mock data"
   const render = (text: string) => shareableAyah(94, 5, { ...raw, verse: { ...verse,
     translations: [{ resourceName: "Test edition", text }] } });
   expect(render('mock &amp; test<sup foot_note="1">1</sup>')?.translation).toBe("mock & test");
+  expect(render("a &lt; b &gt; c &copy;")?.translation).toBe("a < b > c ©");
   expect(render("[mock] test")).toBeNull();
   expect(render("<script>test</script>")).toBeNull();
 });

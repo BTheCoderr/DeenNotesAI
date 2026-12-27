@@ -1,4 +1,4 @@
-import { recordingIndex } from "@shared/device-library";
+import { recordingIndex, remainingRecordings } from "@shared/device-library";
 import { supabase } from "./supabase";
 
 async function activeIndex(expected?: string | null) {
@@ -146,8 +146,9 @@ export async function commitKhutbahRecording(input: {
 export async function updateKhutbahRecordingTitle(
   id: string,
   title: string | undefined,
+  expected: string | null,
 ): Promise<void> {
-  const index = await activeIndex();
+  const index = await activeIndex(expected);
   const rows = await readRawList(index, true);
   const next = rows.map((r) =>
     r.id === id ? { ...r, title: title?.trim() || undefined } : r,
@@ -158,9 +159,11 @@ export async function updateKhutbahRecordingTitle(
 export async function linkKhutbahRecordingToReflection(
   recordingId: string,
   reflectionNoteId: string,
+  expected: string | null,
 ): Promise<void> {
-  const index = await activeIndex();
+  const index = await activeIndex(expected);
   const rows = await readRawList(index, true);
+  if (!rows.some(row => row.id === recordingId)) throw new Error("Recording unavailable");
   const next = rows.map((r) =>
     r.id === recordingId ? { ...r, linkedReflectionId: reflectionNoteId } : r,
   );
@@ -169,17 +172,19 @@ export async function linkKhutbahRecordingToReflection(
 
 export async function findRecordingForReflection(
   reflectionNoteId: string,
+  expected: string | null,
 ): Promise<KhutbahRecordingMeta | null> {
-  const rows = await readRawList(await activeIndex());
+  const rows = await readRawList(await activeIndex(expected));
   return rows.find((r) => r.linkedReflectionId === reflectionNoteId) ?? null;
 }
 
-export async function deleteKhutbahRecording(id: string): Promise<void> {
-  const index = await activeIndex();
+export async function deleteKhutbahRecording(id: string, expected: string | null): Promise<void> {
+  const index = await activeIndex(expected);
   const rows = await readRawList(index, true);
   const target = rows.find((r) => r.id === id);
   const rest = rows.filter((r) => r.id !== id);
-  if (target) {
+  if (!target) throw new Error("Recording unavailable");
+  {
     if (target.fileUri !== permanentRecordingUri(id) || /[\\/]/.test(id) || !id) throw new Error("Unexpected recording path");
     await FileSystem.deleteAsync(target.fileUri, { idempotent: true });
   }
@@ -187,8 +192,8 @@ export async function deleteKhutbahRecording(id: string): Promise<void> {
 }
 
 // An edit reads the latest metadata and only replaces the editable fields.
-export async function saveRecordingDetails(id: string, title: string, notes: Record<string, string>) {
-  const index = await activeIndex();
+export async function saveRecordingDetails(id: string, title: string, notes: Record<string, string>, expected: string | null) {
+  const index = await activeIndex(expected);
   const rows = await readRawList(index, true);
   const current = rows.find(row => row.id === id);
   if (!current) throw new Error("Recording unavailable");
@@ -201,9 +206,45 @@ export async function saveRecordingDetails(id: string, title: string, notes: Rec
 export async function removeOwnedRecordings(owner: string) {
   if (!owner) throw new Error("Missing owner");
   const index = recordingIndex(owner);
-  const rows = await readRawList(index, true);
-  for (const row of rows) {
-    await FileSystem.deleteAsync(permanentRecordingUri(row.id), { idempotent: true });
+  const raw = await AsyncStorage.getItem(index);
+  if (raw === null) return;
+  const rows: unknown = JSON.parse(raw);
+  if (!Array.isArray(rows)) throw new Error("Invalid recording library");
+  const failed = await remainingRecordings(rows, id =>
+    FileSystem.deleteAsync(permanentRecordingUri(id), { idempotent: true }));
+  if (failed.length) {
+    await AsyncStorage.setItem(index, JSON.stringify(failed));
+    throw new Error("Some recordings could not be removed");
   }
   await AsyncStorage.removeItem(index);
+}
+
+// Pre-account recordings have no reliable owner except a verifiable linked reflection.
+// Never expose titles, dates or audio until the server confirms the relationship.
+export async function recoverLinkedRecordings(owner: string) {
+  if (!owner || !supabase) throw new Error("Sign in required");
+  const index = await activeIndex(owner);
+  const raw = await AsyncStorage.getItem(RECORDINGS_KEY);
+  if (!raw) return 0;
+  const legacy = await readRawList(RECORDINGS_KEY);
+  const verified: KhutbahRecordingMeta[] = [];
+  for (const row of legacy) {
+    const link = row.linkedReflectionId;
+    if (!link || !/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(link)) continue;
+    const { data, error } = await supabase.from("deen_notes").select("id")
+      .eq("id", link).eq("user_id", owner).maybeSingle();
+    if (error) throw error;
+    if (data?.id === link) verified.push(row);
+  }
+  if (!verified.length) return 0;
+  await activeIndex(owner);
+  const existing = await readRawList(index, true);
+  if (await AsyncStorage.getItem(RECORDINGS_KEY) !== raw) throw new Error("Library changed");
+  const ids = new Set(existing.map(row => row.id));
+  const recovered = verified.filter(row => !ids.has(row.id));
+  await writeRawList(index, [...existing, ...recovered]);
+  const claimed = new Set(verified.map(row => row.id));
+  const rest = JSON.parse(raw).filter((row: {id?:string} | null) => !claimed.has(row?.id ?? ""));
+  await AsyncStorage.setItem(RECORDINGS_KEY, JSON.stringify(rest));
+  return recovered.length;
 }

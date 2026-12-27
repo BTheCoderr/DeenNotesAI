@@ -48,6 +48,25 @@ function Editor({ pendingDrafts, chapter, verse, close, compose, storageKey, gue
   const [draft, setDraft] = useState("");
   const [original, setOriginal] = useState("");
   const [phase, setPhase] = useState<"loading" | "ready" | "failed" | "writing">("loading");
+  const [broken, setBroken] = useState<{key:string; raw:string} | null>(null);
+  function resetBroken() {
+    if (!broken) return;
+    const isDraft = broken.key === draftKey;
+    Alert.alert(isDraft ? "Discard unreadable draft?" : "Reset unreadable note?",
+      "Only this damaged item will be removed. This cannot be undone.", [
+      { text: "Cancel", style: "cancel" },
+      { text: "Remove", style: "destructive", onPress: async () => {
+        if (!mounted.current) return;
+        try {
+          await enqueue(async () => {
+            if (await AsyncStorage.getItem(broken.key) === broken.raw)
+              await AsyncStorage.removeItem(broken.key);
+          });
+          if (mounted.current) retry(n => n + 1);
+        } catch { Alert.alert("Couldn’t reset this item", "Please retry."); }
+      } },
+    ]);
+  }
   const [attempt, retry] = useState(0);
   const [message, setMessage] = useState("");
   const busy = useRef(false);
@@ -60,11 +79,22 @@ function Editor({ pendingDrafts, chapter, verse, close, compose, storageKey, gue
     mounted.current = true;
     let active = true;
     setPhase("loading");
+    setBroken(null); setMessage("");
     void writes.then(() => Promise.all([AsyncStorage.getItem(storageKey), AsyncStorage.getItem(draftKey)])).then(([raw, saved]) => {
-      const body = readAyahNote(raw);
       if (!active) return;
+      let body: string;
+      try { body = readAyahNote(raw); }
+      catch {
+        if (raw !== null) setBroken({key:storageKey,raw});
+        setPhase("failed"); return;
+      }
       setOriginal(body);
-      const recovered = pendingDrafts.get(storageKey) ?? restoreDraft(saved, body);
+      let recovered = pendingDrafts.get(storageKey);
+      try { recovered ??= restoreDraft(saved, body); }
+      catch {
+        if (saved !== null) setBroken({key:draftKey, raw:saved});
+        setMessage("Draft unreadable. Showing the saved note.");
+      }
       setDraft(recovered ?? body);
       if (recovered !== undefined) setMessage("Unsaved draft restored");
       setPhase("ready");
@@ -149,6 +179,9 @@ function Editor({ pendingDrafts, chapter, verse, close, compose, storageKey, gue
           {translation?.text ? <Text style={styles.body}>{translation.text}</Text> : null}
           {translation?.resourceName ? <Text style={styles.hint}>{translation.resourceName}</Text> : null}
           {study ? <AyahTafsir selected={sourceId} select={setSourceId} verseKey={chapter + ":" + verse.verseNumber} /> : <>
+          {broken && <Pressable accessibilityRole="button" style={styles.link} onPress={resetBroken}>
+            <Text style={styles.action}>{broken.key === draftKey ? "Discard unreadable draft" : "Reset unreadable note"}</Text>
+          </Pressable>}
           {phase === "loading" ? <Text style={styles.hint}>Opening note…</Text> : phase === "failed" ? (
             <Pressable style={styles.link} accessibilityRole="button" onPress={() => retry(n => n + 1)}><Text style={styles.action}>Couldn’t open this note. Tap to retry.</Text></Pressable>
           ) : (
@@ -162,7 +195,7 @@ function Editor({ pendingDrafts, chapter, verse, close, compose, storageKey, gue
                   void enqueue(() => text === original ? AsyncStorage.removeItem(draftKey)
                     : AsyncStorage.setItem(draftKey, JSON.stringify({ original, body: text })))
                     .catch(() => { if (mounted.current) setMessage("Draft backup failed. Keep this sheet open."); });
-                  setDraft(text); setMessage("");
+                  setBroken(null); setDraft(text); setMessage("");
                 }} />
               <Text style={styles.hint}>{guest ? "Anyone using guest mode on this device can read this note." : "Saved locally for this account. No sync or AI processing."}</Text>
               <Text style={styles.hint}>{draft.length} / {AYAH_NOTE_LIMIT}</Text>

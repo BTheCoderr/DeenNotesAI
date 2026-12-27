@@ -16,7 +16,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import type { KhutbahRecordingMeta } from "../../src/contracts/khutbah-recording";
 import { formatDurationShort } from "../../src/lib/khutbah-compose";
-import { listKhutbahRecordings } from "../../src/lib/khutbah-recordings-storage";
+import { listKhutbahRecordings, recoverLinkedRecordings } from "../../src/lib/khutbah-recordings-storage";
 import {
   border,
   bronze,
@@ -54,6 +54,7 @@ export default function KhutbahRecordingsScreen() {
 function ScopedScreen({ owner }: { owner: string | null }) {
   const router = useRouter();
   const [rows, setRows] = useState<KhutbahRecordingMeta[]>([]);
+  const [recovering, setRecovering] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
 
   const load = useCallback(async () => {
@@ -95,7 +96,19 @@ function ScopedScreen({ owner }: { owner: string | null }) {
         ListHeaderComponent={
           <View style={styles.header}>
             <Text style={styles.title}>Recordings</Text>
-            <Text style={styles.sub}>{owner ? "This account on this device. Older unassigned recordings are kept separately." : "Anyone using guest mode on this device can access guest recordings."}</Text>
+            <Text style={styles.sub}>{owner ? "This account on this device. Only older recordings linked to your verified reflections can be recovered here." : "Anyone using guest mode on this device can access guest recordings."}</Text>
+            {owner && <Pressable accessibilityRole="button" disabled={recovering} style={{paddingVertical:14}}
+              onPress={() => Alert.alert("Recover older recordings?", "Check linked reflection IDs online. Audio stays here. Recovered recordings will belong to this account and can be deleted from its library.", [
+                {text:"Cancel",style:"cancel"}, {text:"Recover",onPress:async () => {
+                  setRecovering(true);
+                  try {
+                    const count = await recoverLinkedRecordings(owner);
+                    await load();
+                    Alert.alert("Recovery complete", "Recordings added: " + count);
+                  } catch { Alert.alert("Recovery incomplete", "Check your connection and retry."); }
+                  finally { setRecovering(false); }
+                }}
+              ])}><Text style={{color:emerald,fontWeight:"600"}}>{recovering ? "Checking…" : "Recover linked recordings"}</Text></Pressable>}
           </View>
         }
         ListEmptyComponent={rows.length ? <Text style={styles.emptyBody}>No matching recordings. Try another search.</Text> :

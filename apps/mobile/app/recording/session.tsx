@@ -1,7 +1,8 @@
+import * as FileSystem from "expo-file-system/legacy";
 import { useMobileSession } from "../../src/hooks/useMobileSession";
 import { useNavigation, usePreventRemove } from "@react-navigation/native";
 import { useRouter } from "expo-router";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -61,6 +62,18 @@ function KhutbahRecordingSessionScreen({ owner }: { owner: string | null }) {
   const [markers, setMarkers] = useState<number[]>([]);
   const [saving, setSaving] = useState(false);
 
+  const pendingUri = useRef<string | null>(null);
+  const mounted = useRef(true);
+  const committing = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      if (!committing.current && pendingUri.current)
+        void FileSystem.deleteAsync(pendingUri.current, {idempotent:true}).catch(() => {});
+    };
+  }, []);
+
   const active = phase !== "idle" || pending !== null;
 
   useLayoutEffect(() => {
@@ -73,6 +86,8 @@ function KhutbahRecordingSessionScreen({ owner }: { owner: string | null }) {
       { text: "Stay", style: "cancel" },
       { text: "Discard", style: "destructive", onPress: async () => {
         await discard(pending?.uri);
+        pendingUri.current = null;
+        setPending(null);
         navigation.dispatch(data.action);
       } },
     ]);
@@ -83,7 +98,8 @@ function KhutbahRecordingSessionScreen({ owner }: { owner: string | null }) {
   }, [savedId, active, saving, router]);
 
   const onStopAndSave = useCallback(async () => {
-    if (!active || saving) return;
+    if (!active || saving || committing.current) return;
+    committing.current = true;
     setSaving(true);
     try {
       const { uri, durationMillis } = pending ?? await stop();
@@ -91,6 +107,7 @@ function KhutbahRecordingSessionScreen({ owner }: { owner: string | null }) {
         Alert.alert("Could not save", "No audio file was created. Try recording again.");
         return;
       }
+      pendingUri.current = uri;
       setPending({ uri, durationMillis });
       const meta = await commitKhutbahRecording({
         owner, tempFileUri: uri,
@@ -98,10 +115,14 @@ function KhutbahRecordingSessionScreen({ owner }: { owner: string | null }) {
         durationMillis,
       });
       setPending(null);
+      pendingUri.current = null;
       setSavedId(meta.id);
     } catch {
       Alert.alert("Could not save", "Keep this screen open and retry saving the recording.");
     } finally {
+      committing.current = false;
+      if (!mounted.current && pendingUri.current)
+        void FileSystem.deleteAsync(pendingUri.current, { idempotent: true }).catch(() => {});
       setSaving(false);
     }
   }, [active, saving, pending, stop, markers, owner]);
@@ -240,7 +261,7 @@ function KhutbahRecordingSessionScreen({ owner }: { owner: string | null }) {
                 {
                   text: "Discard",
                   style: "destructive",
-                  onPress: () => { setPending(null); void discard(pending?.uri); },
+                  onPress: () => { pendingUri.current = null; setPending(null); void discard(pending?.uri); },
                 },
               ]);
             }}

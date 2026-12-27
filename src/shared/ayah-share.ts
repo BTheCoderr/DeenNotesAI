@@ -18,7 +18,7 @@ export function shareableAyah(chapter: number, number: number, raw: unknown) {
     resourceName: row?.resourceName,
     text: typeof row?.text === "string" && !/<(?!\/?(?:sup|foot_note|i|em|b|strong|span|br)\b)/i.test(row.text)
       ? plainQuranText(row.text) : null,
-  })).find(row => clean(row.resourceName) && clean(row.text));
+  })).find(row => clean(row.resourceName) && typeof row.text === "string" && !!row.text.trim() && !/\[mock|\b(placeholder|undefined)\b|&[#\w]+;/i.test(row.text));
   if (!t?.text) return null;
   const arabic = v.textUthmani.trim(), translation: string = t.text.trim(), source: string = t.resourceName.trim();
   return { key, arabic, translation, source,

@@ -1,3 +1,4 @@
+import { useMobileSession } from "../../hooks/useMobileSession";
 import { useQuery } from "@tanstack/react-query";
 
 import { supabase } from "../../lib/supabase";
@@ -23,9 +24,10 @@ export type DeenNoteRow = {
 export const deenNotesListQueryKey = ["deen_notes", "list"] as const;
 
 export function useDeenNotesList(enabled: boolean) {
+  const owner = useMobileSession().session?.user.id;
   return useQuery({
-    queryKey: deenNotesListQueryKey,
-    enabled: Boolean(supabase) && enabled,
+    queryKey: [...deenNotesListQueryKey, owner],
+    enabled: !!owner && Boolean(supabase) && enabled,
     queryFn: async () => {
       if (!supabase) return [];
       const { data, error } = await supabase
@@ -33,7 +35,9 @@ export function useDeenNotesList(enabled: boolean) {
         .select(
           "id, title, note_type, created_at, short_summary, main_reminder",
         )
+        .eq("user_id", owner!)
         .order("created_at", { ascending: false });
+      if ((await supabase.auth.getSession()).data.session?.user.id !== owner) throw new Error("Account changed");
       if (error) throw new Error(error.message);
       return (data ?? []) as Pick<
         DeenNoteRow,
@@ -45,16 +49,19 @@ export function useDeenNotesList(enabled: boolean) {
 }
 
 export function useDeenNote(noteId: string | undefined, enabled: boolean) {
+  const owner = useMobileSession().session?.user.id;
   return useQuery({
-    queryKey: ["deen_notes", noteId],
-    enabled: Boolean(supabase) && Boolean(noteId) && enabled,
+    queryKey: ["deen_notes", noteId, owner],
+    enabled: !!owner && Boolean(supabase) && Boolean(noteId) && enabled,
     queryFn: async () => {
       if (!supabase || !noteId) return null;
       const { data, error } = await supabase
         .from("deen_notes")
         .select("*")
+        .eq("user_id", owner!)
         .eq("id", noteId)
         .maybeSingle();
+      if ((await supabase.auth.getSession()).data.session?.user.id !== owner) throw new Error("Account changed");
       if (error) throw new Error(error.message);
       return data as DeenNoteRow | null;
     },

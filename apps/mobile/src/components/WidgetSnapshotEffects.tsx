@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { AppState } from "react-native";
 
 import { useChapters } from "../api/hooks/useChapters";
-import { useDeenNotesList } from "../api/hooks/useDeenNotes";
+import { clearWidgetSnapshot } from "../lib/widget-snapshot";
 import { usePrayerToday } from "../api/hooks/usePrayerToday";
 import { useMobileSession } from "../hooks/useMobileSession";
 import { readContinuityPreferences } from "../lib/continuity-prefs-storage";
@@ -25,10 +25,14 @@ export function WidgetSnapshotEffects() {
   const { data: prayer } = usePrayerToday();
   const { data: chData } = useChapters();
   const auth = useMobileSession();
-  const notes = useDeenNotesList(Boolean(auth.accessToken));
+  const owner = auth.session?.user.id;
 
   const [tick, setTick] = useState(0);
   const lastPersist = useRef(0);
+  useEffect(() => {
+    lastPersist.current = 0;
+    void clearWidgetSnapshot().catch(() => {});
+  }, [owner]);
 
   useEffect(() => {
     const id = setInterval(() => setTick((t) => t + 1), 20_000);
@@ -49,6 +53,7 @@ export function WidgetSnapshotEffects() {
   }, []);
 
   useEffect(() => {
+    if (!auth.ready) return;
     let cancelled = false;
 
     async function run() {
@@ -64,14 +69,14 @@ export function WidgetSnapshotEffects() {
         returnedToday(),
       ]);
 
-      const recent = notes.data?.[0];
+
 
       const snap = buildWidgetSnapshotV1({
         nowMs,
         prayer,
         chapters: chData?.chapters,
         continueReading: cont,
-        recentNote: recent ?? null,
+        recentNote: null,
         widgetPrefs: wprefs,
         continuityPrefs: cprefs,
         visitedTodayResolved: visitToday,
@@ -85,7 +90,7 @@ export function WidgetSnapshotEffects() {
     return () => {
       cancelled = true;
     };
-  }, [prayer, chData?.chapters, notes.data, tick]);
+  }, [prayer, chData?.chapters, auth.ready, owner, tick]);
 
   return null;
 }

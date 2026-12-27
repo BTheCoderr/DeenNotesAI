@@ -1,5 +1,5 @@
 import { test, expect } from "vitest";
-import { recordingIndex, ownedNoteKeys, restoreDraft } from "./device-library";
+import { remainingRecordings, usableDraft, recordingIndex, ownedNoteKeys, restoreDraft } from "./device-library";
 import { notePrefix } from "./ayah-note";
 
 test("isolates accounts, guest, drafts and shared data", () => {
@@ -15,4 +15,20 @@ test("only recover a draft against the same saved version", () => {
   expect(restoreDraft(raw, "before")).toBe("after");
   expect(restoreDraft(raw, "changed")).toBeUndefined();
   expect(() => restoreDraft("broken", "")).toThrow();
+});
+
+test("a damaged draft cannot block the saved note", () => {
+  expect(usableDraft("{", "saved")).toBeUndefined();
+  expect(usableDraft(JSON.stringify({original:"old",body:"new"}), "saved")).toBeUndefined();
+  expect(usableDraft(JSON.stringify({original:"saved",body:""}), "saved")).toBe("");
+});
+test("cleanup attempts every safe id and retains failures", async () => {
+  const attempted: string[] = [];
+  const rows = [{id:"kb_a_1"}, {id:"../file"}, null, {id:"kb_b_2"}, {id:"kb_c_3"}];
+  const left = await remainingRecordings(rows, async id => {
+    attempted.push(id);
+    if (id === "kb_b_2") throw new Error("busy");
+  });
+  expect(attempted).toEqual(["kb_a_1","kb_b_2","kb_c_3"]);
+  expect(left).toEqual(rows.slice(1,4));
 });

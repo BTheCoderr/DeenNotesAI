@@ -1,3 +1,4 @@
+import { useHeaderHeight } from "@react-navigation/elements";
 import { useMobileSession } from "../../src/hooks/useMobileSession";
 import { MARKER_NOTE_LIMIT } from "@shared/khutbah-session";
 import { formatDurationShort } from "../../src/lib/khutbah-compose";
@@ -51,6 +52,7 @@ function formatWhen(iso: string): string {
 }
 
 function RecordingDetailScreenInner({ owner }: { owner: string | null }) {
+  const headerHeight = useHeaderHeight();
   const router = useRouter();
   const navigation = useNavigation();
   const params = useLocalSearchParams<{ id: string | string[] }>();
@@ -96,7 +98,7 @@ function RecordingDetailScreenInner({ owner }: { owner: string | null }) {
     if (!id || saving || !dirty) return;
     setSaving(true);
     try {
-      const next = await saveRecordingDetails(id, titleEdit, notes);
+      const next = await saveRecordingDetails(id, titleEdit, notes, owner);
       setMeta(next);
       setNotes(next.markerNotes);
       setTitleEdit(next.title ?? "");
@@ -116,7 +118,7 @@ function RecordingDetailScreenInner({ owner }: { owner: string | null }) {
         style: "destructive",
         onPress: () =>
           void (async () => {
-            try { await deleteKhutbahRecording(id); }
+            try { await deleteKhutbahRecording(id, owner); }
             catch { Alert.alert("Deletion incomplete", "Check the recording and try deleting again."); return; }
             safeBack(router, navigation, "/recordings");
           })(),
@@ -142,7 +144,7 @@ function RecordingDetailScreenInner({ owner }: { owner: string | null }) {
 
   return (
     <SafeAreaView style={styles.safe} edges={["bottom", "left", "right"]}>
-      <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ flex: 1 }}>
+      <KeyboardAvoidingView keyboardVerticalOffset={headerHeight} behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ flex: 1 }}>
       <ScrollView contentContainerStyle={styles.pad} keyboardShouldPersistTaps="handled">
         <Text style={styles.overline}>Local recording</Text>
         <Text style={styles.when}>{formatWhen(meta.createdAt)}</Text>

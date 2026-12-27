@@ -134,8 +134,14 @@ function NoteDetailScreen() {
       setKhAttach(null);
       return;
     }
-    void findRecordingForReflection(nid).then(setKhAttach);
-  }, [nid]);
+    setKhAttach(null);
+    if (!auth.ready) return;
+    let alive = true;
+    void findRecordingForReflection(nid, auth.session?.user.id ?? null)
+      .then(row => { if (alive) setKhAttach(row); })
+      .catch(() => { if (alive) setKhAttach(null); });
+    return () => { alive = false; };
+  }, [nid, auth.ready, auth.session?.user.id]);
 
   const hasSignedIn = Boolean(auth.ready && supabase && auth.accessToken);
   const cloudSyncAllowed = canUseReflectionMemory;

@@ -239,7 +239,7 @@ export function buildWidgetSnapshotV1(inputs: WidgetSnapshotInputs): DeennotesWi
   if (pf.enabled && pf.showReflectionReminder) {
     if (inputs.recentNote?.title) {
       reflectionReminder = {
-        title: pruneLines(inputs.recentNote.title, 48),
+        title: null,
         subtitle: "Open Reflect when you have a calm moment.",
       };
     } else {
@@ -292,7 +292,7 @@ export async function hydrateWidgetSnapshotVerses(
 }
 
 export async function persistWidgetSnapshot(snapshot: DeennotesWidgetSnapshotV1): Promise<void> {
-  const raw = JSON.stringify(snapshot);
+  const raw = JSON.stringify({ ...snapshot, reflectionReminder: snapshot.reflectionReminder ? { ...snapshot.reflectionReminder, title: null } : null });
   await AsyncStorage.setItem(STORAGE_KEY, raw);
 
   try {
@@ -313,8 +313,18 @@ export async function readWidgetSnapshot(): Promise<DeennotesWidgetSnapshotV1 | 
     if (!raw) return null;
     const o = JSON.parse(raw) as DeennotesWidgetSnapshotV1;
     if (o.schemaVersion !== 1) return null;
+    if (o.reflectionReminder) o.reflectionReminder.title = null;
     return o;
   } catch {
     return null;
   }
+}
+
+export async function clearWidgetSnapshot() {
+  const base = FileSystem.documentDirectory;
+  const results = await Promise.allSettled([
+    AsyncStorage.removeItem(STORAGE_KEY),
+    base ? FileSystem.deleteAsync(base + "deennotes_widget_snapshot.json", { idempotent: true }) : Promise.resolve(),
+  ]);
+  if (results.some(r => r.status === "rejected")) throw new Error("Widget cleanup incomplete");
 }

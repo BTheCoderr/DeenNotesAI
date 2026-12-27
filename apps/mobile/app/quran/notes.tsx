@@ -1,3 +1,4 @@
+import { usableDraft } from "@shared/device-library";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Ionicons } from "@expo/vector-icons";
 import { isLoaded } from "expo-font";
@@ -88,6 +89,36 @@ function Library({ owner }: { owner: string | null }) {
       ]);
   }
 
+  async function copyDrafts(account: string) {
+    if (importing || !focused.current) return;
+    setImporting(true);
+    let copied = 0, skipped = 0;
+    try {
+      for (const source of await AsyncStorage.getAllKeys()) {
+        if (!source.endsWith(":draft")) continue;
+        const guest = source.slice(0, -6);
+        const coords = localVerseKey(null, guest);
+        if (!coords) continue;
+        const key = ayahNoteKey(account, coords.chapter, coords.verse);
+        const raw = await AsyncStorage.getItem(source);
+        let original: string, current: string;
+        try {
+          original = readAyahNote(await AsyncStorage.getItem(guest));
+          current = readAyahNote(await AsyncStorage.getItem(key));
+        } catch { skipped++; continue; }
+        const body = usableDraft(raw, original);
+        if (body === undefined || current !== original || await AsyncStorage.getItem(key + ":draft") !== null) {
+          skipped++; continue;
+        }
+        if (!focused.current) return;
+        await AsyncStorage.setItem(key + ":draft", JSON.stringify({original, body}));
+        copied++;
+      }
+      if (focused.current) Alert.alert("Guest drafts", "Copied " + copied + ". Skipped " + skipped + ". Open the same ayah to resume.");
+    } catch { if (focused.current) Alert.alert("Draft import interrupted"); }
+    finally { setImporting(false); }
+  }
+
   async function copyGuest(account: string) {
     if (!focused.current || importing) return;
     setImporting(true);
@@ -101,7 +132,7 @@ function Library({ owner }: { owner: string | null }) {
         const before = await AsyncStorage.getItem(key);
         let current: string;
         try { current = readAyahNote(before); } catch { skipped++; continue; }
-        if (current === row.body || current.endsWith("\n\n" + row.body) || await AsyncStorage.getItem(key + ":draft") !== null) {
+        if (current === row.body || current.endsWith("\n\n" + row.body) || usableDraft(await AsyncStorage.getItem(key + ":draft"), current) !== undefined) {
           skipped++; continue;
         }
         const body = current ? current + "\n\n" + row.body : row.body;
@@ -117,7 +148,9 @@ function Library({ owner }: { owner: string | null }) {
         }
         if ((await AsyncStorage.getItem(key)) !== before) { skipped++; continue; }
         if (!focused.current) return;
-        await AsyncStorage.setItem(key, encodeAyahNote(body));
+        if (usableDraft(await AsyncStorage.getItem(key + ":draft"), current) !== undefined || !focused.current) { skipped++; continue; }
+        await AsyncStorage.setItem(key, !current && row.updated > 0
+          ? JSON.stringify({version:1, body, updatedAt:row.updated}) : encodeAyahNote(body));
         copied++;
       }
       if (focused.current) Alert.alert("Guest notes", "Copied " + copied + ". Skipped " + skipped + ". Guest originals remain on this device.");
@@ -130,9 +163,13 @@ function Library({ owner }: { owner: string | null }) {
       style={{ paddingVertical: 12, paddingHorizontal: 12, minHeight: 44, opacity: results.length ? 1 : 0.4 }} onPress={exportNotes}>
       <Text style={styles.link}>Export</Text></Pressable> }} />
     {owner && <Pressable accessibilityRole="button" style={{ padding: 14 }} disabled={importing}
-      onPress={() => Alert.alert("Copy guest notes?", "Only import your own notes. Copies stay in this account on this device. Guest originals stay visible in guest mode. Notes with drafts are skipped.", [
+      onPress={() => Alert.alert("Copy guest notes?", "Only import your own notes. Copies stay in this account on this device. Guest originals stay visible in guest mode. Active drafts are protected. Import drafts separately after copying notes.", [
         { text: "Cancel", style: "cancel" }, { text: "Copy", onPress: () => void copyGuest(owner) }
       ])}><Text style={styles.link}>{importing ? "Copying…" : "Import guest notes"}</Text></Pressable>}
+    {owner && <Pressable accessibilityRole="button" style={{ padding: 14 }} disabled={importing}
+      onPress={() => Alert.alert("Copy guest drafts?", "Copies your guest drafts only where saved notes match and no account draft exists. Originals stay in guest mode.", [
+        {text:"Cancel",style:"cancel"}, {text:"Copy drafts",onPress:()=>void copyDrafts(owner)}
+      ])}><Text style={styles.link}>Import guest drafts</Text></Pressable>}
     <View style={styles.search}>
       <Ionicons name="search-outline" color={muted} size={20} />
       <TextInput value={query} onChangeText={setQuery} accessibilityLabel="Search notes, surahs and verses"

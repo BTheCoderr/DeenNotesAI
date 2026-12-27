@@ -30,7 +30,7 @@ export function DailyAyahCard() {
     retry: false,
     queryFn: async ({ signal }) => {
       if (!chapter || !ayah) return null;
-      const response = await fetch(apiUrl("/api/quran/verse/" + encodeURIComponent(chapter + ":" + ayah)), { signal });
+      const response = await fetch(apiUrl("/api/quran/verse/" + encodeURIComponent(chapter + ":" + ayah) + "?translations=20"), { signal });
       if (!response.ok) throw new Error("Verse unavailable");
       return shareableAyah(chapter, ayah, await response.json());
     },

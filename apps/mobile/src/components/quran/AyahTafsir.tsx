@@ -10,6 +10,7 @@ async function load(path: string, signal: AbortSignal) {
   const response = await fetch(apiUrl(path), { signal });
   if (!response.ok) throw new Error("Tafsir unavailable");
   const { data, meta } = splitQuranApiJson<Record<string, unknown>>(await response.json());
+  if (meta?.servingMode !== "live" || meta.offlineReflectionDataset !== false) throw new Error("Live commentary unavailable");
   return { data, mode: meta?.offlineReflectionDataset === false ? meta.servingMode : null };
 }
 
@@ -19,12 +20,14 @@ async function cached<T>(slot: string, identity: string, signal: AbortSignal,
   const key = "deennotes.tafsir.v1." + slot;
   try {
     const value = await fetchValue();
-    if (validate(value) === null) throw new Error("No matching live content");
+    if (validate(value) === null) return { value, saved: null, offlineUnavailable: false };
+    let offlineUnavailable = false;
     if (!signal.aborted) {
       const encoded = JSON.stringify({ identity, value, saved: Date.now() });
-      if (encoded.length <= 100000) await AsyncStorage.setItem(key, encoded).catch(() => {});
+      if (encoded.length <= 100000) await AsyncStorage.setItem(key, encoded).catch(() => { offlineUnavailable = true; });
+      else offlineUnavailable = true;
     }
-    return { value, saved: null };
+    return { value, saved: null, offlineUnavailable };
   } catch (error) {
     if (signal.aborted) throw error;
     const row = JSON.parse((await AsyncStorage.getItem(key)) || "null");
@@ -32,7 +35,7 @@ async function cached<T>(slot: string, identity: string, signal: AbortSignal,
     if (row?.identity !== identity || !Number.isFinite(age) || age < 0 || age > 30 * 86400000) throw error;
     const value = validate(row.value);
     if (value === null) throw error;
-    return { value, saved: row.saved as number };
+    return { value, saved: row.saved as number, offlineUnavailable: false };
   }
 }
 
@@ -60,7 +63,7 @@ function Passage({ verseKey, source }: { verseKey: string; source: TafsirSource 
     <Text style={styles.title}>{source.name}</Text>
     <Text style={styles.hint}>{[source.authorName, source.languageName, verseKey].filter(Boolean).join(" · ")}</Text>
     <Text selectable accessibilityLanguage={arabic ? "ar" : undefined} style={[styles.body, arabic && { textAlign: "right", writingDirection: "rtl", lineHeight: 36 }]}>{query.data.value}</Text>
-    {query.data.value.length >= 100000 && <Text style={styles.hint}>Long passage. Offline storage unavailable.</Text>}
+    {query.data.offlineUnavailable && <Text style={styles.hint}>This passage could not be saved offline.</Text>}
     {query.data.saved && <Text style={styles.hint}>Offline copy · {new Date(query.data.saved).toLocaleDateString()}</Text>}
   </View>;
 }
