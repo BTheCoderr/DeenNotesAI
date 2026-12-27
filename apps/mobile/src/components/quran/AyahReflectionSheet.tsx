@@ -1,3 +1,4 @@
+import { restoreDraft } from "@shared/device-library";
 import { isLoaded } from "expo-font";
 import { AyahTafsir } from "./AyahTafsir";
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -8,6 +9,14 @@ import { AYAH_NOTE_LIMIT, ayahNoteKey, canSaveAyahNote, encodeAyahNote, readAyah
 import type { VerseDto } from "../../api/types";
 import { useMobileSession } from "../../hooks/useMobileSession";
 import { border, cardBg, emerald, fontSerifHeading, ink, muted, stone } from "../../theme";
+
+// Order writes across rapid typing, close, save and reopening the sheet.
+let writes = Promise.resolve();
+function enqueue(task: () => Promise<void>) {
+  const pending = writes.then(task);
+  writes = pending.catch(() => {});
+  return pending;
+}
 
 type Props = {
   chapter: number;
@@ -34,6 +43,7 @@ export function AyahReflectionSheet(props: Props) {
 function Editor({ pendingDrafts, chapter, verse, close, compose, storageKey, guest, closeRef }: Props & {
   pendingDrafts: Map<string, string>; storageKey: string; guest: boolean; closeRef: { current: (() => void) | null };
 }) {
+  const draftKey = storageKey + ":draft";
   const insets = useSafeAreaInsets();
   const [draft, setDraft] = useState("");
   const [original, setOriginal] = useState("");
@@ -50,23 +60,36 @@ function Editor({ pendingDrafts, chapter, verse, close, compose, storageKey, gue
     mounted.current = true;
     let active = true;
     setPhase("loading");
-    void AsyncStorage.getItem(storageKey).then(readAyahNote).then((body) => {
+    void writes.then(() => Promise.all([AsyncStorage.getItem(storageKey), AsyncStorage.getItem(draftKey)])).then(([raw, saved]) => {
+      const body = readAyahNote(raw);
       if (!active) return;
       setOriginal(body);
-      const recovered = pendingDrafts.get(storageKey);
+      const recovered = pendingDrafts.get(storageKey) ?? restoreDraft(saved, body);
       setDraft(recovered ?? body);
       if (recovered !== undefined) setMessage("Unsaved draft restored");
       setPhase("ready");
     }).catch(() => { if (active) setPhase("failed"); });
     return () => { active = false; mounted.current = false; };
-  }, [storageKey, attempt, pendingDrafts]);
+  }, [storageKey, draftKey, attempt, pendingDrafts]);
 
   function leave(action: () => void) {
     if (busy.current) return;
-    if (original === draft && pendingDrafts.size === 0) return action();
-    Alert.alert("Discard unsaved changes?", "Closing discards all unsaved drafts in this sheet. If you switched accounts, switch back first to recover the earlier draft.", [
+    if (original === draft && !pendingDrafts.has(storageKey)) return action();
+    Alert.alert("Discard unsaved changes?", "Keep the draft on this device to finish later, or discard it.", [
       { text: "Keep writing", style: "cancel" },
-      { text: "Discard changes", style: "destructive", onPress: () => { pendingDrafts.delete(storageKey); action(); } },
+      { text: "Keep draft", onPress: async () => {
+        try {
+          await enqueue(() => AsyncStorage.setItem(draftKey, JSON.stringify({ original, body: draft })));
+          if (mounted.current) action();
+        } catch { setMessage("Couldn’t keep draft. Please retry."); }
+      } },
+      { text: "Discard changes", style: "destructive", onPress: async () => {
+        try {
+          await enqueue(() => AsyncStorage.removeItem(draftKey));
+          pendingDrafts.delete(storageKey);
+          if (mounted.current) action();
+        } catch { setMessage("Couldn’t discard draft. Please retry."); }
+      } },
     ]);
   }
 
@@ -82,8 +105,13 @@ function Editor({ pendingDrafts, chapter, verse, close, compose, storageKey, gue
     setPhase("writing");
     setMessage("");
     try {
-      if (remove) await AsyncStorage.removeItem(storageKey);
-      else await AsyncStorage.setItem(storageKey, encodeAyahNote(draft));
+      await enqueue(async () => {
+        if (remove) await AsyncStorage.multiRemove([storageKey, draftKey]);
+        else {
+          await AsyncStorage.setItem(storageKey, encodeAyahNote(draft));
+          await AsyncStorage.removeItem(draftKey);
+        }
+      });
       pendingDrafts.delete(storageKey);
       if (!mounted.current) return;
       const next = remove ? "" : draft;
@@ -131,6 +159,9 @@ function Editor({ pendingDrafts, chapter, verse, close, compose, storageKey, gue
                 placeholderTextColor={muted} style={styles.field} onChangeText={text => {
                   if (text === original) pendingDrafts.delete(storageKey);
                   else pendingDrafts.set(storageKey, text);
+                  void enqueue(() => text === original ? AsyncStorage.removeItem(draftKey)
+                    : AsyncStorage.setItem(draftKey, JSON.stringify({ original, body: text })))
+                    .catch(() => { if (mounted.current) setMessage("Draft backup failed. Keep this sheet open."); });
                   setDraft(text); setMessage("");
                 }} />
               <Text style={styles.hint}>{guest ? "Anyone using guest mode on this device can read this note." : "Saved locally for this account. No sync or AI processing."}</Text>

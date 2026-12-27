@@ -1,3 +1,4 @@
+import { useMobileSession } from "../../src/hooks/useMobileSession";
 import { MARKER_NOTE_LIMIT } from "@shared/khutbah-session";
 import { formatDurationShort } from "../../src/lib/khutbah-compose";
 import { useNavigation, usePreventRemove } from "@react-navigation/native";
@@ -49,7 +50,7 @@ function formatWhen(iso: string): string {
   }
 }
 
-function RecordingDetailScreenInner() {
+function RecordingDetailScreenInner({ owner }: { owner: string | null }) {
   const router = useRouter();
   const navigation = useNavigation();
   const params = useLocalSearchParams<{ id: string | string[] }>();
@@ -64,17 +65,17 @@ function RecordingDetailScreenInner() {
 
   useEffect(() => {
     let alive = true;
-    void getKhutbahRecording(id ?? "").then((m) => {
+    void getKhutbahRecording(id ?? "", owner).then((m) => {
       if (!alive) return;
       setLoaded(true);
       setNotes(m?.markerNotes ?? {});
       setMeta(m);
       setTitleEdit(m?.title ?? "");
-    });
+    }).catch(() => { if (alive) { setMeta(null); setLoaded(true); } });
     return () => {
       alive = false;
     };
-  }, [id]);
+  }, [id, owner]);
 
   useLayoutEffect(() => {
     navigation.setOptions({ title: titleEdit.trim() || "Recording" });
@@ -198,9 +199,16 @@ function RecordingDetailScreenInner() {
 }
 
 export default function RecordingDetailScreen() {
+  const auth = useMobileSession();
+  if (!auth.ready) return null;
+  const owner = auth.session?.user.id ?? null;
+  return <ScopedScreen key={owner ?? "guest"} owner={owner}/>;
+}
+
+function ScopedScreen({ owner }: { owner: string | null }) {
   return (
     <ScreenErrorBoundary scope="recording-detail">
-      <RecordingDetailScreenInner />
+      <RecordingDetailScreenInner owner={owner} />
     </ScreenErrorBoundary>
   );
 }

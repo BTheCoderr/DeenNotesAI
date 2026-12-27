@@ -5,7 +5,7 @@ import { Stack, useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { Alert, FlatList, Pressable, Share, StyleSheet, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { localVerseKey, notePrefix, readAyahNote, searchText } from "@shared/ayah-note";
+import { ayahNoteKey, encodeAyahNote, AYAH_NOTE_LIMIT, localVerseKey, notePrefix, readAyahNote, searchText } from "@shared/ayah-note";
 import { useMobileSession } from "../../src/hooks/useMobileSession";
 import { readChaptersSnapshot } from "../../src/lib/quran-chapters-snapshot";
 import { readCachedChapterVerses } from "../../src/lib/quran-offline-cache";
@@ -58,6 +58,7 @@ function Library({ owner }: { owner: string | null }) {
   const [library, setLibrary] = useState<Awaited<ReturnType<typeof readLibrary>> | null>(null);
   const [error, setError] = useState(false);
   const [attempt, retry] = useState(0);
+  const [importing, setImporting] = useState(false);
   const focused = useRef(false);
   useFocusEffect(useCallback(() => {
     let active = true;
@@ -87,10 +88,51 @@ function Library({ owner }: { owner: string | null }) {
       ]);
   }
 
+  async function copyGuest(account: string) {
+    if (!focused.current || importing) return;
+    setImporting(true);
+    let copied = 0, skipped = 0;
+    try {
+      const guests = await readLibrary(null);
+      skipped = guests.skipped;
+      for (const row of guests.rows) {
+        if (!focused.current) return;
+        const key = ayahNoteKey(account, row.chapter, row.verse);
+        const before = await AsyncStorage.getItem(key);
+        let current: string;
+        try { current = readAyahNote(before); } catch { skipped++; continue; }
+        if (current === row.body || current.endsWith("\n\n" + row.body) || await AsyncStorage.getItem(key + ":draft") !== null) {
+          skipped++; continue;
+        }
+        const body = current ? current + "\n\n" + row.body : row.body;
+        if (body.length > AYAH_NOTE_LIMIT) { skipped++; continue; }
+        if (current) {
+          if (!focused.current) return;
+          const append = await new Promise<boolean>(resolve => Alert.alert(
+            "Existing note · " + row.chapter + ":" + row.verse,
+            "Append the guest text below your existing note?",
+            [{ text: "Skip", onPress: () => resolve(false) }, { text: "Append", onPress: () => resolve(true) }],
+            { cancelable: false }));
+          if (!append) { skipped++; continue; }
+        }
+        if ((await AsyncStorage.getItem(key)) !== before) { skipped++; continue; }
+        if (!focused.current) return;
+        await AsyncStorage.setItem(key, encodeAyahNote(body));
+        copied++;
+      }
+      if (focused.current) Alert.alert("Guest notes", "Copied " + copied + ". Skipped " + skipped + ". Guest originals remain on this device.");
+    } catch { if (focused.current) Alert.alert("Import interrupted", "Copied " + copied + ". Guest originals are unchanged."); }
+    finally { if (focused.current) retry(n => n + 1); setImporting(false); }
+  }
+
   return <View style={styles.page}>
     <Stack.Screen options={{ headerRight: () => <Pressable accessibilityRole="button" disabled={!results.length}
       style={{ paddingVertical: 12, paddingHorizontal: 12, minHeight: 44, opacity: results.length ? 1 : 0.4 }} onPress={exportNotes}>
       <Text style={styles.link}>Export</Text></Pressable> }} />
+    {owner && <Pressable accessibilityRole="button" style={{ padding: 14 }} disabled={importing}
+      onPress={() => Alert.alert("Copy guest notes?", "Only import your own notes. Copies stay in this account on this device. Guest originals stay visible in guest mode. Notes with drafts are skipped.", [
+        { text: "Cancel", style: "cancel" }, { text: "Copy", onPress: () => void copyGuest(owner) }
+      ])}><Text style={styles.link}>{importing ? "Copying…" : "Import guest notes"}</Text></Pressable>}
     <View style={styles.search}>
       <Ionicons name="search-outline" color={muted} size={20} />
       <TextInput value={query} onChangeText={setQuery} accessibilityLabel="Search notes, surahs and verses"

@@ -1,9 +1,10 @@
+import { useMobileSession } from "../../src/hooks/useMobileSession";
 import { matchesRecording } from "@shared/khutbah-session";
 import { useFocusEffect } from "@react-navigation/native";
 import { useRouter } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
 import {
-  FlatList,
+  Alert, FlatList,
   Pressable,
   RefreshControl,
   StyleSheet,
@@ -44,14 +45,21 @@ function formatWhen(iso: string): string {
 }
 
 export default function KhutbahRecordingsScreen() {
+  const auth = useMobileSession();
+  if (!auth.ready) return null;
+  const owner = auth.session?.user.id ?? null;
+  return <ScopedScreen key={owner ?? "guest"} owner={owner}/>;
+}
+
+function ScopedScreen({ owner }: { owner: string | null }) {
   const router = useRouter();
   const [rows, setRows] = useState<KhutbahRecordingMeta[]>([]);
   const [refreshing, setRefreshing] = useState(false);
 
   const load = useCallback(async () => {
-    const list = await listKhutbahRecordings();
-    setRows(list);
-  }, []);
+    try { setRows(await listKhutbahRecordings(owner)); }
+    catch { setRows([]); Alert.alert("Recordings unavailable", "Please reopen your library."); }
+  }, [owner]);
 
   useFocusEffect(
     useCallback(() => {
@@ -87,7 +95,7 @@ export default function KhutbahRecordingsScreen() {
         ListHeaderComponent={
           <View style={styles.header}>
             <Text style={styles.title}>Recordings</Text>
-            <Text style={styles.sub}>Saved on this device only.</Text>
+            <Text style={styles.sub}>{owner ? "This account on this device. Older unassigned recordings are kept separately." : "Anyone using guest mode on this device can access guest recordings."}</Text>
           </View>
         }
         ListEmptyComponent={rows.length ? <Text style={styles.emptyBody}>No matching recordings. Try another search.</Text> :

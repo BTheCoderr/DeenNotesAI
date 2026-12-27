@@ -19,13 +19,17 @@ export function useMobileSession(): MobileSessionState {
     }
 
     let cancelled = false;
+    let receivedEvent = false;
     void supabase.auth.getSession().then(({ data }) => {
-      if (cancelled) return;
+      if (cancelled || receivedEvent) return;
       setSession(data.session ?? null);
       setReady(true);
     });
 
     const { data } = supabase.auth.onAuthStateChange((_evt, next) => {
+      if (cancelled) return;
+      receivedEvent = true;
+      setReady(true);
       setSession(next ?? null);
     });
 

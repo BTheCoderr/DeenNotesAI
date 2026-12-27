@@ -1,3 +1,4 @@
+import { useMobileSession } from "../../src/hooks/useMobileSession";
 import { useNavigation, usePreventRemove } from "@react-navigation/native";
 import { useRouter } from "expo-router";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from "react";
@@ -35,7 +36,7 @@ import {
   stone,
 } from "../../src/theme";
 
-function KhutbahRecordingSessionScreen() {
+function KhutbahRecordingSessionScreen({ owner }: { owner: string | null }) {
   const router = useRouter();
   const navigation = useNavigation();
   const premium = usePremium();
@@ -92,7 +93,7 @@ function KhutbahRecordingSessionScreen() {
       }
       setPending({ uri, durationMillis });
       const meta = await commitKhutbahRecording({
-        tempFileUri: uri,
+        owner, tempFileUri: uri,
         markersMs: markers,
         durationMillis,
       });
@@ -103,7 +104,7 @@ function KhutbahRecordingSessionScreen() {
     } finally {
       setSaving(false);
     }
-  }, [active, saving, pending, stop, markers]);
+  }, [active, saving, pending, stop, markers, owner]);
 
   const hint = useMemo(() => {
     if (pending) return "Audio capture ended. Retry saving before you leave.";
@@ -257,9 +258,16 @@ function KhutbahRecordingSessionScreen() {
 }
 
 export default function KhutbahRecordingSessionScreenExported() {
+  const auth = useMobileSession();
+  if (!auth.ready) return null;
+  const owner = auth.session?.user.id ?? null;
+  return <ScopedScreen key={owner ?? "guest"} owner={owner}/>;
+}
+
+function ScopedScreen({ owner }: { owner: string | null }) {
   return (
     <ScreenErrorBoundary scope="recording-session">
-      <KhutbahRecordingSessionScreen />
+      <KhutbahRecordingSessionScreen owner={owner} />
     </ScreenErrorBoundary>
   );
 }

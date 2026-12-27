@@ -149,7 +149,7 @@ export default function SettingsIndexScreen() {
       resetRestMode();
       setDeleteOpen(false);
       setDeleteTyping("");
-      Alert.alert("Account deleted", incomplete ? "Server deletion succeeded. Device cleanup may be incomplete. Restart and check sign-in and local data." : "Your account was removed. Shared device recordings remain in Recordings.", [
+      Alert.alert("Account deleted", incomplete ? "Server deletion succeeded. Device cleanup may be incomplete. Restart and check sign-in and local data." : "Your account was removed. This account’s local recordings, ayah notes and drafts were removed.", [
         { text: "OK", onPress: () => router.replace("/login") },
       ]);
     } catch {
@@ -321,7 +321,7 @@ export default function SettingsIndexScreen() {
             >
               <Text style={styles.deleteHintTxt}>Delete account</Text>
               <Text style={styles.deleteHintSub}>
-                Permanently removes your profile, synced reflections, and sign-in. Device recordings remain. Apple
+                Permanently removes your profile, synced reflections, and sign-in. This account’s local recordings will also be deleted. Apple
                 subscriptions are managed separately in Settings → Apple ID → Subscriptions.
               </Text>
             </Pressable>
@@ -447,7 +447,7 @@ export default function SettingsIndexScreen() {
             <Text style={styles.deleteModalTitle}>Delete your account?</Text>
             <Text style={styles.deleteModalBody}>
               This removes your DeenNotes profile, saved share cards, onboarding profile, and synced reflections from
-              our servers. This also clears your local ayah notes, shared planner data and app settings. Guest and other accounts’ ayah notes remain. Recordings and markers stay accessible to anyone using this app on this device. Delete sensitive recordings in Recordings first. Account deletion cannot be undone.
+              our servers. This permanently deletes this account’s local recordings, markers, ayah notes and drafts. Shared planner data, preferences, guest data, older unassigned recordings and other accounts’ libraries stay on this device. This cannot be undone.
             </Text>
             <Text style={styles.deleteModalBodySmall}>
               Active Apple subscriptions remain with Apple until you cancel in Settings → Apple ID → Subscriptions.

@@ -1,3 +1,13 @@
+import { recordingIndex } from "@shared/device-library";
+import { supabase } from "./supabase";
+
+async function activeIndex(expected?: string | null) {
+  const result = await supabase?.auth.getSession();
+  if (result?.error) throw new Error("Session unavailable");
+  const owner = result?.data.session?.user.id ?? null;
+  if (expected !== undefined && expected !== owner) throw new Error("Session changed");
+  return recordingIndex(owner);
+}
 import { Alert } from "react-native";
 import { markerNotes, recordingMarkers } from "@shared/khutbah-session";
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -29,9 +39,9 @@ function sortByCreatedDesc(a: KhutbahRecordingMeta, b: KhutbahRecordingMeta): nu
   return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
 }
 
-async function readRawList(strict = false): Promise<KhutbahRecordingMeta[]> {
+async function readRawList(index: string, strict = false): Promise<KhutbahRecordingMeta[]> {
   try {
-    const raw = await AsyncStorage.getItem(RECORDINGS_KEY);
+    const raw = await AsyncStorage.getItem(index);
     if (!raw) return [];
     const parsed = JSON.parse(raw) as unknown;
     if (!Array.isArray(parsed)) throw new Error("Invalid recording library");
@@ -40,7 +50,7 @@ async function readRawList(strict = false): Promise<KhutbahRecordingMeta[]> {
       if (!row || typeof row !== "object") continue;
       const o = row as Partial<KhutbahRecordingMeta>;
       if (
-        typeof o.id === "string" &&
+        typeof o.id === "string" && /^kb_[a-z0-9]+_[a-z0-9]+$/.test(o.id) &&
         typeof o.fileUri === "string" &&
         typeof o.durationMillis === "number" &&
         typeof o.createdAt === "string" &&
@@ -50,7 +60,7 @@ async function readRawList(strict = false): Promise<KhutbahRecordingMeta[]> {
         out.push({
           schemaVersion: 1,
           id: o.id,
-          fileUri: o.fileUri,
+          fileUri: permanentRecordingUri(o.id),
           markersMs,
           markerNotes: markerNotes(o.markerNotes, markersMs),
           durationMillis: Math.max(0, Math.floor(o.durationMillis)),
@@ -74,16 +84,16 @@ async function readRawList(strict = false): Promise<KhutbahRecordingMeta[]> {
   }
 }
 
-async function writeRawList(rows: KhutbahRecordingMeta[]): Promise<void> {
-  await AsyncStorage.setItem(RECORDINGS_KEY, JSON.stringify(rows.sort(sortByCreatedDesc)));
+async function writeRawList(index: string, rows: KhutbahRecordingMeta[]): Promise<void> {
+  await AsyncStorage.setItem(index, JSON.stringify(rows.sort(sortByCreatedDesc)));
 }
 
-export async function listKhutbahRecordings(): Promise<KhutbahRecordingMeta[]> {
-  return readRawList();
+export async function listKhutbahRecordings(expected?: string | null): Promise<KhutbahRecordingMeta[]> {
+  return readRawList(await activeIndex(expected));
 }
 
-export async function getKhutbahRecording(id: string): Promise<KhutbahRecordingMeta | null> {
-  const rows = await readRawList();
+export async function getKhutbahRecording(id: string, expected?: string | null): Promise<KhutbahRecordingMeta | null> {
+  const rows = await readRawList(await activeIndex(expected));
   return rows.find((r) => r.id === id) ?? null;
 }
 
@@ -95,11 +105,13 @@ export function newKhutbahRecordingId(): string {
  * Persist file from expo-av Recording URI into app documents + append metadata row.
  */
 export async function commitKhutbahRecording(input: {
+  owner: string | null;
   tempFileUri: string;
   markersMs?: number[];
   durationMillis: number;
   title?: string;
 }): Promise<KhutbahRecordingMeta> {
+  const index = await activeIndex(input.owner);
   await ensureRecordingsDir();
   const id = newKhutbahRecordingId();
   const dest = permanentRecordingUri(id);
@@ -116,8 +128,8 @@ export async function commitKhutbahRecording(input: {
     source: "record_khutbah_session",
   };
   try {
-    const prev = await readRawList(true);
-    await writeRawList([meta, ...prev.filter((x) => x.id !== id)]);
+    const prev = await readRawList(index, true);
+    await writeRawList(index, [meta, ...prev.filter((x) => x.id !== id)]);
   } catch (error) {
     await FileSystem.deleteAsync(dest, { idempotent: true }).catch(() => {});
     throw error;
@@ -135,49 +147,63 @@ export async function updateKhutbahRecordingTitle(
   id: string,
   title: string | undefined,
 ): Promise<void> {
-  const rows = await readRawList(true);
+  const index = await activeIndex();
+  const rows = await readRawList(index, true);
   const next = rows.map((r) =>
     r.id === id ? { ...r, title: title?.trim() || undefined } : r,
   );
-  await writeRawList(next);
+  await writeRawList(index, next);
 }
 
 export async function linkKhutbahRecordingToReflection(
   recordingId: string,
   reflectionNoteId: string,
 ): Promise<void> {
-  const rows = await readRawList(true);
+  const index = await activeIndex();
+  const rows = await readRawList(index, true);
   const next = rows.map((r) =>
     r.id === recordingId ? { ...r, linkedReflectionId: reflectionNoteId } : r,
   );
-  await writeRawList(next);
+  await writeRawList(index, next);
 }
 
 export async function findRecordingForReflection(
   reflectionNoteId: string,
 ): Promise<KhutbahRecordingMeta | null> {
-  const rows = await readRawList();
+  const rows = await readRawList(await activeIndex());
   return rows.find((r) => r.linkedReflectionId === reflectionNoteId) ?? null;
 }
 
 export async function deleteKhutbahRecording(id: string): Promise<void> {
-  const rows = await readRawList(true);
+  const index = await activeIndex();
+  const rows = await readRawList(index, true);
   const target = rows.find((r) => r.id === id);
   const rest = rows.filter((r) => r.id !== id);
   if (target) {
     if (target.fileUri !== permanentRecordingUri(id) || /[\\/]/.test(id) || !id) throw new Error("Unexpected recording path");
     await FileSystem.deleteAsync(target.fileUri, { idempotent: true });
   }
-  await writeRawList(rest);
+  await writeRawList(index, rest);
 }
 
 // An edit reads the latest metadata and only replaces the editable fields.
 export async function saveRecordingDetails(id: string, title: string, notes: Record<string, string>) {
-  const rows = await readRawList(true);
+  const index = await activeIndex();
+  const rows = await readRawList(index, true);
   const current = rows.find(row => row.id === id);
   if (!current) throw new Error("Recording unavailable");
   const updated = { ...current, title: title.trim() || undefined,
     markerNotes: markerNotes(notes, current.markersMs ?? []) };
-  await writeRawList(rows.map(row => row.id === id ? updated : row));
+  await writeRawList(index, rows.map(row => row.id === id ? updated : row));
   return updated;
+}
+
+export async function removeOwnedRecordings(owner: string) {
+  if (!owner) throw new Error("Missing owner");
+  const index = recordingIndex(owner);
+  const rows = await readRawList(index, true);
+  for (const row of rows) {
+    await FileSystem.deleteAsync(permanentRecordingUri(row.id), { idempotent: true });
+  }
+  await AsyncStorage.removeItem(index);
 }
