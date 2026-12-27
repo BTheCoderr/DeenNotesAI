@@ -48,7 +48,6 @@ export type PremiumContextValue = {
   loading: boolean;
   /** Purchases SDK is linked and an iOS API key is present. */
   purchasesAvailable: boolean;
-  /** Free AI generations already completed (local counter). */
   openPaywall: (reason?: PremiumGateReason) => void;
   closePaywall: () => void;
   refreshEntitlements: () => Promise<void>;

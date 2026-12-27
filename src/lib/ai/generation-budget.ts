@@ -15,7 +15,7 @@ export async function reserveGeneration(userId: string) {
   if (!response.ok) throw new Error("Subscription unavailable");
   const access = subscriptionAccess(await response.json(),
     process.env.REVENUECAT_PREMIUM_ENTITLEMENT?.trim() || "DeenNotes AI Pro",
-    Date.now(), process.env.REVENUECAT_ALLOW_SANDBOX === "true" && process.env.CONTEXT !== "production");
+    Date.now(), process.env.REVENUECAT_ALLOW_SANDBOX === "true" && ["deploy-preview", "branch-deploy", "dev"].includes(process.env.CONTEXT ?? ""));
   if (access === "unknown") throw new Error("Subscription unavailable");
   const admin = createClient(getSupabaseBrowserConfig().url, role, {
     auth: { persistSession: false, autoRefreshToken: false },

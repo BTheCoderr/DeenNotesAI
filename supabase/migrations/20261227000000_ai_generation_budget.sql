@@ -13,6 +13,7 @@ create table public.ai_daily_attempts (
 alter table public.ai_account_usage enable row level security;
 alter table public.ai_daily_attempts enable row level security;
 revoke all on public.ai_account_usage, public.ai_daily_attempts from public, anon, authenticated;
+grant insert on public.deen_notes to service_role;
 grant select, insert, update on public.ai_account_usage, public.ai_daily_attempts to service_role;
 
 -- The account lock and the conditional global increment are in one transaction.
