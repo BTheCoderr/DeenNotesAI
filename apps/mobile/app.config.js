@@ -80,11 +80,11 @@ function assertProductionBuildHasStoreClientEnv() {
   const rcKey = process.env.EXPO_PUBLIC_REVENUECAT_IOS_API_KEY?.trim();
 
   const missing = [];
-  if (!supabaseUrl) missing.push("EXPO_PUBLIC_SUPABASE_URL");
+  if (!supabaseUrl || !/^https:\/\/[^/\s]+\/?$/i.test(supabaseUrl)) missing.push("EXPO_PUBLIC_SUPABASE_URL");
   if (!supabaseAnon) {
     missing.push("EXPO_PUBLIC_SUPABASE_ANON_KEY or EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY");
   }
-  if (!rcKey) missing.push("EXPO_PUBLIC_REVENUECAT_IOS_API_KEY (RevenueCat Apple public SDK key, appl_…)");
+  if (!rcKey || !/^appl_[A-Za-z0-9_-]+$/.test(rcKey)) missing.push("EXPO_PUBLIC_REVENUECAT_IOS_API_KEY (RevenueCat Apple public SDK key, appl_…)");
 
   if (missing.length === 0) return;
 

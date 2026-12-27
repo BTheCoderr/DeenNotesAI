@@ -20,6 +20,7 @@ const bodySchema = z.object({
   noteType: z.enum(noteTypes),
   rawInput: z
     .string()
+    .trim()
     .min(1, "Paste your notes so DeenNotes can reflect them back."),
 });
 
@@ -93,8 +94,8 @@ export async function POST(request: NextRequest) {
   let ai;
   try {
     ai = await generateNoteFromRaw({ noteTypeLabel, rawInput });
-  } catch (e) {
-    console.error(e);
+  } catch {
+    console.error("Reflection generation failed");
     return NextResponse.json(
       { error: "We couldn't generate your note. Try again in a moment." },
       { status: 502, headers: cors },
@@ -126,7 +127,7 @@ export async function POST(request: NextRequest) {
     .single();
 
   if (error || !data) {
-    console.error(error);
+    console.error("Reflection storage failed");
     return NextResponse.json(
       { error: "Your note was generated but could not be saved." },
       { status: 500, headers: cors },

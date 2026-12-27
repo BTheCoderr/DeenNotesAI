@@ -28,7 +28,7 @@ export async function postGenerateNote(
 
   const data = (await res.json()) as GenerateNoteResponse;
 
-  if (!res.ok || !data || typeof data !== "object" || !("noteId" in data)) {
+  if (!res.ok || !data || typeof data !== "object" || !("noteId" in data) || typeof data.noteId !== "string" || !data.noteId.trim()) {
     const msg =
       data && typeof data === "object" && "error" in data && typeof data.error === "string"
         ? data.error

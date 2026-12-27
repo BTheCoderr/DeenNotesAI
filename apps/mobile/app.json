@@ -62,7 +62,7 @@
       [
         "expo-av",
         {
-          "microphonePermission": "DeenNotes needs microphone access to record khutbah and reminders on this device only. Audio stays local unless you attach it to a reflection."
+          "microphonePermission": "DeenNotes needs microphone access to record khutbah and reminders on this device only. Audio stays on this device. AI reflections use your written notes."
         }
       ],
       "@sentry/react-native"

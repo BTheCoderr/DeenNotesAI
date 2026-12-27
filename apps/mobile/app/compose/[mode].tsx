@@ -1,3 +1,4 @@
+import { canCraft, createSubmissionGuard } from "@shared/reflection-submit";
 import { useNavigation } from "@react-navigation/native";
 import { useQueryClient } from "@tanstack/react-query";
 import { useLocalSearchParams, useRouter } from "expo-router";
@@ -27,7 +28,6 @@ import { COPY_REFLECTION_SAVING_UNAVAILABLE } from "../../src/contracts/review-u
 import { logFirstReflectionSavedOnce } from "../../src/lib/analytics/first-reflection-once";
 import { useMobileSession } from "../../src/hooks/useMobileSession";
 import { usePremium } from "../../src/hooks/usePremium";
-import { composeKhutbahReflectionRawInput } from "../../src/lib/khutbah-compose";
 import {
   getKhutbahRecording,
   linkKhutbahRecordingToReflection,
@@ -83,6 +83,8 @@ function ComposeModeScreen() {
   const blocked = Boolean(meta?.comingSoon);
 
   const [draft, setDraft] = useState("");
+  const submitOnce = useRef(createSubmissionGuard()).current;
+  const [savedId, setSavedId] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [khLoading, setKhLoading] = useState(false);
@@ -127,7 +129,14 @@ function ComposeModeScreen() {
     navigation.setOptions({ title: meta?.label ?? "Compose" });
   }, [navigation, meta?.label]);
 
-  async function onSubmit(retryAttempt: boolean) {
+  function onSubmit(retryAttempt: boolean) {
+    return submitOnce(async () => {
+      if (!canSubmitDraft) return;
+      await submitReflection(retryAttempt);
+    });
+  }
+
+  async function submitReflection(retryAttempt: boolean) {
     if (!retryAttempt) setErr(null);
     if (!id || !meta || blocked) return;
 
@@ -139,7 +148,7 @@ function ComposeModeScreen() {
       }
       body = generateNotePayloadForMode(
         id,
-        composeKhutbahReflectionRawInput(draft, khMeta),
+        draft.trim(),
       );
     } else {
       body = generateNotePayloadForMode(id, draft.trim());
@@ -159,23 +168,36 @@ function ComposeModeScreen() {
       setErr("Sign in on this device so your reflection saves to your account.");
       return;
     }
-    const allowed = await assertAiGenerationAllowed();
-    if (!allowed) return;
     setSubmitting(true);
+    let saved = false;
     try {
+      if (!(await assertAiGenerationAllowed())) return;
+      const current = await supabase.auth.getSession();
+      if (current.error || current.data.session?.user.id !== session.session?.user.id) {
+        setErr("Your account changed. Reopen this screen before sending.");
+        return;
+      }
       const { noteId } = await postGenerateNote(token, body);
+      saved = true;
+      setSavedId(noteId);
       if (id === "record_khutbah" && recordingIdResolved) {
         try {
           await linkKhutbahRecordingToReflection(recordingIdResolved, noteId, session.session?.user.id ?? null);
         } catch {
-          /* local metadata only; reflection still succeeded */
+          setErr("Your reflection was saved, but the recording link could not be saved.");
         }
       }
-      await qc.invalidateQueries({ queryKey: deenNotesListQueryKey });
-      await recordSuccessfulAiGeneration(id);
-      void logFirstReflectionSavedOnce();
+      await Promise.allSettled([
+        qc.invalidateQueries({ queryKey: deenNotesListQueryKey }),
+        recordSuccessfulAiGeneration(id),
+        logFirstReflectionSavedOnce(),
+      ]);
       router.replace(`/notes/${noteId}`);
     } catch (e) {
+      if (saved) {
+        setErr("Your reflection was saved. Open Reflect to find it.");
+        return;
+      }
       captureAppIssue(
         "reflection_generate",
         e,
@@ -192,7 +214,7 @@ function ComposeModeScreen() {
   }
 
   const canSubmitDraft =
-    id === "record_khutbah" ? Boolean(khMeta) : Boolean(draft.trim());
+    canCraft(draft, id === "record_khutbah", Boolean(khMeta));
 
   if (!session.ready) {
     return (
@@ -251,8 +273,7 @@ function ComposeModeScreen() {
           ) : id === "record_khutbah" && !recordingIdResolved ? (
             <>
               <Text style={styles.body}>
-                Record the khutbah or reminder here on your phone first — audio stays offline until you
-                choose to generate a reflection.
+                Record on your phone, then write down what stood out. Only your written notes go to AI.
               </Text>
               <Pressable style={styles.primary} onPress={() => router.push("/recording/session")}>
                 <Text style={styles.primaryTxt}>Open recorder</Text>
@@ -279,19 +300,23 @@ function ComposeModeScreen() {
                 <Text style={styles.secondaryTxt}>Open recordings</Text>
               </Pressable>
             </>
+          ) : savedId && !submitting ? (
+            <Pressable accessibilityRole="button" style={styles.primary} onPress={() => router.replace(`/notes/${savedId}`)}>
+              <Text style={styles.primaryTxt}>Open saved reflection</Text>
+            </Pressable>
           ) : submitting ? (
             <View style={styles.loadingWrap}>
               <ActivityIndicator size="large" color={emerald} />
               <Text style={styles.loadingTxt}>Crafting your reflection…</Text>
-              <Text style={styles.noteSmall}>Keeping your notes private-first and aligned</Text>
+              <Text style={styles.noteSmall}>Your written notes are being processed for your reflection.</Text>
               <Text style={styles.disclaimer}>{DEENNOTES_SAFETY_DISCLAIMER}</Text>
             </View>
           ) : (
             <>
               <Text style={styles.bodyMuted}>
                 {id === "record_khutbah"
-                  ? "Add what you remembered, or what struck your heart. You can replay the capture below — it never leaves this phone as raw audio unless you erase it locally."
-                  : "Type or paste freely. Edit before saving — drafts stay on-device until they are sent."}
+                  ? "Replay the recording and write what stood out. Craft reflection sends your text to AI and saves the result to your account. The audio stays on this device."
+                  : "Craft reflection sends your text to AI and saves the result to your account."}
               </Text>
               {id === "record_khutbah" && khMeta ? (
                 <>
@@ -309,7 +334,7 @@ function ComposeModeScreen() {
                 textAlignVertical="top"
                 placeholder={
                   id === "record_khutbah"
-                    ? "Optional — themes, evidences you want revisiting…"
+                    ? "What would you like to remember?"
                     : "Write what you captured or what struck your heart..."
                 }
                 placeholderTextColor={muted}
@@ -320,7 +345,7 @@ function ComposeModeScreen() {
               />
               {err ? <Text style={styles.err}>{err}</Text> : null}
               <Pressable
-                style={[styles.primary, submitting && styles.primaryMuted]}
+                style={[styles.primary, (submitting || !canSubmitDraft) && styles.primaryMuted]}
                 onPress={() => void onSubmit(false)}
                 disabled={submitting || !canSubmitDraft}
                 accessibilityRole="button"
@@ -328,7 +353,7 @@ function ComposeModeScreen() {
                 <Text style={styles.primaryTxt}>Craft reflection</Text>
               </Pressable>
               {err ? (
-                <Pressable style={styles.secondary} onPress={() => void onSubmit(true)}>
+                <Pressable style={styles.secondary} disabled={!canSubmitDraft || submitting} accessibilityRole="button" onPress={() => void onSubmit(true)}>
                   <Text style={styles.secondaryTxt}>Try again</Text>
                 </Pressable>
               ) : null}
