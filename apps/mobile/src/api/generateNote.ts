@@ -10,7 +10,11 @@ export type GenerateNoteBody = {
   rawInput: string;
 };
 
-export type GenerateNoteResponse = { noteId: string } | { error: string };
+export class GenerationError extends Error {
+  constructor(public code: string, message: string) { super(message); }
+}
+
+export type GenerateNoteResponse = { noteId: string } | { error: string; code?: string };
 
 export async function postGenerateNote(
   accessToken: string,
@@ -33,6 +37,10 @@ export async function postGenerateNote(
       data && typeof data === "object" && "error" in data && typeof data.error === "string"
         ? data.error
         : "Could not generate your reflection.";
+    if (data && typeof data === "object" && "code" in data &&
+        typeof data.code === "string" && ["AI_QUOTA","AI_BUDGET","AI_BUSY","AI_UNAVAILABLE","SAVE_UNCONFIRMED","AI_INPUT"].includes(data.code)) {
+      throw new GenerationError(data.code, msg);
+    }
     throw new Error(msg);
   }
 

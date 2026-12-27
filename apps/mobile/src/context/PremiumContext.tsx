@@ -14,7 +14,6 @@ import type { CustomerInfo } from "react-native-purchases";
 import Purchases from "react-native-purchases";
 
 import type { PremiumGateReason } from "../contracts/premium";
-import { FREE_AI_REFLECTION_LIMIT, usesComplimentaryAiQuota } from "../contracts/premium";
 import { useMobileSession } from "../hooks/useMobileSession";
 import {
   configureRevenueCatBootstrap,
@@ -28,8 +27,6 @@ import {
 } from "../lib/purchases/revenuecat-bootstrap";
 import {
   clearPremiumCache,
-  incrementFreeAiGenerationCount,
-  readFreeAiGenerationCount,
   readPremiumCache,
   writePremiumCache,
 } from "../lib/purchases/premium-storage";
@@ -52,17 +49,12 @@ export type PremiumContextValue = {
   /** Purchases SDK is linked and an iOS API key is present. */
   purchasesAvailable: boolean;
   /** Free AI generations already completed (local counter). */
-  freeAiGenerationsUsed: number;
   openPaywall: (reason?: PremiumGateReason) => void;
   closePaywall: () => void;
   refreshEntitlements: () => Promise<void>;
   /** Alias for `refreshEntitlements` — sync entitlements after purchase/restore/session change. */
   refreshPremiumStatus: () => Promise<void>;
   restorePurchases: () => Promise<boolean>;
-  /** Before calling /api/generate-note for signed-in users. */
-  assertAiGenerationAllowed: () => Promise<boolean>;
-  /** Call after a successful `/api/generate-note` completion (skipped for khutbah / when not on a paid-capable store build). */
-  recordSuccessfulAiGeneration: (composeModeId: string | null) => Promise<number>;
   /** Premium-only features (khutbah, offline audio prep, etc.). */
   assertPremiumOrPaywall: (reason: PremiumGateReason) => boolean;
 };
@@ -122,7 +114,6 @@ function RevenueCatIdentityBridge({
 export function PremiumProvider({ children }: PropsWithChildren) {
   const [isPremium, setIsPremium] = useState(false);
   const [isHydrated, setIsHydrated] = useState(false);
-  const [freeUsed, setFreeUsed] = useState(0);
   const [paywallOpen, setPaywallOpen] = useState(false);
   const [paywallReason, setPaywallReason] = useState<PremiumGateReason | null>(null);
 
@@ -177,10 +168,9 @@ export function PremiumProvider({ children }: PropsWithChildren) {
   useEffect(() => {
     let cancelled = false;
     void (async () => {
-      const [cache, used] = await Promise.all([readPremiumCache(), readFreeAiGenerationCount()]);
+      const cache = await readPremiumCache();
       if (cancelled) return;
       if (cache) setIsPremium(cache.active);
-      setFreeUsed(used);
       await refreshEntitlements();
     })();
     return () => {
@@ -248,44 +238,6 @@ export function PremiumProvider({ children }: PropsWithChildren) {
     [isHydrated, isPremium, openPaywall],
   );
 
-  const assertAiGenerationAllowed = useCallback(async (): Promise<boolean> => {
-    if (Platform.OS !== "ios" || !isRevenueCatAvailable()) return true;
-    await refreshEntitlements();
-    const info = await fetchCustomerInfoSafe();
-    const active = premiumActiveFromCustomerInfo(info);
-    if (active) return true;
-    const usedCount = await readFreeAiGenerationCount();
-    setFreeUsed(usedCount);
-    if (usedCount >= FREE_AI_REFLECTION_LIMIT) {
-      openPaywall("compose_ai_quota");
-      return false;
-    }
-    return true;
-  }, [openPaywall, refreshEntitlements]);
-
-  const recordSuccessfulAiGeneration = useCallback(async (composeModeId: string | null) => {
-    if (composeModeId && !usesComplimentaryAiQuota(composeModeId)) {
-      const u = await readFreeAiGenerationCount();
-      setFreeUsed(u);
-      return u;
-    }
-    if (Platform.OS !== "ios" || !isRevenueCatAvailable()) {
-      const u = await readFreeAiGenerationCount();
-      setFreeUsed(u);
-      return u;
-    }
-    await configureRevenueCatBootstrap();
-    const info = await fetchCustomerInfoSafe();
-    if (premiumActiveFromCustomerInfo(info)) {
-      const u = await readFreeAiGenerationCount();
-      setFreeUsed(u);
-      return u;
-    }
-    const n = await incrementFreeAiGenerationCount();
-    setFreeUsed(n);
-    return n;
-  }, []);
-
   const purchasesAvailable =
     Platform.OS === "ios" && isRevenueCatAvailable();
 
@@ -297,14 +249,11 @@ export function PremiumProvider({ children }: PropsWithChildren) {
       isHydrated,
       loading,
       purchasesAvailable,
-      freeAiGenerationsUsed: freeUsed,
       openPaywall,
       closePaywall,
       refreshEntitlements,
       refreshPremiumStatus: refreshEntitlements,
       restorePurchases,
-      assertAiGenerationAllowed,
-      recordSuccessfulAiGeneration,
       assertPremiumOrPaywall,
     }),
     [
@@ -312,13 +261,10 @@ export function PremiumProvider({ children }: PropsWithChildren) {
       isHydrated,
       loading,
       purchasesAvailable,
-      freeUsed,
       openPaywall,
       closePaywall,
       refreshEntitlements,
       restorePurchases,
-      assertAiGenerationAllowed,
-      recordSuccessfulAiGeneration,
       assertPremiumOrPaywall,
     ],
   );

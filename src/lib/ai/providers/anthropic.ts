@@ -11,7 +11,7 @@ export function createAnthropicProvider(): AiProvider {
   if (!model) {
     throw new Error("ANTHROPIC_MODEL is not set");
   }
-  const client = new Anthropic({ apiKey });
+  const client = new Anthropic({ apiKey, maxRetries: 0, timeout: 60_000 });
 
   return {
     async complete({ system, user }) {

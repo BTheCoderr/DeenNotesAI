@@ -16,7 +16,7 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import { postGenerateNote, type GenerateNoteBody } from "../../src/api/generateNote";
+import { GenerationError, postGenerateNote, type GenerateNoteBody } from "../../src/api/generateNote";
 import { deenNotesListQueryKey } from "../../src/api/hooks/useDeenNotes";
 import { KhutbahPlayer } from "../../src/components/KhutbahPlayer";
 import { ScreenErrorBoundary } from "../../src/components/ScreenErrorBoundary";
@@ -62,7 +62,7 @@ function ComposeModeScreen() {
   const navigation = useNavigation();
   const qc = useQueryClient();
   const session = useMobileSession();
-  const { assertAiGenerationAllowed, recordSuccessfulAiGeneration } = usePremium();
+  const { openPaywall, purchasesAvailable } = usePremium();
 
   const rawMode = Array.isArray(params.mode) ? params.mode[0] : params.mode;
   const recordingParamRaw = Array.isArray(params.recordingId)
@@ -171,7 +171,6 @@ function ComposeModeScreen() {
     setSubmitting(true);
     let saved = false;
     try {
-      if (!(await assertAiGenerationAllowed())) return;
       const current = await supabase.auth.getSession();
       if (current.error || current.data.session?.user.id !== session.session?.user.id) {
         setErr("Your account changed. Reopen this screen before sending.");
@@ -189,13 +188,17 @@ function ComposeModeScreen() {
       }
       await Promise.allSettled([
         qc.invalidateQueries({ queryKey: deenNotesListQueryKey }),
-        recordSuccessfulAiGeneration(id),
         logFirstReflectionSavedOnce(),
       ]);
       router.replace(`/notes/${noteId}`);
     } catch (e) {
       if (saved) {
         setErr("Your reflection was saved. Open Reflect to find it.");
+        return;
+      }
+      if (e instanceof GenerationError) {
+        setErr(e.message);
+        if (e.code === "AI_QUOTA" && purchasesAvailable) openPaywall("compose_ai_quota");
         return;
       }
       captureAppIssue(
