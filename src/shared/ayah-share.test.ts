@@ -23,3 +23,11 @@ test("rest hides Salah without counting it toward completion or losing it", () =
   expect(visibleRhythm(state, true).complete).toBe(true);
   expect(visibleRhythm(state, false).complete).toBe(false);
 });
+
+test("translation footnotes and ordinary vocabulary are distinct from mock data", () => {
+  const render = (text: string) => shareableAyah(94, 5, { ...raw, verse: { ...verse,
+    translations: [{ resourceName: "Test edition", text }] } });
+  expect(render('mock &amp; test<sup foot_note="1">1</sup>')?.translation).toBe("mock & test");
+  expect(render("[mock] test")).toBeNull();
+  expect(render("<script>test</script>")).toBeNull();
+});

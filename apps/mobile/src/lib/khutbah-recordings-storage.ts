@@ -1,3 +1,4 @@
+import { Alert } from "react-native";
 import { markerNotes, recordingMarkers } from "@shared/khutbah-session";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as FileSystem from "expo-file-system/legacy";
@@ -121,6 +122,12 @@ export async function commitKhutbahRecording(input: {
     await FileSystem.deleteAsync(dest, { idempotent: true }).catch(() => {});
     throw error;
   }
+  // Keep the temporary capture available for retries until metadata is durable.
+  if (input.tempFileUri !== dest) {
+    await FileSystem.deleteAsync(input.tempFileUri, { idempotent: true }).catch(() => {
+      Alert.alert("Recording saved", "A temporary copy could not be removed.");
+    });
+  }
   return meta;
 }
 
@@ -157,15 +164,11 @@ export async function deleteKhutbahRecording(id: string): Promise<void> {
   const rows = await readRawList(true);
   const target = rows.find((r) => r.id === id);
   const rest = rows.filter((r) => r.id !== id);
-  await writeRawList(rest);
   if (target) {
-    try {
-      const info = await FileSystem.getInfoAsync(target.fileUri);
-      if (info.exists) await FileSystem.deleteAsync(target.fileUri, { idempotent: true });
-    } catch {
-      /* ignore */
-    }
+    if (target.fileUri !== permanentRecordingUri(id) || /[\\/]/.test(id) || !id) throw new Error("Unexpected recording path");
+    await FileSystem.deleteAsync(target.fileUri, { idempotent: true });
   }
+  await writeRawList(rest);
 }
 
 // An edit reads the latest metadata and only replaces the editable fields.

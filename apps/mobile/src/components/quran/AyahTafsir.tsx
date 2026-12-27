@@ -19,7 +19,8 @@ async function cached<T>(slot: string, identity: string, signal: AbortSignal,
   const key = "deennotes.tafsir.v1." + slot;
   try {
     const value = await fetchValue();
-    if (!signal.aborted && validate(value) !== null) {
+    if (validate(value) === null) throw new Error("No matching live content");
+    if (!signal.aborted) {
       const encoded = JSON.stringify({ identity, value, saved: Date.now() });
       if (encoded.length <= 100000) await AsyncStorage.setItem(key, encoded).catch(() => {});
     }
@@ -57,8 +58,9 @@ function Passage({ verseKey, source }: { verseKey: string; source: TafsirSource 
   const arabic = /^(arabic|ar|العربية)$/i.test(source.languageName ?? "");
   return <View style={{ gap: 10 }}>
     <Text style={styles.title}>{source.name}</Text>
-    <Text style={styles.hint}>{[source.authorName, source.languageName, "Quran Foundation", verseKey].filter(Boolean).join(" · ")}</Text>
+    <Text style={styles.hint}>{[source.authorName, source.languageName, verseKey].filter(Boolean).join(" · ")}</Text>
     <Text selectable accessibilityLanguage={arabic ? "ar" : undefined} style={[styles.body, arabic && { textAlign: "right", writingDirection: "rtl", lineHeight: 36 }]}>{query.data.value}</Text>
+    {query.data.value.length >= 100000 && <Text style={styles.hint}>Long passage. Offline storage unavailable.</Text>}
     {query.data.saved && <Text style={styles.hint}>Offline copy · {new Date(query.data.saved).toLocaleDateString()}</Text>}
   </View>;
 }

@@ -304,7 +304,7 @@ export function QuranSurahReader({
   if (!effectivePayload?.verses?.length) {
     if (versesPending) {
       return (
-        <SafeAreaView style={styles.safe} edges={immersive ? ["left", "right"] : ["bottom", "left", "right"]}>
+        <SafeAreaView style={styles.safe} edges={immersive ? ["top", "left", "right"] : ["bottom", "left", "right"]}>
           <View style={styles.pad}>
             <Text style={styles.h1}>{chapterMeta?.nameSimple ?? `Surah ${chapterId}`}</Text>
             <CalmPulseBlock height={72} accessibilityLabel="Verses assembling" style={{ marginTop: spacing.xl }} />
@@ -318,7 +318,7 @@ export function QuranSurahReader({
     const calmOffline = versesHadError && !hadCachedVersesFile;
 
     return (
-      <SafeAreaView style={styles.safe} edges={immersive ? ["left", "right"] : ["bottom", "left", "right"]}>
+      <SafeAreaView style={styles.safe} edges={immersive ? ["top", "left", "right"] : ["bottom", "left", "right"]}>
         <View style={styles.pad}>
           <Text style={styles.h1}>{chapterMeta?.nameSimple ?? `Surah ${chapterId}`}</Text>
           <Text style={styles.bodyMuted}>
@@ -336,7 +336,7 @@ export function QuranSurahReader({
 
   if (!versesView.length) {
     return (
-      <SafeAreaView style={styles.safe} edges={immersive ? ["left", "right"] : ["bottom", "left", "right"]}>
+      <SafeAreaView style={styles.safe} edges={immersive ? ["top", "left", "right"] : ["bottom", "left", "right"]}>
         <View style={styles.pad}>
           <Text style={styles.h1}>{chapterMeta?.nameSimple ?? `Surah ${chapterId}`}</Text>
           <Text style={styles.bodyMuted}>
@@ -352,7 +352,8 @@ export function QuranSurahReader({
 
   const renderVerse = (v: VerseDto, index: number) => (
     <View key={v.verseKey}>
-      <Pressable
+      <View style={immersive ? styles.verseCardMinimal : styles.verseCard}>
+      <Pressable accessibilityRole="button" accessibilityHint="Save this reading position"
         onPress={() => {
           void writeContinueReading({ surahId: chapterId, ayah: v.verseNumber });
           void recordReadingPosition(
@@ -363,7 +364,6 @@ export function QuranSurahReader({
           void Animated.spring(headerOpacity, { toValue: 1, useNativeDriver: true }).start();
         }}
         style={({ pressed }) => [
-          immersive ? styles.verseCardMinimal : styles.verseCard,
           pressed && { opacity: 0.96 },
         ]}
       >
@@ -384,7 +384,6 @@ export function QuranSurahReader({
           {v.translations[0]?.text ? (
             <Text
               style={immersive ? styles.transImmersive : styles.trans}
-              maxFontSizeMultiplier={1.2}
             >
               {v.translations[0].text}
             </Text>
@@ -394,14 +393,15 @@ export function QuranSurahReader({
             </Text>
           )}
         </View>
+      </Pressable>
         <View style={styles.rowActions}>
-          <Pressable
+          <Pressable accessibilityRole="button"
             style={styles.secondaryAyah}
             onPress={() => setSelectedVerse(v)}
           >
             <Text style={styles.secondaryAyahTxt}>{noted && noted.owner === owner && noted.verses.has(v.verseNumber) ? "View my note" : "Reflect on this"}</Text>
           </Pressable>
-          <Pressable
+          <Pressable accessibilityRole="button"
             style={[
               styles.secondaryAyah,
               bookmarkKeys.has(ayahKey(chapterId, v.verseNumber)) && styles.secondaryAyahOn,
@@ -427,7 +427,7 @@ export function QuranSurahReader({
               {bookmarkKeys.has(ayahKey(chapterId, v.verseNumber)) ? "Saved" : "Bookmark"}
             </Text>
           </Pressable>
-          <Pressable
+          <Pressable accessibilityRole="button"
             style={styles.playAyah}
             onPress={() =>
               void playVerse({
@@ -442,13 +442,13 @@ export function QuranSurahReader({
             <Text style={styles.playAyahTxt}>Listen</Text>
           </Pressable>
         </View>
-      </Pressable>
+      </View>
       {index < versesView.length - 1 && immersive ? <View style={styles.verseSpacer} /> : null}
     </View>
   );
 
   return (
-    <SafeAreaView style={styles.safe} edges={immersive ? ["left", "right"] : ["bottom", "left", "right"]}>
+    <SafeAreaView style={styles.safe} edges={immersive ? ["top", "left", "right"] : ["bottom", "left", "right"]}>
       <FlatList<VerseDto>
         ref={scrollRef}
         data={versesView}
@@ -618,7 +618,7 @@ const styles = StyleSheet.create({
   },
   imlToggle: {
     alignSelf: "flex-start",
-    paddingVertical: 8,
+    paddingVertical: 8, minHeight: 44,
     paddingHorizontal: 12,
     borderRadius: radii.pill,
     borderWidth: 1,
@@ -712,7 +712,7 @@ const styles = StyleSheet.create({
     marginTop: spacing.sm,
   },
   secondaryAyah: {
-    paddingVertical: 8,
+    paddingVertical: 8, minHeight: 44,
     paddingHorizontal: 12,
     borderRadius: radii.pill,
     borderWidth: 1,
@@ -730,7 +730,7 @@ const styles = StyleSheet.create({
     maxWidth: 120,
   },
   playAyah: {
-    paddingVertical: 8,
+    paddingVertical: 8, minHeight: 44,
     paddingHorizontal: 14,
     borderRadius: radii.pill,
     backgroundColor: "rgba(18,122,99,0.12)",

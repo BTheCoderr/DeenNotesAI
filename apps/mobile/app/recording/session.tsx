@@ -71,7 +71,7 @@ function KhutbahRecordingSessionScreen() {
     Alert.alert("Leave without saving?", "The recording and timestamps will be discarded.", [
       { text: "Stay", style: "cancel" },
       { text: "Discard", style: "destructive", onPress: async () => {
-        await discard();
+        await discard(pending?.uri);
         navigation.dispatch(data.action);
       } },
     ]);
@@ -174,7 +174,7 @@ function KhutbahRecordingSessionScreen() {
             <View style={[styles.statusDot, phase === "recording" && { backgroundColor: emerald }]} />
             <Text style={styles.lead}>{saving ? "Saving…" : pending ? "Unsaved recording" : phase === "interrupted" ? "Interrupted" : phase === "recording" ? "Recording" : phase === "paused" ? "Paused" : "Ready to record"}</Text>
           </View>
-          <Text style={styles.timer} accessibilityLabel="Elapsed recording time">
+          <Text style={styles.timer} accessibilityLabel={`Elapsed recording time ${formatDurationShort(pending?.durationMillis ?? elapsedMs)}`}>
             {formatDurationShort(pending?.durationMillis ?? elapsedMs)}
           </Text>
           {phase === "recording" && level !== null ? (
@@ -234,12 +234,12 @@ function KhutbahRecordingSessionScreen() {
             style={styles.ghost}
             disabled={saving}
             onPress={() => {
-              Alert.alert("Discard capture?", "The audio will not be kept.", [
+              Alert.alert("Discard capture?", "Delete this temporary recording and its timestamps?", [
                 { text: "Cancel", style: "cancel" },
                 {
                   text: "Discard",
                   style: "destructive",
-                  onPress: () => { setPending(null); void discard(); },
+                  onPress: () => { setPending(null); void discard(pending?.uri); },
                 },
               ]);
             }}

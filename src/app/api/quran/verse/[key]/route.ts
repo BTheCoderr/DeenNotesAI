@@ -1,3 +1,4 @@
+import { sdkDatasetMeta } from "@/lib/quran/env";
 import {
   guardQuranOrExecute,
   parseQueryIdList,
@@ -47,6 +48,7 @@ export async function GET(request: Request, segment: { params: Params }) {
           "Cache-Control": "public, s-maxage=1800, stale-while-revalidate=86400",
         },
       },
+      sdkDatasetMeta(),
     );
   });
 }

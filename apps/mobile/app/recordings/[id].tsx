@@ -6,7 +6,7 @@ import { useEffect, useLayoutEffect, useState } from "react";
 import {
   Alert,
   Pressable,
-  ScrollView,
+  ScrollView, KeyboardAvoidingView, Platform,
   StyleSheet,
   Text,
   TextInput,
@@ -115,7 +115,8 @@ function RecordingDetailScreenInner() {
         style: "destructive",
         onPress: () =>
           void (async () => {
-            await deleteKhutbahRecording(id);
+            try { await deleteKhutbahRecording(id); }
+            catch { Alert.alert("Deletion incomplete", "Check the recording and try deleting again."); return; }
             safeBack(router, navigation, "/recordings");
           })(),
       },
@@ -140,6 +141,7 @@ function RecordingDetailScreenInner() {
 
   return (
     <SafeAreaView style={styles.safe} edges={["bottom", "left", "right"]}>
+      <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ flex: 1 }}>
       <ScrollView contentContainerStyle={styles.pad} keyboardShouldPersistTaps="handled">
         <Text style={styles.overline}>Local recording</Text>
         <Text style={styles.when}>{formatWhen(meta.createdAt)}</Text>
@@ -190,6 +192,7 @@ function RecordingDetailScreenInner() {
           <Text style={styles.dangerTxt}>Delete recording</Text>
         </Pressable>
       </ScrollView>
+      </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }

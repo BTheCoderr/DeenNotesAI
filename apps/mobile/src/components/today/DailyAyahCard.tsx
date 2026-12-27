@@ -52,7 +52,7 @@ export function DailyAyahCard() {
         </Pressable>
       </> : q.isPending || (live.isFetching && !live.data) ? <ActivityIndicator color={emerald}/> : <>
         {chapter && ayah ? <Text style={styles.meta}>Quran {chapter}:{ayah}</Text> : null}
-        {q.data?.arabic ? <Text style={styles.ar}>{q.data.arabic}</Text> : null}
+        {q.data?.arabic ? <Text accessibilityLanguage="ar" style={styles.ar}>{q.data.arabic}</Text> : null}
         <Text style={styles.bodyMuted}>Sharing needs a matching verse and attributed translation.</Text>
         <Pressable accessibilityRole="button" style={{ paddingVertical: 12 }} onPress={() => chapter ? void live.refetch() : void q.refetch()}>
           <Text style={styles.btnTxt}>Check again</Text>
@@ -95,7 +95,7 @@ const styles = StyleSheet.create({
     color: ink,
     textAlign: "right",
     writingDirection: "rtl",
-    lineHeight: 26,
+    lineHeight: 38,
   },
   body: { fontSize: fontSizes.sm, color: ink, lineHeight: 22 },
   bodyMuted: { fontSize: fontSizes.sm, color: muted, lineHeight: 22 },

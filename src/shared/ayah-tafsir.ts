@@ -21,6 +21,10 @@ export function attributedPassage(mode: unknown, data: Record<string, unknown>, 
   const matches = verse.tafsirs.filter(line => line?.resourceId === id);
   if (matches.length !== 1 || typeof matches[0].text !== "string") return null;
   const raw: string = matches[0].text;
+  return plainQuranText(raw);
+}
+
+export function plainQuranText(raw: string): string | null {
   if (/\[mock|<\s*(script|iframe)\b/i.test(raw)) return null;
   const cleaned = raw.replace(/<style\b[^>]*>[\s\S]*?<\/style\s*>/gi, "")
     .replace(/<sup\b[^>]*\b(?:data-footnote-id|foot_note|footnote)\b[^>]*>[\s\S]*?<\/sup\s*>/gi, "")

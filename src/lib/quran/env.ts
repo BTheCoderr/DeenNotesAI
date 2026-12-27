@@ -254,12 +254,19 @@ export function snapshotQuranPublicMeta(): QuranPublicApiMeta {
   };
 }
 
+export function sdkDatasetMeta(): QuranPublicApiMeta {
+  return usesOfflineQuranDataset() && !isMockQuranMode()
+    ? { servingMode: "mock_fallback", offlineReflectionDataset: true }
+    : snapshotQuranPublicMeta();
+}
+
 export function safeQuranApiSuccess(
   body: Record<string, unknown>,
   init?: ResponseInit,
+  meta = snapshotQuranPublicMeta(),
 ): NextResponse {
   return NextResponse.json(
-    { ...body, _quran: snapshotQuranPublicMeta() },
+    { ...body, _quran: meta },
     init,
   );
 }

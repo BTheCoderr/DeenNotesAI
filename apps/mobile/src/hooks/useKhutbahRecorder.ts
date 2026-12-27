@@ -1,3 +1,10 @@
+import * as FileSystem from "expo-file-system/legacy";
+
+async function removeTemp(uri?: string | null) {
+  if (!uri) return;
+  try { await FileSystem.deleteAsync(uri, { idempotent: true }); }
+  catch { Alert.alert("Cleanup incomplete", "A temporary recording may remain on this device."); }
+}
 import { meterLevel } from "@shared/khutbah-session";
 import { Audio } from "expo-av";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -26,7 +33,7 @@ export function useKhutbahRecorder(): {
   pause: () => Promise<void>;
   resume: () => Promise<void>;
   stop: () => Promise<{ uri: string | null; durationMillis: number }>;
-  discard: () => Promise<void>;
+  discard: (pendingUri?: string) => Promise<void>;
   supportsPauseResume: boolean;
 } {
   const startingRef = useRef(false);
@@ -46,7 +53,7 @@ export function useKhutbahRecorder(): {
       mountedRef.current = false;
       const rec = recordingRef.current;
       recordingRef.current = null;
-      if (rec) void rec.stopAndUnloadAsync().catch(() => {}).finally(restorePlaybackMode);
+      if (rec) void rec.stopAndUnloadAsync().catch(() => {}).then(() => removeTemp(rec.getURI())).finally(restorePlaybackMode);
     };
   }, []);
 
@@ -71,7 +78,7 @@ export function useKhutbahRecorder(): {
     return () => { active = false; subscription.remove(); };
   }, [phase]);
 
-  const discard = useCallback(async () => {
+  const discard = useCallback(async (pendingUri?: string) => {
     const rec = recordingRef.current;
     recordingRef.current = null;
     if (rec) {
@@ -80,9 +87,11 @@ export function useKhutbahRecorder(): {
       } catch {
         /* already unloaded or too short */
       } finally {
+        await removeTemp(rec.getURI());
         await restorePlaybackMode();
       }
     }
+    await removeTemp(pendingUri);
     setPhase("idle");
     setElapsedMs(0);
   }, []);
@@ -128,6 +137,7 @@ export function useKhutbahRecorder(): {
       );
       if (!mountedRef.current) {
         await recording.stopAndUnloadAsync().catch(() => {});
+        await removeTemp(recording.getURI());
         return;
       }
       current = recording;
@@ -185,6 +195,7 @@ export function useKhutbahRecorder(): {
       setElapsedMs(0);
       return { uri, durationMillis: dur };
     } catch (err) {
+      await removeTemp(rec.getURI());
       captureAppIssue("khutbah_record_stop", err);
       Alert.alert(
         "Recording interrupted",
