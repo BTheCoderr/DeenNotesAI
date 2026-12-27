@@ -26,7 +26,7 @@ async function readLibrary(owner: string | null) {
       try {
         const body = readAyahNote(value);
         const date = JSON.parse(value).updatedAt;
-        const updated = Number.isSafeInteger(date) && date > 0 && date <= Date.now() ? date : 0;
+        const updated = Number.isSafeInteger(date) && date > 0 && date <= 8640000000000000 ? date : 0;
         const name = chapters?.chapters.find(c => c.id === coords.chapter)?.nameSimple ?? "Surah " + coords.chapter;
         rows.push({ ...coords, key, name, body, updated, arabic: "" });
       } catch { skipped++; }
@@ -89,7 +89,7 @@ function Library({ owner }: { owner: string | null }) {
 
   return <View style={styles.page}>
     <Stack.Screen options={{ headerRight: () => <Pressable accessibilityRole="button" disabled={!results.length}
-      style={{ paddingVertical: 12, opacity: results.length ? 1 : 0.4 }} onPress={exportNotes}>
+      style={{ paddingVertical: 12, paddingHorizontal: 12, minHeight: 44, opacity: results.length ? 1 : 0.4 }} onPress={exportNotes}>
       <Text style={styles.link}>Export</Text></Pressable> }} />
     <View style={styles.search}>
       <Ionicons name="search-outline" color={muted} size={20} />

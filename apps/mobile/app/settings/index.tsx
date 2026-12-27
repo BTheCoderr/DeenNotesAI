@@ -1,3 +1,6 @@
+import { useQueryClient } from "@tanstack/react-query";
+import { KeyboardAvoidingView, Platform } from "react-native";
+import { resetRestMode } from "../../src/components/RestMode";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import type { ComponentProps } from "react";
 import { useState } from "react";
@@ -94,6 +97,7 @@ function ChevRow({
 }
 
 export default function SettingsIndexScreen() {
+  const queryClient = useQueryClient();
   const router = useRouter();
   const auth = useMobileSession();
   const {
@@ -141,6 +145,8 @@ export default function SettingsIndexScreen() {
       try { if ((await supabase.auth.signOut()).error) incomplete = true; } catch { incomplete = true; }
       try { await clearAllLocalPersistedAppData(owner); } catch { incomplete = true; }
       try { await refreshPremiumStatus(); } catch { incomplete = true; }
+      queryClient.clear();
+      resetRestMode();
       setDeleteOpen(false);
       setDeleteTyping("");
       Alert.alert("Account deleted", incomplete ? "Server deletion succeeded. Device cleanup may be incomplete. Restart and check sign-in and local data." : "Your account was removed. Shared device recordings remain in Recordings.", [
@@ -435,7 +441,7 @@ export default function SettingsIndexScreen() {
           }
         }}
       >
-        <View style={styles.deleteModalScrim}>
+        <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={styles.deleteModalScrim}>
           <View style={styles.deleteModalCard}>
             <ScrollView keyboardShouldPersistTaps="handled">
             <Text style={styles.deleteModalTitle}>Delete your account?</Text>
@@ -490,7 +496,7 @@ export default function SettingsIndexScreen() {
             </View>
             </ScrollView>
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
     </SafeAreaView>
   );

@@ -11,19 +11,26 @@ function update(patch: Partial<typeof state>) {
   state = { ...state, ...patch };
   listeners.forEach(listener => listener());
 }
+let generation = 0;
+export function resetRestMode() {
+  generation++;
+  update({ busy: false, paused: false, error: false, ready: true });
+}
 async function persist(next?: boolean) {
   if (state.busy) return;
+  const current = generation;
+  const apply = (patch: Partial<typeof state>) => { if (generation === current) update(patch); };
   update({ busy: true, error: false });
   try {
     if (next === undefined) {
       const value = await AsyncStorage.getItem(key);
-      update({ paused: value === "1", ready: true });
+      apply({ paused: value === "1", ready: true });
     } else {
       await AsyncStorage.setItem(key, next ? "1" : "0");
-      update({ paused: next, ready: true });
+      apply({ paused: next, ready: true });
     }
-  } catch { update({ error: true }); }
-  finally { update({ busy: false }); }
+  } catch { apply({ error: true }); }
+  finally { apply({ busy: false }); }
 }
 function subscribe(listener: () => void) {
   listeners.add(listener);
