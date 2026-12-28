@@ -5,15 +5,15 @@ import { Icon, type IconName } from "./Icon";
 import { PressScale } from "./Pressable";
 import { Text } from "./Text";
 
-type Kind = "primary" | "quiet" | "text" | "destructive" | "onEmerald";
+type Kind = "primary" | "quiet" | "text" | "destructive" | "onEmerald" | "textOnEmerald";
 type Props = { label: string; onPress: () => void; kind?: Kind; icon?: IconName; disabled?: boolean; busy?: boolean; style?: StyleProp<ViewStyle>; hint?: string };
 
 /** One primary button per screen. Quiet is the second choice, text is the way out. */
 export function Button({ label, onPress, kind = "primary", icon, disabled, busy, style, hint }: Props) {
   const { c } = useTheme();
-  const plain = kind === "text" || kind === "destructive";
+  const plain = kind === "text" || kind === "destructive" || kind === "textOnEmerald";
   const ground = kind === "primary" ? c.fill : kind === "quiet" ? c.mint : kind === "onEmerald" ? "#F8F2E4" : "transparent";
-  const ink = kind === "primary" ? c.onFill : kind === "onEmerald" ? "#0B4634" : kind === "destructive" ? c.red : c.emerald;
+  const ink = kind === "textOnEmerald" ? "#F8F2E4" : kind === "primary" ? c.onFill : kind === "onEmerald" ? "#0B4634" : kind === "destructive" ? c.red : c.emerald;
   const off = disabled || busy;
   return (
     <PressScale accessibilityRole="button" accessibilityLabel={label} accessibilityHint={hint} accessibilityState={{ disabled: !!off, busy: !!busy }}
