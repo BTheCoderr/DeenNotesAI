@@ -29,7 +29,7 @@ export function Row(props: Props) {
         {leading}
         <View style={{ flex: 1 }}>
           <Text variant="rowTitle">{title}</Text>
-          {sub ? <Text variant="rowSub">{sub}</Text> : null}
+          {sub ? <Text variant="rowSub" style={{ writingDirection: "ltr" }}>{sub}</Text> : null}
         </View>
         {props.kind === "switch" ? <SwitchTrack on={props.value} />
           : props.kind === "choice" ? (props.selected ? <Icon name="check" color={c.goldText} /> : null)

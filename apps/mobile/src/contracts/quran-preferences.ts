@@ -13,6 +13,8 @@ export type ReflectionLanguageCode =
 
 export type QuranPreferenceContract = {
   translationKey?: string;
+  /** Quran.com translation resource id. 20 is the English default the reader already requests. */
+  translationId?: number;
   tafsirId?: number;
   /** Quran.com-style recitation resource id; defaults via server proxy if unset. */
   reciterId?: string;

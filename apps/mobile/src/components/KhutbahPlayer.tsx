@@ -25,8 +25,13 @@ type Props = {
   caption?: string;
 };
 
-export function KhutbahPlayer({ uri, durationMillis, caption, markersMs }: Props) {
-  const { c, gutter } = useTheme();
+export function KhutbahPlayer(props: Props) {
+  const [attempt, setAttempt] = useState(0);
+  return <KhutbahPlayerSession key={`${props.uri}:${attempt}`} {...props} onRetry={() => setAttempt((v) => v + 1)} />;
+}
+
+function KhutbahPlayerSession({ uri, durationMillis, caption, markersMs, onRetry }: Props & { onRetry: () => void }) {
+  const { gutter } = useTheme();
   const playerRef = useRef<ManagedPlayer | null>(null);
   const [positionMs, setPositionMs] = useState(0);
   const [nativeDuration, setNativeDuration] = useState<number | null>(null);
@@ -35,19 +40,13 @@ export function KhutbahPlayer({ uri, durationMillis, caption, markersMs }: Props
   const [busy, setBusy] = useState(false);
   const [ready, setReady] = useState(false);
   const [error, setError] = useState(false);
-  const [attempt, setAttempt] = useState(0);
   const [rate, setRate] = useState<QuranPlaybackRate>(1);
+  const rateRef = useRef<QuranPlaybackRate>(1);
   const operationRef = useRef(false);
 
   useEffect(() => {
     let cancelled = false;
     let active: ManagedPlayer | null = null;
-    setPositionMs(0);
-    setNativeDuration(null);
-    setPlaying(false);
-    setReady(false);
-    setError(false);
-    setBusy(false);
     operationRef.current = false;
 
     const onStatus = (s: PlayerSnapshot) => {
@@ -71,7 +70,7 @@ export function KhutbahPlayer({ uri, durationMillis, caption, markersMs }: Props
         active = player;
         if (!(await player.ready) || cancelled) return;
         playerRef.current = player;
-        player.setRate(normalizePlaybackRate(rate));
+        player.setRate(normalizePlaybackRate(rateRef.current));
         const initial = player.snapshot();
         if (initial) onStatus(initial);
         setReady(true);
@@ -85,7 +84,7 @@ export function KhutbahPlayer({ uri, durationMillis, caption, markersMs }: Props
       if (playerRef.current === active) playerRef.current = null;
       active?.release();
     };
-  }, [uri, attempt]);
+  }, [uri]);
 
   const perform = useCallback(async (action: (player: ManagedPlayer) => Promise<void> | void) => {
     const player = playerRef.current;
@@ -146,6 +145,7 @@ export function KhutbahPlayer({ uri, durationMillis, caption, markersMs }: Props
 
   function cycleRate() {
     const next = cyclePlaybackRate(rate);
+    rateRef.current = next;
     setRate(next);
     void perform((player) => player.setRate(normalizePlaybackRate(next)));
   }
@@ -162,7 +162,7 @@ export function KhutbahPlayer({ uri, durationMillis, caption, markersMs }: Props
           </ErrorNote>
           <Pressable
             accessibilityRole="button"
-            onPress={() => setAttempt((v) => v + 1)}
+            onPress={onRetry}
             style={{ minHeight: 44, justifyContent: "center" }}
           >
             <Text tone="emerald" style={{ fontWeight: "600", textAlign: "center" }}>

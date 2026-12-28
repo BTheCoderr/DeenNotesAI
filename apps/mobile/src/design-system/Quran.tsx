@@ -61,7 +61,7 @@ export const AyahBlock = memo(function AyahBlock(props: AyahBlockProps) {
     { id: "share", icon: "share", label: "Share" },
   ];
   return (
-    <View style={{ paddingTop: 18, paddingBottom: 16, paddingHorizontal: gutter, borderTopWidth: 1, borderTopColor: c.line, backgroundColor: selected || active || playing ? c.mint : c.bg }}>
+    <View style={{ paddingTop: 18, paddingBottom: 16, paddingHorizontal: gutter, borderTopWidth: 1, borderTopColor: c.line, backgroundColor: c.bg, borderLeftWidth: active || playing ? 3 : 0, borderLeftColor: c.emerald }}>
       {hasNote ? (
         <View style={{ position: "absolute", right: gutter + 38, top: 0, width: 44, height: 52, overflow: "hidden" }}>
           <Pressable accessibilityRole="button" accessibilityLabel={`Open your note on ayah ${ayah.verseKey}`} onPress={() => onOpenNote(ayah.verseKey)} style={{ flex: 1, alignItems: "center" }}>

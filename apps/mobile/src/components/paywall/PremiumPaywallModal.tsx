@@ -1,16 +1,7 @@
-import { Ionicons } from "@expo/vector-icons";
 import * as Linking from "expo-linking";
+import { useRouter } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
-import {
-  ActivityIndicator,
-  Modal,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-  type GestureResponderEvent,
-} from "react-native";
+import { ActivityIndicator, Modal, Pressable, ScrollView, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import type { PurchasesPackage } from "react-native-purchases";
 import Purchases, { PACKAGE_TYPE } from "react-native-purchases";
@@ -26,13 +17,22 @@ import {
   COPY_PURCHASE_INCOMPLETE,
   COPY_RESTORE_INCOMPLETE,
   COPY_SUBSCRIPTIONS_CATALOG_RETRY,
-  COPY_SUBSCRIPTIONS_UNAVAILABLE,
 } from "../../contracts/review-user-copy";
 import {
   logProductEvent,
   logTrialSignalsFromCustomerInfo,
 } from "../../lib/analytics/mobile-product-events";
 import { getLegalPrivacyUrl, getLegalTermsUrl } from "../../lib/purchases/expo-extra";
+import {
+  annualSavingsPercent,
+  COPY_PREVIEW_PRICING,
+  COPY_PREVIEW_PURCHASE_DISABLED,
+  DEV_PREVIEW_ANNUAL_AMOUNT,
+  DEV_PREVIEW_ANNUAL_PRICE,
+  DEV_PREVIEW_MONTHLY_AMOUNT,
+  DEV_PREVIEW_MONTHLY_PRICE,
+  developmentPreviewOfferingsAllowed,
+} from "../../lib/purchases/preview-offerings";
 import {
   premiumActiveFromCustomerInfo,
   purchasePackage,
@@ -42,22 +42,10 @@ import {
   isRevenueCatAvailable,
 } from "../../lib/purchases/revenuecat-bootstrap";
 import { PlanOption } from "../../design-system/Lists";
-import { Text as MihrabText } from "../../design-system/Text";
+import { Icon, type IconName } from "../../design-system/Icon";
+import { Section } from "../../design-system/Row";
+import { Text } from "../../design-system/Text";
 import { useTheme } from "../../theme/ThemeProvider";
-import {
-  border,
-  bronze,
-  cardBg,
-  emerald,
-  fontSerifHeading,
-  fontSizes,
-  ink,
-  minTouchTarget,
-  muted,
-  radii,
-  spacing,
-  stone,
-} from "../../theme";
 
 export type PaywallOutcome = "user_closed" | "purchase_completed" | "restore_completed";
 
@@ -66,63 +54,65 @@ export type PremiumPaywallModalProps = {
   reason: PremiumGateReason | null;
   onOutcome: (kind: PaywallOutcome) => void;
   onPurchaseSuccess?: () => void | Promise<void>;
+  /** Dedicated route presentation. View plans always uses this path. */
+  asScreen?: boolean;
 };
 
-const LOCK_FEATURES: { icon: keyof typeof Ionicons.glyphMap; title: string; body: string }[] = [
+const PLUS_BENEFITS: { title: string; body: string; icon: IconName }[] = [
   {
-    icon: "infinite-outline",
-    title: "AI reflections",
-    body: "AI requests are subject to a shared daily limit. You can always write your own notes.",
+    title: "More AI reflections",
+    body: "Plus includes more saved AI reflections than the free allowance. Requests still share a daily limit, and you can always write your own notes.",
+    icon: "pen",
   },
   {
-    icon: "musical-notes-outline",
-    title: "Khutbah you can revisit",
-    body: "Preserve local captures and craft calmly from recordings when you worship in community.",
+    title: "Khutbah recordings",
+    body: "Save khutbah recordings on this device and write from them.",
+    icon: "mic",
   },
   {
-    icon: "download-outline",
-    title: "Uninterrupted listening",
-    body: "Download surah audio to listen offline.",
+    title: "Offline listening",
+    body: "Download surah audio to listen offline. Online listening stays free.",
+    icon: "book",
   },
   {
-    icon: "notifications-outline",
-    title: "Gentler rhythm cues",
-    body: "Lead-times and speciality nudges that mirror your salah without crowding attention.",
+    title: "Advanced reminders",
+    body: "Optional lead times and special reminders. Basic prayer reminders stay free.",
+    icon: "bell",
   },
   {
-    icon: "moon-outline",
-    title: "Seasonal devotional clarity",
-    body: "Ramadan-focused surfaces that respect where you are in the lunar month.",
+    title: "Advanced planning",
+    body: "Personal planning tools around prayer. Calendar browsing and daily schedules stay free.",
+    icon: "list",
   },
   {
-    icon: "cloud-done-outline",
-    title: "Reflections preserved in one place",
-    body: "Your signed-in reflections stay mirrored with care across revisits.",
+    title: "Cloud reflection library",
+    body: "Signed-in reflections stay available across revisits.",
+    icon: "mark",
   },
+];
+
+const FREE_POINTS = [
+  "Quran reading and online listening",
+  "Daily prayer times and calendar browsing",
+  "Personal notes and reflections",
+  "Basic prayer reminders",
 ];
 
 function ReasonLine({ reason }: { reason: PremiumGateReason | null }) {
   if (!reason || reason === "general") return null;
   const copy: Partial<Record<PremiumGateReason, string>> = {
-    compose_ai_quota:
-      "Your free AI credits are used up. Plus requests still share the daily limit across all users.",
-    khutbah_recording:
-      "Record khutbahs on this device with Plus.",
-    offline_quran_audio:
-      "Download recitations with Plus. Online listening remains free.",
-    advanced_prayer_reminders:
-      "Fine-tuned lead-times and speciality reminders honour your spiritual rhythm alongside daily salah.",
-    ramadan_planning:
-      "Month-aware devotional surfaces remain gently tuned for DeenNotes Plus.",
-    reflect_cloud_sync: "Preserve your reflections in one serene library mirrored with your signed-in visits.",
-    after_onboarding:
-      "Whenever you wish to deepen your rhythm, memberships help us keep craft sustainable and unrushed.",
-    after_first_generation:
-      "If that reflection eased your heart, DeenNotes Plus helps us continue nourishing this space.",
+    compose_ai_quota: "Your free AI credits are used up. Plus still shares the daily limit across all users.",
+    khutbah_recording: "Record khutbahs on this device with Plus.",
+    offline_quran_audio: "Download recitations with Plus. Online listening remains free.",
+    advanced_prayer_reminders: "Optional lead times and speciality reminders stay with Plus. Daily salah reminders stay free.",
+    ramadan_planning: "Advanced planning tools stay with Plus. Calendar browsing remains free.",
+    reflect_cloud_sync: "Keep your signed-in reflections in one library.",
+    after_onboarding: "Plus is optional. The free app already covers daily prayer, Quran reading, and personal notes.",
+    after_first_generation: "If that reflection helped, Plus is available whenever you want it.",
   };
   const line = copy[reason];
   if (!line) return null;
-  return <Text style={styles.reason}>{line}</Text>;
+  return <Text variant="secondary" tone="goldText">{line}</Text>;
 }
 
 function settleUserClose(reason: PremiumGateReason | null, finalize: (o: PaywallOutcome) => void) {
@@ -130,27 +120,90 @@ function settleUserClose(reason: PremiumGateReason | null, finalize: (o: Paywall
   finalize("user_closed");
 }
 
-/** Full-screen upgrade surface tuned for App Review and emotional clarity. */
-export function PremiumPaywallModal({
-  visible,
+type CatalogSnapshot = {
+  state: "preview" | "no_iap" | "sdk_unready" | "offerings_error" | "offerings_empty" | "ready";
+  annual: PurchasesPackage | null;
+  monthly: PurchasesPackage | null;
+};
+
+async function fetchCatalog(): Promise<CatalogSnapshot> {
+  const preview = developmentPreviewOfferingsAllowed({
+    isDev: typeof __DEV__ !== "undefined" && __DEV__,
+    purchasesAvailable: isRevenueCatAvailable(),
+  });
+  if (preview) {
+    return { state: "preview", annual: null, monthly: null };
+  }
+  if (!isRevenueCatAvailable()) {
+    return { state: "no_iap", annual: null, monthly: null };
+  }
+
+  await configureRevenueCatBootstrap();
+  if (!isPurchasesConfigured()) {
+    return { state: "sdk_unready", annual: null, monthly: null };
+  }
+
+  try {
+    const offers = await Purchases.getOfferings();
+    const current = offers.current;
+    const pkgs = current?.availablePackages ?? [];
+
+    const annual =
+      current?.annual ??
+      pkgs.find((p) => (p.product?.identifier ?? "") === PRODUCT_YEARLY_DEENNOTES) ??
+      pkgs.find((p) => p.identifier === PRODUCT_YEARLY_DEENNOTES) ??
+      pkgs.find((p) => p.packageType === PACKAGE_TYPE.ANNUAL) ??
+      null;
+
+    const monthly =
+      current?.monthly ??
+      pkgs.find((p) => (p.product?.identifier ?? "") === PRODUCT_MONTHLY_DEENNOTES) ??
+      pkgs.find((p) => p.identifier === PRODUCT_MONTHLY_DEENNOTES) ??
+      pkgs.find((p) => p.packageType === PACKAGE_TYPE.MONTHLY) ??
+      null;
+
+    if (!annual && !monthly) {
+      return { state: "offerings_empty", annual: null, monthly: null };
+    }
+    return { state: "ready", annual, monthly };
+  } catch {
+    return { state: "offerings_error", annual: null, monthly: null };
+  }
+}
+
+function PaywallBody({
   reason,
   onOutcome,
   onPurchaseSuccess,
-}: PremiumPaywallModalProps) {
+  visible,
+}: {
+  reason: PremiumGateReason | null;
+  onOutcome: (kind: PaywallOutcome) => void;
+  onPurchaseSuccess?: () => void | Promise<void>;
+  visible: boolean;
+}) {
+  const router = useRouter();
   const [busy, setBusy] = useState<"purchase-year" | "purchase-month" | "restore" | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [annualPkg, setAnnualPkg] = useState<PurchasesPackage | null>(null);
   const [monthlyPkg, setMonthlyPkg] = useState<PurchasesPackage | null>(null);
   const [catalogState, setCatalogState] = useState<
-    "idle" | "loading" | "no_iap" | "sdk_unready" | "offerings_error" | "offerings_empty" | "ready"
+    "idle" | "loading" | "preview" | "no_iap" | "sdk_unready" | "offerings_error" | "offerings_empty" | "ready"
   >("idle");
   const [offeringsBusy, setOfferingsBusy] = useState(false);
   const [planChoice, setPlanChoice] = useState<"annual" | "monthly">("annual");
-  const { c } = useTheme();
+  const { c, gutter } = useTheme();
 
   function finalize(kind: PaywallOutcome) {
     onOutcome(kind);
   }
+
+  const applyCatalog = useCallback((result: CatalogSnapshot) => {
+    setAnnualPkg(result.annual);
+    setMonthlyPkg(result.monthly);
+    setCatalogState(result.state);
+    setOfferingsBusy(false);
+  }, []);
 
   const reloadOfferings = useCallback(async () => {
     setErr(null);
@@ -158,102 +211,55 @@ export function PremiumPaywallModal({
     setCatalogState("loading");
     setAnnualPkg(null);
     setMonthlyPkg(null);
-
-    if (!isRevenueCatAvailable()) {
-      setCatalogState("no_iap");
-      setOfferingsBusy(false);
-      return;
-    }
-
-    await configureRevenueCatBootstrap();
-    if (!isPurchasesConfigured()) {
-      setCatalogState("sdk_unready");
-      setOfferingsBusy(false);
-      return;
-    }
-
-    try {
-      const offers = await Purchases.getOfferings();
-      const current = offers.current;
-      const pkgs = current?.availablePackages ?? [];
-
-      const annual =
-        current?.annual ??
-        pkgs.find((p) => (p.product?.identifier ?? "") === PRODUCT_YEARLY_DEENNOTES) ??
-        pkgs.find((p) => p.identifier === PRODUCT_YEARLY_DEENNOTES) ??
-        pkgs.find((p) => p.packageType === PACKAGE_TYPE.ANNUAL) ??
-        null;
-
-      const monthly =
-        current?.monthly ??
-        pkgs.find((p) => (p.product?.identifier ?? "") === PRODUCT_MONTHLY_DEENNOTES) ??
-        pkgs.find((p) => p.identifier === PRODUCT_MONTHLY_DEENNOTES) ??
-        pkgs.find((p) => p.packageType === PACKAGE_TYPE.MONTHLY) ??
-        null;
-
-      setAnnualPkg(annual);
-      setMonthlyPkg(monthly);
-      if (!annual && !monthly) {
-        setCatalogState("offerings_empty");
-      } else {
-        setCatalogState("ready");
-      }
-    } catch {
-      setCatalogState("offerings_error");
-    } finally {
-      setOfferingsBusy(false);
-    }
-  }, []);
+    applyCatalog(await fetchCatalog());
+  }, [applyCatalog]);
 
   useEffect(() => {
-    if (!visible) {
-      setCatalogState("idle");
+    if (!visible) return;
+    let cancelled = false;
+    void fetchCatalog().then((result) => {
+      if (cancelled) return;
+      applyCatalog(result);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [visible, applyCatalog]);
+  const shownCatalog = visible ? catalogState : "idle";
+  const preview = shownCatalog === "preview";
+  const annualPrice = preview ? DEV_PREVIEW_ANNUAL_PRICE : annualPkg?.product.priceString;
+  const monthlyPrice = preview ? DEV_PREVIEW_MONTHLY_PRICE : monthlyPkg?.product.priceString;
+  const annualAmount = preview ? DEV_PREVIEW_ANNUAL_AMOUNT : annualPkg?.product.price;
+  const monthlyAmount = preview ? DEV_PREVIEW_MONTHLY_AMOUNT : monthlyPkg?.product.price;
+  const savings = annualAmount && monthlyAmount ? annualSavingsPercent(monthlyAmount, annualAmount) : null;
+  const canShowPlans = preview || shownCatalog === "ready";
+
+  async function onBuy(kind: "annual" | "monthly") {
+    if (preview) {
+      setErr(COPY_PREVIEW_PURCHASE_DISABLED);
       return;
     }
-    void reloadOfferings();
-  }, [visible, reloadOfferings]);
-
-  async function onBuyAnnual(e: GestureResponderEvent) {
-    e.stopPropagation();
-    if (!annualPkg) return;
-    setBusy("purchase-year");
+    const pkg = kind === "annual" ? annualPkg : monthlyPkg;
+    if (!pkg) return;
+    setBusy(kind === "annual" ? "purchase-year" : "purchase-month");
     setErr(null);
-    logProductEvent("purchase_attempt", { plan: "annual" });
+    logProductEvent("purchase_attempt", { plan: kind });
+    logProductEvent("purchase_started");
+    logProductEvent("subscription_plan_selected", { plan: kind });
     try {
-      const info = await purchasePackage(annualPkg);
-      logProductEvent("purchase_success", { plan: "annual", active: premiumActiveFromCustomerInfo(info) });
-      logTrialSignalsFromCustomerInfo(info, annualPkg.product.identifier);
+      const info = await purchasePackage(pkg);
+      logProductEvent("purchase_success", { plan: kind, active: premiumActiveFromCustomerInfo(info) });
+      logProductEvent("purchase_completed");
+      logTrialSignalsFromCustomerInfo(info, pkg.product.identifier);
       await onPurchaseSuccess?.();
       finalize("purchase_completed");
     } catch (e: unknown) {
       const u = e as { userCancelled?: boolean };
-      if (u?.userCancelled) logProductEvent("purchase_failed", { plan: "annual", cancelled: true });
-      else {
-        logProductEvent("purchase_failed", { plan: "annual", cancelled: false });
-        setErr(COPY_PURCHASE_INCOMPLETE);
-      }
-    } finally {
-      setBusy(null);
-    }
-  }
-
-  async function onBuyMonthly(e: GestureResponderEvent) {
-    e.stopPropagation();
-    if (!monthlyPkg) return;
-    setBusy("purchase-month");
-    setErr(null);
-    logProductEvent("purchase_attempt", { plan: "monthly" });
-    try {
-      const info = await purchasePackage(monthlyPkg);
-      logProductEvent("purchase_success", { plan: "monthly", active: premiumActiveFromCustomerInfo(info) });
-      logTrialSignalsFromCustomerInfo(info, monthlyPkg.product.identifier);
-      await onPurchaseSuccess?.();
-      finalize("purchase_completed");
-    } catch (e: unknown) {
-      const u = e as { userCancelled?: boolean };
-      if (u?.userCancelled) logProductEvent("purchase_failed", { plan: "monthly", cancelled: true });
-      else {
-        logProductEvent("purchase_failed", { plan: "monthly", cancelled: false });
+      if (u?.userCancelled) {
+        logProductEvent("purchase_failed", { plan: kind, cancelled: true });
+        logProductEvent("purchase_cancelled");
+      } else {
+        logProductEvent("purchase_failed", { plan: kind, cancelled: false });
         setErr(COPY_PURCHASE_INCOMPLETE);
       }
     } finally {
@@ -262,16 +268,21 @@ export function PremiumPaywallModal({
   }
 
   async function onRestore() {
+    if (preview || !isRevenueCatAvailable()) {
+      setErr(COPY_PREVIEW_PURCHASE_DISABLED);
+      return;
+    }
     setBusy("restore");
     setErr(null);
     logProductEvent("restore_attempt", {});
     try {
       const info = await restorePurchasesNative();
       if (!info) {
-        setErr(COPY_SUBSCRIPTIONS_UNAVAILABLE);
+        setErr(COPY_RESTORE_INCOMPLETE);
         return;
       }
       logProductEvent("restore_success", { entitled: premiumActiveFromCustomerInfo(info) });
+      logProductEvent("restore_completed");
       logTrialSignalsFromCustomerInfo(info, null);
       await onPurchaseSuccess?.();
       finalize("restore_completed");
@@ -283,324 +294,191 @@ export function PremiumPaywallModal({
     }
   }
 
-  const closeUser = () => settleUserClose(reason, finalize);
+  const closeUser = () => {
+    settleUserClose(reason, finalize);
+    if (!router.canGoBack()) router.replace("/(tabs)");
+  };
 
   return (
-    <Modal animationType="slide" visible={visible} presentationStyle="pageSheet" onRequestClose={closeUser}>
-      <SafeAreaView style={[styles.safe, { backgroundColor: c.bg }]} edges={["bottom", "left", "right"]}>
-        <View style={[styles.header, { borderBottomColor: c.line }]}>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 12, flex: 1 }}>
-            <Mark height={44} label="Mihrab bookmark" />
-            <MihrabText variant="subheading">DeenNotes Plus</MihrabText>
-          </View>
-          <IconButton icon="close" label="Dismiss" onPress={closeUser} />
+    <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }} edges={["top", "bottom", "left", "right"]}>
+      <View style={{ paddingHorizontal: gutter, paddingTop: 8, paddingBottom: 8, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 12, flex: 1 }}>
+          <Mark height={44} label="Mihrab bookmark" />
+          <Text variant="subheading">DeenNotes Plus</Text>
+        </View>
+        <IconButton icon="close" label="Close subscription screen" onPress={closeUser} />
+      </View>
+
+      <ScrollView contentContainerStyle={{ paddingHorizontal: gutter, paddingBottom: 36, gap: 16 }} showsVerticalScrollIndicator={false}>
+        <View style={{ alignItems: "center", paddingTop: 8, gap: 10 }}>
+          <Mark height={72} label="Mihrab bookmark" />
+          <Text variant="title" center>Make more room for reflection.</Text>
+          <Text variant="lead" center>
+            Keep your favorite recitations close, capture what you learn, and return to your reflections.
+          </Text>
+          <ReasonLine reason={reason} />
         </View>
 
-        <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
-          <MihrabText variant="title">Sustain your calm rhythm</MihrabText>
-          <ReasonLine reason={reason} />
-          <Text style={styles.lead}>
-            Memberships honour Apple&apos;s renewal rules. Trials or introductory offers that App Store Connect
-            attaches may appear only at checkout — Apple controls eligibility and wording.
+        {preview ? <Text variant="small" tone="goldText" center>{COPY_PREVIEW_PRICING}</Text> : (
+          <Text variant="small" center>
+            Prices come from the App Store for your region. Trials appear only when the store returns them.
           </Text>
+        )}
 
-          {catalogState !== "ready" ? (
-            <View
-              style={[
-                styles.offerCard,
-                { borderStyle: "dashed", flexDirection: "column", gap: spacing.sm, alignItems: "stretch" },
-              ]}
-            >
-              {(offeringsBusy || catalogState === "loading") && !err ? (
-                <ActivityIndicator color={emerald} style={{ alignSelf: "center" }} />
-              ) : null}
-              <Text style={[styles.offerErr, { textAlign: "center" }]}>
-                {catalogState === "no_iap"
-                  ? COPY_SUBSCRIPTIONS_UNAVAILABLE
-                  : catalogState === "sdk_unready" ||
-                      catalogState === "offerings_error" ||
-                      catalogState === "offerings_empty"
-                    ? COPY_SUBSCRIPTIONS_CATALOG_RETRY
-                    : "Gathering stewardship plans…"}
-              </Text>
-              {catalogState !== "loading" && catalogState !== "idle" && catalogState !== "no_iap" ? (
-                <Pressable
-                  style={[styles.secondaryBtn, offeringsBusy ? styles.secondaryDisabled : null]}
-                  disabled={offeringsBusy}
-                  onPress={() => void reloadOfferings()}
-                  accessibilityRole="button"
-                  accessibilityLabel="Retry loading subscriptions"
-                >
-                  <Text style={styles.secondaryTxt}>{offeringsBusy ? "Reconnecting…" : "Try again"}</Text>
-                </Pressable>
-              ) : null}
-              {catalogState === "no_iap" ? (
-                <Pressable onPress={() => void Linking.openURL("https://apps.apple.com/account/subscriptions")}>
-                  <Text style={[styles.linkTxt, { textAlign: "center" }]}>Open Apple subscriptions</Text>
-                </Pressable>
-              ) : null}
-            </View>
-          ) : (
-            <>
-              {annualPkg ? (
-                <PlanOption
-                  name="Annual"
-                  price={annualPkg.product.priceString ?? "Annual plan"}
-                  selected={planChoice === "annual"}
-                  onPress={() => setPlanChoice("annual")}
-                />
-              ) : null}
-              {monthlyPkg ? (
-                <PlanOption
-                  name="Monthly"
-                  price={monthlyPkg.product.priceString ?? "Monthly plan"}
-                  selected={planChoice === "monthly"}
-                  onPress={() => setPlanChoice("monthly")}
-                />
-              ) : null}
-              {annualPkg || monthlyPkg ? (
-                <Pressable
-                  accessibilityRole="button"
-                  disabled={Boolean(busy)}
-                  onPress={(e) =>
-                    void (planChoice === "annual" && annualPkg
-                      ? onBuyAnnual(e)
-                      : monthlyPkg
-                        ? onBuyMonthly(e)
-                        : undefined)
-                  }
-                  style={[
-                    styles.offerCard,
-                    styles.offerPrimary,
-                    { marginTop: spacing.sm, justifyContent: "center" },
-                  ]}
-                >
-                  {busy ? (
-                    <ActivityIndicator color="#fff" />
-                  ) : (
-                    <MihrabText style={{ color: "#fff", fontWeight: "700", textAlign: "center" }}>
-                      Continue with {planChoice === "annual" ? "annual" : "monthly"} plan
-                    </MihrabText>
-                  )}
-                </Pressable>
-              ) : null}
-            </>
-          )}
-
-          {err ? (
-            <Text style={styles.paywallBannerErr} accessibilityRole="alert">
-              {err}
+        {canShowPlans ? (
+          <>
+            {monthlyPrice ? (
+              <PlanOption
+                name="Monthly"
+                price={preview ? `${monthlyPrice} · preview` : monthlyPrice}
+                selected={planChoice === "monthly"}
+                onPress={() => {
+                  setPlanChoice("monthly");
+                  logProductEvent("subscription_plan_selected", { plan: "monthly" });
+                }}
+              />
+            ) : null}
+            {annualPrice ? (
+              <PlanOption
+                name="Annual"
+                price={preview ? `${annualPrice} · preview` : annualPrice}
+                selected={planChoice === "annual"}
+                onPress={() => {
+                  setPlanChoice("annual");
+                  logProductEvent("subscription_plan_selected", { plan: "annual" });
+                }}
+              />
+            ) : null}
+            {savings != null ? (
+              <Text variant="small" tone="goldText">Annual saves {savings}% compared with monthly.</Text>
+            ) : null}
+            {!preview && annualPkg?.product.introPrice ? (
+              <Text variant="small">The store lists an introductory offer for the annual plan. Eligibility is confirmed at checkout.</Text>
+            ) : null}
+            {!preview && monthlyPkg?.product.introPrice ? (
+              <Text variant="small">The store lists an introductory offer for the monthly plan. Eligibility is confirmed at checkout.</Text>
+            ) : null}
+            <Button
+              label={preview ? "Subscribe unavailable in preview" : busy ? "Working…" : `Continue with ${planChoice} plan`}
+              disabled={preview || Boolean(busy)}
+              busy={Boolean(busy)}
+              onPress={() =>
+                void (planChoice === "annual" && (preview || annualPkg)
+                  ? onBuy("annual")
+                  : preview || monthlyPkg
+                    ? onBuy("monthly")
+                    : annualPkg
+                      ? onBuy("annual")
+                      : undefined)
+              }
+            />
+            {preview ? <Text variant="secondary">{COPY_PREVIEW_PURCHASE_DISABLED}</Text> : null}
+          </>
+        ) : (
+          <View style={{ gap: 10, paddingVertical: 12 }}>
+            {(offeringsBusy || shownCatalog === "loading" || shownCatalog === "idle") && !err ? (
+              <ActivityIndicator color={c.fill} />
+            ) : null}
+            <Text variant="secondary" center>
+              {shownCatalog === "loading" || shownCatalog === "idle"
+                ? "Loading plans…"
+                : COPY_SUBSCRIPTIONS_CATALOG_RETRY}
             </Text>
-          ) : null}
-
-          <View style={styles.legalBox}>
-            <Text style={styles.legalHdr}>Subscription disclosures</Text>
-            <Text style={styles.legalBody}>
-              Payment is charged to your Apple ID account at confirmation. Renewal charges occur within 24 hours
-              before the period ends unless auto-renew is turned off beforehand in Settings. Manage subscriptions
-              in Apple ID Settings.
-            </Text>
-            <Text style={styles.legalBody}>
-              Free trials and introductory periods convert to paid subscriptions automatically unless canceled at
-              least 24 hours before renewal ends, when Apple or your region&apos;s storefront rules apply.
-            </Text>
-            <Text style={styles.legalBody}>
-              To cancel subscriptions purchased through Apple, open{" "}
-              <Text style={styles.legalEmph}>Settings → Apple ID → Subscriptions</Text>{" "}
-              (or tap “Manage subscriptions” below). Note: unsubscribing here does not delete your DeenNotes account;
-              use{" "}
-              <Text style={styles.legalEmph}>Settings → Delete account</Text> inside the app if you want profile data
-              removed.
-            </Text>
+            {shownCatalog !== "loading" && shownCatalog !== "idle" ? (
+              <Button kind="quiet" label={offeringsBusy ? "Reconnecting…" : "Try again"} onPress={() => void reloadOfferings()} disabled={offeringsBusy} />
+            ) : null}
+            <Button kind="primary" label="Subscribe" disabled onPress={() => undefined} />
           </View>
+        )}
 
-          <Text style={styles.sectionHdr}>Immersive devotion with Plus</Text>
-          {LOCK_FEATURES.map((item) => (
-            <View key={item.title} style={styles.lockRow}>
-              <Ionicons name={item.icon} size={26} color={emerald} style={{ marginTop: 2 }} />
-              <View style={{ flex: 1 }}>
-                <Text style={styles.lockTitle}>{item.title}</Text>
-                <Text style={styles.lockBody}>{item.body}</Text>
+        {err ? (
+          <Text variant="secondary" accessibilityRole="alert">
+            {err}
+          </Text>
+        ) : null}
+
+        <Section title="Free and Plus" top={8}>
+          <Text variant="rowTitle">Free includes</Text>
+          {FREE_POINTS.map((line) => (
+            <Text key={line} variant="secondary">· {line}</Text>
+          ))}
+          <Text variant="rowTitle" style={{ marginTop: 10 }}>Plus adds</Text>
+          {PLUS_BENEFITS.map((item, index) => (
+            <View key={item.title} style={{ paddingVertical: 12, borderTopWidth: index === 0 ? 0 : 1, borderTopColor: c.line, flexDirection: "row", gap: 12 }}>
+              <Icon name={item.icon} color={c.goldText} />
+              <View style={{ flex: 1, gap: 4 }}>
+                <Text variant="rowTitle">{item.title}</Text>
+                <Text variant="rowSub">{item.body}</Text>
               </View>
             </View>
           ))}
-        </ScrollView>
+        </Section>
 
-        <View style={[styles.footer, { borderTopColor: c.line, backgroundColor: c.bg }]}>
-          <Button
-            kind="quiet"
-            label={busy === "restore" ? "Restoring…" : "Restore purchases"}
-            onPress={() => void onRestore()}
-            disabled={busy !== null}
-            busy={busy === "restore"}
-          />
+        <Section title="Subscription details" top={8}>
+          <Text variant="small">
+            Payment is charged to your Apple ID at confirmation. Renewal happens within 24 hours before the period ends unless auto-renew is turned off in Settings.
+          </Text>
+          <Text variant="small">
+            Free trials and introductory periods convert to paid subscriptions unless canceled at least 24 hours before they end, when store rules apply.
+          </Text>
+          <Text variant="small">
+            Manage or cancel in Apple ID subscriptions. Canceling does not delete your DeenNotes account.
+          </Text>
+        </Section>
+      </ScrollView>
 
-          <View style={styles.legalLinks}>
-            <MihrabText variant="action" tone="emerald" onPress={() => void Linking.openURL(getLegalTermsUrl())}>
-              Terms of use
-            </MihrabText>
-            <MihrabText variant="action" tone="muted">
-              •
-            </MihrabText>
-            <MihrabText variant="action" tone="emerald" onPress={() => void Linking.openURL(getLegalPrivacyUrl())}>
-              Privacy policy
-            </MihrabText>
-            <MihrabText variant="action" tone="muted">
-              •
-            </MihrabText>
-            <MihrabText
-              variant="action"
-              tone="emerald"
-              onPress={() => void Linking.openURL("https://apps.apple.com/account/subscriptions")}
-            >
-              Manage subscriptions
-            </MihrabText>
-          </View>
-
-          <Button kind="text" label="Stay on the gracious complimentary path" onPress={closeUser} />
+      <View style={{ paddingHorizontal: gutter, paddingBottom: 16, paddingTop: 8, borderTopWidth: 1, borderTopColor: c.line, gap: 8 }}>
+        <Button kind="quiet" label="Continue with Free" onPress={closeUser} />
+        <Button
+          kind="text"
+          label={busy === "restore" ? "Restoring…" : "Restore purchases"}
+          onPress={() => void onRestore()}
+          disabled={busy !== null}
+          busy={busy === "restore"}
+        />
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10, justifyContent: "center" }}>
+          <Pressable accessibilityRole="link" onPress={() => void Linking.openURL(getLegalTermsUrl())} style={{ minHeight: 44, justifyContent: "center" }}>
+            <Text variant="action" tone="emerald">Terms of use</Text>
+          </Pressable>
+          <Pressable accessibilityRole="link" onPress={() => void Linking.openURL(getLegalPrivacyUrl())} style={{ minHeight: 44, justifyContent: "center" }}>
+            <Text variant="action" tone="emerald">Privacy policy</Text>
+          </Pressable>
         </View>
-      </SafeAreaView>
+      </View>
+    </SafeAreaView>
+  );
+}
+
+/** Approved local Plus screen. Production prices come only from RevenueCat. */
+export function PremiumPaywallModal({
+  visible,
+  reason,
+  onOutcome,
+  onPurchaseSuccess,
+  asScreen = false,
+}: PremiumPaywallModalProps) {
+  if (asScreen) {
+    return (
+      <PaywallBody
+        visible={visible}
+        reason={reason}
+        onOutcome={onOutcome}
+        onPurchaseSuccess={onPurchaseSuccess}
+      />
+    );
+  }
+  return (
+    <Modal animationType="slide" visible={visible} presentationStyle="fullScreen" onRequestClose={() => onOutcome("user_closed")}>
+      <PaywallBody
+        visible={visible}
+        reason={reason}
+        onOutcome={onOutcome}
+        onPurchaseSuccess={onPurchaseSuccess}
+      />
     </Modal>
   );
 }
 
-const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: stone },
-  header: {
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing.sm,
-    paddingBottom: spacing.xs,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: border,
-    backgroundColor: stone,
-  },
-  headerBrand: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.sm,
-    flex: 1,
-    paddingRight: spacing.sm,
-  },
-  brandEyebrow: {
-    fontSize: fontSizes.sm,
-    fontWeight: "800",
-    color: emerald,
-    textTransform: "uppercase",
-    letterSpacing: 1.8,
-  },
-  scroll: { paddingHorizontal: spacing.xl, paddingBottom: 120, gap: spacing.md },
-  h1: {
-    fontFamily: fontSerifHeading,
-    fontSize: 28,
-    fontWeight: "600",
-    color: ink,
-    marginTop: spacing.sm,
-  },
-  reason: { fontSize: fontSizes.sm, color: bronze, lineHeight: 22, fontWeight: "600" },
-  paywallBannerErr: {
-    textAlign: "center",
-    fontSize: fontSizes.sm,
-    color: ink,
-    fontWeight: "600",
-    lineHeight: 20,
-    paddingHorizontal: spacing.sm,
-  },
-  lead: {
-    fontSize: fontSizes.sm,
-    color: muted,
-    lineHeight: 22,
-  },
-  sectionHdr: {
-    fontFamily: fontSerifHeading,
-    fontSize: fontSizes.lg,
-    fontWeight: "600",
-    color: ink,
-    marginTop: spacing.md,
-    marginBottom: spacing.xs,
-  },
-  offerPrimary: {
-    backgroundColor: emerald,
-    borderColor: emerald,
-  },
-  chipAnnual: {
-    alignSelf: "flex-start",
-    fontSize: fontSizes.xs,
-    fontWeight: "800",
-    letterSpacing: 1,
-    textTransform: "uppercase",
-    color: "#e8fcf4",
-    backgroundColor: "rgba(255,255,255,0.18)",
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 4,
-    borderRadius: radii.pill,
-    overflow: "hidden",
-  },
-  offerCard: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.md,
-    borderRadius: radii.lg,
-    borderWidth: 1,
-    borderColor: border,
-    backgroundColor: cardBg,
-    padding: spacing.md,
-  },
-  offerErr: {
-    fontFamily: fontSerifHeading,
-    fontSize: fontSizes.md,
-    fontWeight: "600",
-    color: ink,
-  },
-  offerTitle: { fontFamily: fontSerifHeading, fontSize: fontSizes.lg, fontWeight: "600", color: "#fff" },
-  offerTitleSecondary: {
-    fontFamily: fontSerifHeading,
-    fontSize: fontSizes.md,
-    fontWeight: "600",
-    color: ink,
-  },
-  offerSub: { fontSize: fontSizes.sm, color: "rgba(255,255,255,0.9)", lineHeight: 20 },
-  offerSubSecondary: { fontSize: fontSizes.sm, color: muted, lineHeight: 20 },
-  legalBox: {
-    marginTop: spacing.md,
-    borderRadius: radii.md,
-    borderWidth: 1,
-    borderColor: border,
-    padding: spacing.md,
-    backgroundColor: "rgba(246,244,240,1)",
-    gap: spacing.xs,
-  },
-  legalHdr: { fontSize: fontSizes.sm, fontWeight: "700", color: ink },
-  legalBody: { fontSize: fontSizes.xs, color: muted, lineHeight: 18 },
-  legalEmph: { fontWeight: "700", color: ink },
-  lockRow: { flexDirection: "row", gap: spacing.sm, alignItems: "flex-start" },
-  lockTitle: { fontSize: fontSizes.sm, fontWeight: "700", color: ink },
-  lockBody: { fontSize: fontSizes.sm, color: muted, lineHeight: 19 },
-  footer: {
-    paddingHorizontal: spacing.xl,
-    paddingBottom: spacing.lg,
-    paddingTop: spacing.sm,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: border,
-    backgroundColor: stone,
-    gap: spacing.sm,
-  },
-  secondaryBtn: {
-    minHeight: 48,
-    borderRadius: radii.md,
-    borderWidth: 1,
-    borderColor: border,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: cardBg,
-  },
-  secondaryDisabled: { opacity: 0.5 },
-  secondaryTxt: { color: emerald, fontWeight: "700", fontSize: fontSizes.md },
-  legalLinks: { flexDirection: "row", flexWrap: "wrap", gap: spacing.xs, justifyContent: "center" },
-  linkTxt: { fontSize: fontSizes.sm, fontWeight: "700", color: emerald },
-  linkSep: { fontSize: fontSizes.sm, color: muted },
-  continueFree: { alignItems: "center", paddingVertical: spacing.sm },
-  continueFreeTxt: { fontSize: fontSizes.sm, color: muted, fontWeight: "600" },
-});
+export function PremiumPaywallScreen(props: Omit<PremiumPaywallModalProps, "visible" | "asScreen">) {
+  return <PremiumPaywallModal {...props} visible asScreen />;
+}

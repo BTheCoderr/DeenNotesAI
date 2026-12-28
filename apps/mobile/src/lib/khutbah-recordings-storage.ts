@@ -1,4 +1,10 @@
+import { markerNotes, recordingMarkers } from "@shared/khutbah-session";
 import { recordingIndex, remainingRecordings } from "@shared/device-library";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import * as FileSystem from "expo-file-system/legacy";
+import { Alert } from "react-native";
+
+import type { KhutbahRecordingMeta } from "../contracts/khutbah-recording";
 import { supabase } from "./supabase";
 
 async function activeIndex(expected?: string | null) {
@@ -8,12 +14,6 @@ async function activeIndex(expected?: string | null) {
   if (expected !== undefined && expected !== owner) throw new Error("Session changed");
   return recordingIndex(owner);
 }
-import { Alert } from "react-native";
-import { markerNotes, recordingMarkers } from "@shared/khutbah-session";
-import AsyncStorage from "@react-native-async-storage/async-storage";
-import * as FileSystem from "expo-file-system/legacy";
-
-import type { KhutbahRecordingMeta } from "../contracts/khutbah-recording";
 
 export const RECORDINGS_KEY = "deennotes.mobile.khutbahRecordings.v1";
 

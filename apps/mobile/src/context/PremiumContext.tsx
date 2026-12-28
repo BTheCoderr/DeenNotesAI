@@ -8,6 +8,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { router } from "expo-router";
 import { AppState, Platform, type AppStateStatus } from "react-native";
 import type { CustomerInfo } from "react-native-purchases";
 
@@ -30,11 +31,14 @@ import {
   readPremiumCache,
   writePremiumCache,
 } from "../lib/purchases/premium-storage";
-import { presentRevenueCatPaywallForDeenNotes } from "../lib/purchases/revenuecat-paywall-present";
-
 import { logProductEvent } from "../lib/analytics/mobile-product-events";
 import type { PaywallOutcome } from "../components/paywall/PremiumPaywallModal";
-import { PremiumPaywallModal } from "../components/paywall/PremiumPaywallModal";
+import { ContextualPremiumSheet } from "../components/paywall/ContextualPremiumSheet";
+import { plusPaywallHref } from "../lib/purchases/paywall-route";
+import { readActivityFlags } from "../lib/purchases/activity-flags";
+import { decideSubscriptionPresentation, recordDismissal, type EntitlementState, type SubscriptionTrigger } from "../lib/purchases/presentation-policy";
+import { readPresentationMemory, writePresentationMemory } from "../lib/purchases/presentation-storage";
+import { readSessionMemory } from "../lib/retention/session-storage";
 
 export type PremiumContextValue = {
   /** True when entitled for DeenNotes Plus (RevenueCat entitlement). */
@@ -48,6 +52,7 @@ export type PremiumContextValue = {
   loading: boolean;
   /** Purchases SDK is linked and an iOS API key is present. */
   purchasesAvailable: boolean;
+  entitlement: EntitlementState;
   openPaywall: (reason?: PremiumGateReason) => void;
   closePaywall: () => void;
   refreshEntitlements: () => Promise<void>;
@@ -113,13 +118,17 @@ function RevenueCatIdentityBridge({
 export function PremiumProvider({ children }: PropsWithChildren) {
   const [isPremium, setIsPremium] = useState(false);
   const [isHydrated, setIsHydrated] = useState(false);
-  const [paywallOpen, setPaywallOpen] = useState(false);
   const [paywallReason, setPaywallReason] = useState<PremiumGateReason | null>(null);
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const [entitlement, setEntitlement] = useState<EntitlementState>("unknown");
+  const auth = useMobileSession();
+  const owner = auth.session?.user.id ?? null;
 
   const applyCustomerInfo = useApplyCustomerInfo(setIsPremium, setIsHydrated);
 
   const onLogoutReset = useCallback(() => {
     setIsPremium(false);
+    setEntitlement("unknown");
     void clearPremiumCache();
   }, []);
 
@@ -132,36 +141,52 @@ export function PremiumProvider({ children }: PropsWithChildren) {
     await applyCustomerInfo(true);
   }, [applyCustomerInfo]);
 
+  const presentFullPaywall = useCallback(
+    (reason: PremiumGateReason) => {
+      logProductEvent("paywall_shown", { reason });
+      logProductEvent("paywall_viewed");
+      logProductEvent("paywall_trigger", { category: triggerCategory(reason) });
+      setPaywallReason(reason);
+      setSheetOpen(false);
+      router.push(plusPaywallHref(reason));
+    },
+    [],
+  );
+
   const openPaywall = useCallback(
     (reason: PremiumGateReason = "general") => {
-      logProductEvent("paywall_shown", { reason });
-      setPaywallReason(reason);
-      setPaywallOpen(false);
-
       void (async () => {
-        const outcome = await presentRevenueCatPaywallForDeenNotes();
-        await refreshEntitlements();
-
-        const closeRcFlow = outcome === "purchased"
-          || outcome === "restored"
-          || outcome === "cancelled"
-          || outcome === "already_entitled";
-
-        if (closeRcFlow) {
-          logProductEvent("paywall_rc_outcome", { reason, outcome });
-          setPaywallOpen(false);
-          setPaywallReason(null);
+        const memory = await readPresentationMemory(owner);
+        const sessions = await readSessionMemory(owner);
+        const explicit = reason === "general" || reason === "compose_ai_quota" || reason === "khutbah_recording" || reason === "offline_quran_audio" || reason === "advanced_prayer_reminders" || reason === "ramadan_planning" || reason === "reflect_cloud_sync";
+        const decision = decideSubscriptionPresentation({
+          trigger: triggerFor(reason),
+          entitlement: isPremium ? "premium" : entitlement,
+          explicit,
+          nowMs: Date.now(),
+          memory: { ...memory, meaningfulSessions: Math.max(memory.meaningfulSessions, sessions.meaningfulSessions) },
+          context: {
+            ...readActivityFlags(),
+            offline: false,
+            purchasesAvailable: Platform.OS === "ios" && isRevenueCatAvailable(),
+          },
+        });
+        if (explicit) {
+          presentFullPaywall(reason);
           return;
         }
-
-        logProductEvent("paywall_rc_outcome", {
-          reason,
-          outcome: outcome === "error" ? "error" : "fallback_custom",
-        });
-        setPaywallOpen(true);
+        if (decision.type === "none") return;
+        if (decision.type === "sheet" || decision.type === "inline") {
+          setPaywallReason(reason);
+          setSheetOpen(true);
+          logProductEvent("paywall_viewed");
+          logProductEvent("paywall_trigger", { category: triggerCategory(reason) });
+          return;
+        }
+        presentFullPaywall(reason);
       })();
     },
-    [refreshEntitlements],
+    [entitlement, isPremium, owner, presentFullPaywall],
   );
 
   useEffect(() => {
@@ -169,8 +194,18 @@ export function PremiumProvider({ children }: PropsWithChildren) {
     void (async () => {
       const cache = await readPremiumCache();
       if (cancelled) return;
-      if (cache) setIsPremium(cache.active);
+      if (cache) {
+        setIsPremium(cache.active);
+        setEntitlement(cache.active ? "premium" : "free");
+      }
       await refreshEntitlements();
+      if (!cancelled && isRevenueCatAvailable()) {
+        const info = await fetchCustomerInfoSafe();
+        if (!info && !cache) setEntitlement("unknown");
+        else if (info) setEntitlement(premiumActiveFromCustomerInfo(info) ? "premium" : "free");
+      } else if (!cancelled && !isRevenueCatAvailable()) {
+        setEntitlement("unknown");
+      }
     })();
     return () => {
       cancelled = true;
@@ -183,6 +218,7 @@ export function PremiumProvider({ children }: PropsWithChildren) {
     const handler = (info: CustomerInfo) => {
       const active = premiumActiveFromCustomerInfo(info);
       setIsPremium(active);
+      setEntitlement(active ? "premium" : "free");
       void writePremiumCache({ active, updatedAtEpochMs: Date.now() });
     };
     Purchases.addCustomerInfoUpdateListener(handler);
@@ -204,14 +240,16 @@ export function PremiumProvider({ children }: PropsWithChildren) {
   // No timed interruption after onboarding or the first successful generation.
 
   const closePaywall = useCallback(() => {
-    setPaywallOpen(false);
+    setSheetOpen(false);
     setPaywallReason(null);
   }, []);
 
   const onPaywallOutcome = useCallback((kind: PaywallOutcome) => {
-    void kind;
+    if (kind === "user_closed") {
+      void readPresentationMemory(owner).then((memory) => writePresentationMemory(owner, recordDismissal(memory, Date.now())));
+    }
     closePaywall();
-  }, [closePaywall]);
+  }, [closePaywall, owner]);
 
   const restorePurchases = useCallback(async (): Promise<boolean> => {
     await configureRevenueCatBootstrap();
@@ -248,6 +286,7 @@ export function PremiumProvider({ children }: PropsWithChildren) {
       isHydrated,
       loading,
       purchasesAvailable,
+      entitlement,
       openPaywall,
       closePaywall,
       refreshEntitlements,
@@ -260,6 +299,7 @@ export function PremiumProvider({ children }: PropsWithChildren) {
       isHydrated,
       loading,
       purchasesAvailable,
+      entitlement,
       openPaywall,
       closePaywall,
       refreshEntitlements,
@@ -271,14 +311,32 @@ export function PremiumProvider({ children }: PropsWithChildren) {
   return (
     <PremiumCtx.Provider value={value}>
       <RevenueCatIdentityBridge onLogoutReset={onLogoutReset}>{children}</RevenueCatIdentityBridge>
-      <PremiumPaywallModal
-        visible={paywallOpen}
+      <ContextualPremiumSheet
+        open={sheetOpen}
         reason={paywallReason}
-        onOutcome={onPaywallOutcome}
-        onPurchaseSuccess={refreshEntitlements}
+        onClose={() => onPaywallOutcome("user_closed")}
+        onUpgrade={() => presentFullPaywall(paywallReason ?? "general")}
       />
     </PremiumCtx.Provider>
   );
+}
+
+function triggerFor(reason: PremiumGateReason): SubscriptionTrigger {
+  if (reason === "after_onboarding") return "onboarding_complete";
+  if (reason === "after_first_generation") return "first_ai_success";
+  if (reason === "compose_ai_quota") return "free_ai_quota_exhausted";
+  if (reason === "offline_quran_audio") return "offline_audio_requested";
+  if (reason === "khutbah_recording") return "khutbah_recording_requested";
+  if (reason === "advanced_prayer_reminders") return "advanced_reminders_requested";
+  if (reason === "ramadan_planning") return "premium_planner_requested";
+  return "settings_membership";
+}
+
+function triggerCategory(reason: PremiumGateReason): "membership" | "quota" | "feature" | "discovery" {
+  if (reason === "compose_ai_quota") return "quota";
+  if (reason === "general") return "membership";
+  if (reason === "after_onboarding" || reason === "after_first_generation") return "discovery";
+  return "feature";
 }
 
 export function usePremium(): PremiumContextValue {

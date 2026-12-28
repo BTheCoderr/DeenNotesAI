@@ -17,15 +17,16 @@ export function TodayRhythmCard({ day, reading, plannerDone, plannerTotal }: Pro
   const [error, setError] = useState(false);
   const locked = useRef(false);
   const currentDay = useRef(day);
-  currentDay.current = day;
   const state = normalizeRhythm(saved, day);
   const rest = useRestMode();
   const { ids, complete } = visibleRhythm(state, rest.paused || !rest.ready);
   const ready = saved?.day === day;
   useEffect(() => {
+    currentDay.current = day;
+  }, [day]);
+  useEffect(() => {
     let active = true;
-    setError(false);
-    void readTodayRhythm(day).then((value) => { if (active) setSaved(value); }).catch(() => { if (active) setError(true); });
+    void readTodayRhythm(day).then((value) => { if (active) { setSaved(value); setError(false); } }).catch(() => { if (active) setError(true); });
     return () => { active = false; };
   }, [day]);
   async function toggle(id: RhythmId) {

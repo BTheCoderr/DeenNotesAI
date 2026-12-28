@@ -1,4 +1,5 @@
 import * as Notifications from "expo-notifications";
+import { AndroidImportance, AndroidNotificationVisibility } from "expo-notifications";
 import { Platform } from "react-native";
 
 import type { PrayerCalendarPayload, PrayerName, PrayerTodayPayload } from "../../api/types";
@@ -19,11 +20,11 @@ export async function ensureAndroidPrayerChannel(): Promise<void> {
   channelReady = true;
   await Notifications.setNotificationChannelAsync(ANDROID_CHANNEL, {
     name: "Prayer (calm)",
-    importance: Notifications.AndroidImportance.DEFAULT,
+    importance: AndroidImportance.DEFAULT,
     sound: undefined,
     vibrationPattern: [],
     bypassDnd: false,
-    lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC,
+    lockscreenVisibility: AndroidNotificationVisibility.PUBLIC,
   });
 }
 

@@ -1,36 +1,14 @@
 import { useFocusEffect } from "expo-router/react-navigation";
 import { useCallback, useState } from "react";
-import { ScrollView, StyleSheet, Switch, Text, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
 
 import type { ContinuityPreferencesV1 } from "../../src/contracts/continuity-preferences";
+import { Row, Section } from "../../src/design-system/Row";
+import { Text } from "../../src/design-system/Text";
 import {
   readContinuityPreferences,
   writeContinuityPreferences,
 } from "../../src/lib/continuity-prefs-storage";
-import { border, cardBg, fontSizes, ink, muted, radii, spacing, stone } from "../../src/theme";
-
-function RowToggle({
-  label,
-  subtitle,
-  value,
-  onValueChange,
-}: {
-  label: string;
-  subtitle?: string;
-  value: boolean;
-  onValueChange: (v: boolean) => void;
-}) {
-  return (
-    <View style={styles.row}>
-      <View style={{ flex: 1, paddingRight: spacing.md }}>
-        <Text style={styles.rowLbl}>{label}</Text>
-        {subtitle ? <Text style={styles.rowSub}>{subtitle}</Text> : null}
-      </View>
-      <Switch value={value} onValueChange={onValueChange} />
-    </View>
-  );
-}
+import { SettingsPage } from "../../src/screens/mihrab/SettingsPage";
 
 export default function ContinuityPreferencesScreen() {
   const [prefs, setPrefs] = useState<ContinuityPreferencesV1 | null>(null);
@@ -53,68 +31,41 @@ export default function ContinuityPreferencesScreen() {
     void load();
   }
 
-  if (!prefs) {
-    return (
-      <SafeAreaView style={styles.safe} edges={["bottom", "left", "right"]}>
-        <Text style={styles.muted}>Gathering your saved preferences…</Text>
-      </SafeAreaView>
-    );
-  }
-
   return (
-    <SafeAreaView style={styles.safe} edges={["bottom", "left", "right"]}>
-      <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
-        <Text style={styles.intro}>
-          Continuity stays local and gentle — no punitive streaks or loss aversion. Counts are
-          informational only.
-        </Text>
-
-        <View style={styles.card}>
-          <RowToggle
-            label="You returned today (gentle)"
-            subtitle="Appears in medium widget preview and snapshot when you open the app today."
-            value={prefs.showReturnToday}
-            onValueChange={(v) => patch({ showReturnToday: v })}
-          />
-          <RowToggle
-            label="Reflection timing recap"
-            subtitle='Example: Last reflection was a few days ago — no rush.'
-            value={prefs.showLastReflectionRecap}
-            onValueChange={(v) => patch({ showLastReflectionRecap: v })}
-          />
-          <RowToggle
-            label="Minimal phrasing"
-            subtitle="Shorter copy with less warmth when you prefer silence."
-            value={prefs.preferMinimalCopy}
-            onValueChange={(v) => patch({ preferMinimalCopy: v })}
-          />
-        </View>
-      </ScrollView>
-    </SafeAreaView>
+    <SettingsPage title="Reflection continuity">
+      {!prefs ? (
+        <Text variant="secondary">Gathering your saved preferences…</Text>
+      ) : (
+        <>
+          <Text variant="secondary">
+            Continuity stays local. There are no streaks or penalties for time away.
+          </Text>
+          <Section title="Today" top={16}>
+            <Row
+              first
+              kind="switch"
+              title="You returned today"
+              sub="A quiet note on Today when you open the app."
+              value={prefs.showReturnToday}
+              onPress={() => void patch({ showReturnToday: !prefs.showReturnToday })}
+            />
+            <Row
+              kind="switch"
+              title="Reflection timing recap"
+              sub="A calm reminder of when you last wrote, without rush."
+              value={prefs.showLastReflectionRecap}
+              onPress={() => void patch({ showLastReflectionRecap: !prefs.showLastReflectionRecap })}
+            />
+            <Row
+              kind="switch"
+              title="Minimal phrasing"
+              sub="Shorter copy when you prefer less warmth."
+              value={prefs.preferMinimalCopy}
+              onPress={() => void patch({ preferMinimalCopy: !prefs.preferMinimalCopy })}
+            />
+          </Section>
+        </>
+      )}
+    </SettingsPage>
   );
 }
-
-const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: stone },
-  scroll: { padding: spacing.xl, paddingBottom: 48, gap: spacing.md },
-  intro: { fontSize: fontSizes.sm, color: muted, lineHeight: 20 },
-  muted: { fontSize: fontSizes.sm, color: muted, padding: spacing.xl },
-  card: {
-    borderRadius: radii.lg,
-    borderWidth: 1,
-    borderColor: border,
-    backgroundColor: cardBg,
-    padding: spacing.md,
-    gap: spacing.sm,
-  },
-  row: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingVertical: spacing.sm,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: border,
-  },
-  rowLbl: { fontSize: fontSizes.md, color: ink, fontWeight: "700" },
-  rowSub: { fontSize: fontSizes.sm, color: muted, marginTop: 4, lineHeight: 18 },
-});

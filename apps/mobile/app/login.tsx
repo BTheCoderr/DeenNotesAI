@@ -2,37 +2,24 @@ import { useNavigation } from "expo-router/react-navigation";
 import * as Linking from "expo-linking";
 import { useRouter } from "expo-router";
 import { useState } from "react";
-import {
-  ActivityIndicator,
-  KeyboardAvoidingView,
-  Platform,
-  Pressable,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from "react-native";
+import { KeyboardAvoidingView, Platform, Pressable, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import { safeBack } from "../src/lib/navigation/safe-back";
 import { COPY_ACCOUNT_SYNC_UNAVAILABLE } from "../src/contracts/review-user-copy";
+import { Button } from "../src/design-system/Button";
+import { HeaderBar } from "../src/design-system/Chrome";
+import { NoteInput } from "../src/design-system/Fields";
+import { ErrorNote } from "../src/design-system/Status";
+import { Text } from "../src/design-system/Text";
+import { safeBack } from "../src/lib/navigation/safe-back";
 import { getLegalPrivacyUrl, getLegalTermsUrl } from "../src/lib/purchases/expo-extra";
 import { supabase } from "../src/lib/supabase";
-import {
-  cardBg,
-  border,
-  emerald,
-  fontSizes,
-  ink,
-  muted,
-  radii,
-  spacing,
-  stone,
-} from "../src/theme";
+import { useTheme } from "../src/theme/ThemeProvider";
 
 export default function LoginScreen() {
   const router = useRouter();
   const navigation = useNavigation();
+  const { c, gutter } = useTheme();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
@@ -64,23 +51,19 @@ export default function LoginScreen() {
   }
 
   return (
-    <SafeAreaView style={styles.safe} edges={["top", "left", "right"]}>
-      <KeyboardAvoidingView
-        style={styles.flex}
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
-      >
-        <View style={styles.inner}>
-          <Text style={styles.h1}>Sign in to sync</Text>
-          <Text style={styles.lead}>Use your DeenNotes account to sync reflections with the web.</Text>
-
+    <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }} edges={["bottom", "left", "right"]}>
+      <HeaderBar title="Sign in" onBack={() => safeBack(router, navigation, "/(tabs)")} />
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+        <View style={{ flex: 1, paddingHorizontal: gutter, paddingTop: 12, gap: 14 }}>
+          <Text variant="heading">Sign in to sync</Text>
+          <Text variant="secondary">Use your DeenNotes account to sync reflections with the web.</Text>
           {!supabase ? (
-            <Text style={styles.err}>{COPY_ACCOUNT_SYNC_UNAVAILABLE}</Text>
+            <ErrorNote>{COPY_ACCOUNT_SYNC_UNAVAILABLE}</ErrorNote>
           ) : (
             <>
-              <TextInput
-                style={styles.input}
+              <NoteInput
+                label="Email"
                 placeholder="Email"
-                placeholderTextColor={muted}
                 autoCapitalize="none"
                 keyboardType="email-address"
                 autoCorrect={false}
@@ -88,104 +71,35 @@ export default function LoginScreen() {
                 onChangeText={setEmail}
                 editable={!busy}
               />
-              <TextInput
-                style={styles.input}
+              <NoteInput
+                label="Password"
                 placeholder="Password"
-                placeholderTextColor={muted}
                 secureTextEntry
                 value={password}
                 onChangeText={setPassword}
                 editable={!busy}
               />
-              {err ? <Text style={styles.err}>{err}</Text> : null}
-              <Pressable
-                style={[styles.primary, busy && styles.primaryDisabled]}
-                onPress={() => void onSubmit()}
-                disabled={busy}
-                accessibilityRole="button"
-              >
-                {busy ? (
-                  <ActivityIndicator color="#fff" />
-                ) : (
-                  <Text style={styles.primaryTxt}>Continue</Text>
-                )}
-              </Pressable>
+              {err ? <ErrorNote>{err}</ErrorNote> : null}
+              <Button label="Continue" onPress={() => void onSubmit()} disabled={busy} busy={busy} />
             </>
           )}
           <View style={{ flex: 1 }} />
-          <View style={styles.legalFoot}>
-            <Text style={styles.legalMuted}>
-              By continuing you agree to our{" "}
-              <Text
-                accessibilityRole="link"
-                style={styles.legalLink}
-                onPress={() => void Linking.openURL(getLegalTermsUrl()).catch(() => {})}
-              >
-                Terms of Use
-              </Text>
-              {" "}and acknowledge the{" "}
-              <Text
-                accessibilityRole="link"
-                style={styles.legalLink}
-                onPress={() => void Linking.openURL(getLegalPrivacyUrl()).catch(() => {})}
-              >
-                Privacy Policy
-              </Text>
-              .
+          <Text variant="small" center>
+            By continuing you agree to our{" "}
+            <Text variant="small" tone="emerald" onPress={() => void Linking.openURL(getLegalTermsUrl()).catch(() => {})}>
+              Terms of Use
             </Text>
-          </View>
-          <Pressable onPress={() => safeBack(router, navigation, "/(tabs)")} style={styles.ghost}>
-            <Text style={styles.ghostTxt}>Not now</Text>
+            {" "}and acknowledge the{" "}
+            <Text variant="small" tone="emerald" onPress={() => void Linking.openURL(getLegalPrivacyUrl()).catch(() => {})}>
+              Privacy Policy
+            </Text>
+            .
+          </Text>
+          <Pressable accessibilityRole="button" onPress={() => safeBack(router, navigation, "/(tabs)")} style={{ minHeight: 44, justifyContent: "center" }}>
+            <Text variant="action" tone="emerald" center>Not now</Text>
           </Pressable>
         </View>
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
-
-const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: stone },
-  flex: { flex: 1 },
-  inner: {
-    flex: 1,
-    padding: spacing.xl,
-    gap: spacing.md,
-  },
-  h1: { fontSize: 28, fontWeight: "800", color: ink },
-  lead: { fontSize: fontSizes.sm, color: muted, lineHeight: 20 },
-  input: {
-    borderWidth: 1,
-    borderColor: border,
-    borderRadius: radii.md,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.md,
-    fontSize: fontSizes.md,
-    color: ink,
-    backgroundColor: cardBg,
-  },
-  err: { fontSize: fontSizes.sm, color: "#b45309", lineHeight: 20 },
-  primary: {
-    backgroundColor: emerald,
-    paddingVertical: spacing.md,
-    borderRadius: radii.pill,
-    alignItems: "center",
-    minHeight: 52,
-    justifyContent: "center",
-  },
-  primaryDisabled: { opacity: 0.7 },
-  primaryTxt: { color: "#fff", fontWeight: "800", fontSize: fontSizes.md },
-  ghost: { alignSelf: "flex-start", paddingVertical: spacing.sm },
-  ghostTxt: { color: emerald, fontWeight: "700", fontSize: fontSizes.sm },
-  legalFoot: { paddingTop: spacing.lg, paddingBottom: spacing.sm },
-  legalMuted: {
-    fontSize: 11,
-    color: muted,
-    lineHeight: 16,
-    textAlign: "center",
-  },
-  legalLink: {
-    color: emerald,
-    fontWeight: "700",
-    textDecorationLine: "underline",
-  },
-});

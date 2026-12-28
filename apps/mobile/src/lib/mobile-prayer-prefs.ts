@@ -16,6 +16,8 @@ export type MobilePrayerLocationPrefs = {
   method: number;
   school: 0 | 1;
   adjustment?: number;
+  /** Clock preference for prayer times. System follows the device. */
+  timeFormat?: "system" | "12" | "24";
 };
 
 const KEY = "deennotes.mobile.prayer.locationPrefs.v2";
@@ -53,6 +55,7 @@ function migrateLegacy(raw: string): MobilePrayerLocationPrefs | null {
       method: typeof o.method === "number" ? o.method : 2,
       school: o.school === 1 ? 1 : 0,
       adjustment: typeof o.adjustment === "number" ? o.adjustment : undefined,
+      timeFormat: o.timeFormat === "12" || o.timeFormat === "24" || o.timeFormat === "system" ? o.timeFormat : undefined,
     };
   } catch {
     return null;
@@ -89,6 +92,7 @@ export async function readMobilePrayerLocationPrefs(): Promise<MobilePrayerLocat
       method: typeof o.method === "number" ? o.method : 2,
       school: o.school === 1 ? 1 : 0,
       adjustment: typeof o.adjustment === "number" ? o.adjustment : undefined,
+      timeFormat: o.timeFormat === "12" || o.timeFormat === "24" || o.timeFormat === "system" ? o.timeFormat : undefined,
     };
   } catch {
     return null;
@@ -109,8 +113,8 @@ export async function writeMobilePrayerLocationPrefs(
     timeZone: next.timeZone ?? prev.timeZone,
     method: next.method ?? prev.method,
     school: next.school ?? prev.school,
-    adjustment:
-      next.adjustment !== undefined ? next.adjustment : prev.adjustment,
+    adjustment: next.adjustment !== undefined ? next.adjustment : prev.adjustment,
+    timeFormat: next.timeFormat ?? prev.timeFormat,
   };
   await AsyncStorage.setItem(KEY, JSON.stringify(merged));
 }

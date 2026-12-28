@@ -48,14 +48,13 @@ export default function OfflineQuranPreferencesScreen() {
   return (
     <SettingsPage title="Offline reading">
       <Text variant="secondary">
-        We quietly cache verses for surahs you actually open — enough for transit and widgets, not the entire mushaf
-        yet.
+        Surahs you open can stay on this device for later reading. The whole Quran is not stored at once.
       </Text>
       <Row
         first
         title="Listening, reciter & translation"
         sub="Opens Quran preferences"
-        onPress={() => router.push("/quran/settings")}
+        onPress={() => router.push("/settings/quran")}
       />
       <Section title="Surah cache" top={24}>
         <Row
@@ -89,7 +88,7 @@ export default function OfflineQuranPreferencesScreen() {
           Practice note
         </Text>
         <Text variant="secondary">
-          Surahs you revisit build the richest offline layer for daily glance and continue-reading previews.
+          Surahs you open again stay available when you continue reading.
         </Text>
       </View>
     </SettingsPage>

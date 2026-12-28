@@ -42,7 +42,7 @@ export type TabId = "reflect" | "today" | "new" | "quran" | "prayer";
 const tabs: { id: TabId; label: string; icon: IconName; a11y: string }[] = [
   { id: "reflect", label: "Reflect", icon: "pen", a11y: "Open Reflect tab" },
   { id: "today", label: "Today", icon: "today", a11y: "Open Today tab" },
-  { id: "new", label: "New", icon: "plus", a11y: "Open New sheet" },
+  { id: "new", label: "New", icon: "plus", a11y: "Create a reflection" },
   { id: "quran", label: "Quran", icon: "book", a11y: "Open Quran tab" },
   { id: "prayer", label: "Prayer", icon: "prayer", a11y: "Open Prayer tab" },
 ];
@@ -80,11 +80,13 @@ export function Toast({ toast, onDone, bottom }: { toast: ToastData | null; onDo
   const [shown, setShown] = useState<ToastData | null>(toast);
   const value = useSharedValue(0);
   const done = useRef(onDone);
-  done.current = onDone;
+  if (toast && toast.id !== shown?.id) setShown(toast);
   useEffect(() => {
-    value.value = withTiming(toast ? 1 : 0, { duration: still ? 0 : duration.toast, easing: Easing.bezier(...ease) });
+    done.current = onDone;
+  }, [onDone]);
+  useEffect(() => {
+    value.set(withTiming(toast ? 1 : 0, { duration: still ? 0 : duration.toast, easing: Easing.bezier(...ease) }));
     if (!toast) return;
-    setShown(toast);
     const timer = setTimeout(() => done.current(), toast.undo ? duration.toastStayUndo : duration.toastStay);
     return () => clearTimeout(timer);
   }, [still, toast, value]);

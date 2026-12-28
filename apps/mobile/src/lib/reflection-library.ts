@@ -1,5 +1,8 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
+import { scopedStorageKey } from "./owner-scope";
+import { supabase } from "./supabase";
+
 /**
  * Client-side reflection rows; replace with Supabase list when session + RLS land.
  * Shape aligns loosely with web note list DTOs for future swap-in.
@@ -16,38 +19,36 @@ export type ReflectionLibraryItem = {
   source: "local" | "supabase";
 };
 
-const KEY = "deennotes.mobile.reflectionLibrary.v1";
+const BASE = "deennotes.mobile.reflectionLibrary.v1";
 
 function sortByDateDesc(a: ReflectionLibraryItem, b: ReflectionLibraryItem): number {
   return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
 }
 
-export async function readReflectionLibrary(): Promise<ReflectionLibraryItem[]> {
+async function currentOwner(): Promise<string | null> {
+  const result = await supabase?.auth.getSession();
+  return result?.data.session?.user.id ?? null;
+}
+
+async function libraryKey(): Promise<string> {
+  return scopedStorageKey(BASE, await currentOwner());
+}
+
+function parseLibrary(raw: string | null): ReflectionLibraryItem[] {
+  if (!raw) return [];
   try {
-    const raw = await AsyncStorage.getItem(KEY);
-    if (!raw) return [];
     const parsed = JSON.parse(raw) as unknown;
     if (!Array.isArray(parsed)) return [];
     const out: ReflectionLibraryItem[] = [];
     for (const row of parsed) {
       if (!row || typeof row !== "object") continue;
       const o = row as Partial<ReflectionLibraryItem>;
-      if (
-        typeof o.id === "string" &&
-        typeof o.title === "string" &&
-        typeof o.created_at === "string"
-      ) {
+      if (typeof o.id === "string" && typeof o.title === "string" && typeof o.created_at === "string") {
         out.push({
           id: o.id,
           title: o.title,
-          short_summary:
-            typeof o.short_summary === "string" || o.short_summary === null
-              ? o.short_summary
-              : null,
-          main_reminder:
-            typeof o.main_reminder === "string" || o.main_reminder === null
-              ? o.main_reminder
-              : null,
+          short_summary: typeof o.short_summary === "string" || o.short_summary === null ? o.short_summary : null,
+          main_reminder: typeof o.main_reminder === "string" || o.main_reminder === null ? o.main_reminder : null,
           note_type: typeof o.note_type === "string" ? o.note_type : null,
           created_at: o.created_at,
           source: o.source === "supabase" ? "supabase" : "local",
@@ -60,8 +61,25 @@ export async function readReflectionLibrary(): Promise<ReflectionLibraryItem[]> 
   }
 }
 
+export async function readReflectionLibrary(): Promise<ReflectionLibraryItem[]> {
+  try {
+    const owner = await currentOwner();
+    const key = scopedStorageKey(BASE, owner);
+    const scoped = await AsyncStorage.getItem(key);
+    if (scoped) return parseLibrary(scoped);
+    if (owner) return [];
+    const legacy = await AsyncStorage.getItem(BASE);
+    if (!legacy) return [];
+    await AsyncStorage.setItem(key, legacy);
+    await AsyncStorage.removeItem(BASE);
+    return parseLibrary(legacy);
+  } catch {
+    return [];
+  }
+}
+
 export async function writeReflectionLibrary(next: ReflectionLibraryItem[]): Promise<void> {
-  await AsyncStorage.setItem(KEY, JSON.stringify(next));
+  await AsyncStorage.setItem(await libraryKey(), JSON.stringify(next));
 }
 
 /** Optional: append a local draft when compose saves (future). */
@@ -85,4 +103,8 @@ export async function appendLocalReflection(
 export async function removeLocalReflection(id: string): Promise<void> {
   const list = await readReflectionLibrary();
   await writeReflectionLibrary(list.filter((row) => row.id !== id));
+}
+
+export async function clearReflectionLibrary(owner: string): Promise<void> {
+  await AsyncStorage.removeItem(scopedStorageKey(BASE, owner));
 }

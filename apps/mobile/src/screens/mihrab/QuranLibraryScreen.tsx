@@ -1,17 +1,18 @@
 import { useRouter } from "expo-router";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { FlatList, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import type { Chapter } from "../../api/types";
 import { Segmented, SearchField } from "../../design-system/Fields";
-import { IconButton } from "../../design-system/Button";
+import { AppScreenHeader } from "../../components/navigation/AppScreenHeader";
+import { QuickSettingsSheet } from "../../components/settings/QuickSettingsSheet";
 import { Row } from "../../design-system/Row";
 import { Text } from "../../design-system/Text";
 import { useTheme } from "../../theme/ThemeProvider";
 import { getJuzFirstAyah } from "../../lib/quran/juz-meta";
 import type { ContinueReadingState } from "../../lib/quran-continue-reading";
-import { SETTINGS_PROFILE_ROUTE, QURAN_PREFERENCES_ROUTE } from "../../contracts/nav";
+import { readStoredSegment, writeStoredSegment } from "../../lib/tab-segment-storage";
 
 type LibSegment = "surah" | "juz" | "marks";
 
@@ -44,7 +45,11 @@ export function QuranLibraryScreen({
   const router = useRouter();
   const { c, gutter } = useTheme();
   const [segment, setSegment] = useState<LibSegment>("surah");
+  useEffect(() => {
+    void readStoredSegment("quran", ["surah", "juz", "marks"] as const, "surah").then(setSegment);
+  }, []);
   const [query, setQuery] = useState("");
+  const [quickOpen, setQuickOpen] = useState(false);
 
   const ayahJump = matchAyahQuery(query);
   const filteredSurahs = useMemo(() => {
@@ -74,7 +79,7 @@ export function QuranLibraryScreen({
       <Row
         first={index === 0}
         title={item.nameSimple}
-        sub={`${item.translatedName ?? item.revelationPlace}, ${item.versesCount} ayahs`}
+        sub={`${item.translatedName ?? item.revelationPlace}, ${item.versesCount} ${item.versesCount === 1 ? "ayah" : "ayahs"}`}
         leading={
           <Text variant="secondary" tone="goldText" style={{ width: 30, textAlign: "center", fontSize: 19 }}>
             {item.id}
@@ -82,7 +87,10 @@ export function QuranLibraryScreen({
         }
         onPress={() => router.push(`/quran/${item.id}?mode=continueReading`)}
         trailing={
-          <Text accessibilityLanguage="ar" style={{ fontSize: 22, lineHeight: 32, color: c.emerald }}>
+          <Text
+            accessibilityLanguage="ar"
+            style={{ fontSize: 22, lineHeight: 32, color: c.emerald, writingDirection: "rtl", textAlign: "right" }}
+          >
             {item.nameArabic}
           </Text>
         }
@@ -93,11 +101,9 @@ export function QuranLibraryScreen({
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }} edges={["top", "left", "right"]}>
+      <AppScreenHeader leading={<Text variant="title">Quran</Text>} onSettings={() => setQuickOpen(true)} />
+      <QuickSettingsSheet context="quran" open={quickOpen} onClose={() => setQuickOpen(false)} />
       <View style={{ paddingHorizontal: gutter, paddingTop: 8, gap: 10 }}>
-        <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-          <Text variant="title">Quran</Text>
-          <IconButton icon="gear" label="Quran reading settings" onPress={() => router.push(QURAN_PREFERENCES_ROUTE)} />
-        </View>
 
         {continueReading ? (
           <Row
@@ -121,7 +127,10 @@ export function QuranLibraryScreen({
         <Segmented
           label="Library section"
           value={segment}
-          onChange={setSegment}
+          onChange={(next) => {
+            setSegment(next);
+            void writeStoredSegment("quran", next);
+          }}
           options={[
             { id: "surah", label: "Surahs" },
             { id: "juz", label: "Juz" },

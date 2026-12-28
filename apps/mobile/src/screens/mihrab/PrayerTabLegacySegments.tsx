@@ -1,7 +1,8 @@
 import type { UseQueryResult } from "@tanstack/react-query";
 
-import type { PrayerCalendarDayDto, PrayerCalendarPayload, PrayerRamadanResponse } from "../../api/types";
+import type { PrayerRamadanResponse } from "../../api/types";
 import { Pressable, ScrollView, View } from "react-native";
+import { PrayerMonthCalendar } from "../../components/prayer/PrayerMonthCalendar";
 
 import { PrayerReminderPrefs } from "../../components/PrayerReminderPrefs";
 import { Button } from "../../design-system/Button";
@@ -40,7 +41,7 @@ export function PrayerTodayError({
   return (
     <StateMessage
       title="Prayer times are pausing"
-      body="Check your connection or choose a city in Preferences."
+      body="Check your connection or choose a city in Settings."
       action={retrying ? "Refreshing…" : "Try again gently"}
       onAction={onRetry}
     />
@@ -82,7 +83,7 @@ export function RamadanSegment({
     return (
       <Section title="Ramadan window" top={14}>
         <Text variant="secondary">
-          Month-aware overlays, tarawīh scaffolding, and this seasonal card stay with DeenNotes Plus subscribers.
+          The Ramadan companion stays free. Advanced planning stays with DeenNotes Plus.
         </Text>
         <Button label="Explore Plus calmly" onPress={onPaywall} style={{ marginTop: 14 }} />
       </Section>
@@ -111,65 +112,20 @@ export function RamadanSegment({
           </Text>
         </>
       ) : (
-        <Text variant="secondary">Ramadan data unavailable for this request.</Text>
+        <Text variant="secondary">Ramadan dates are unavailable right now.</Text>
       )}
     </Section>
   );
 }
 
 export function CalendarSegment({
-  unlocked,
-  query,
+  plannerUnlocked,
   onPaywall,
 }: {
-  unlocked: boolean;
-  query: UseQueryResult<PrayerCalendarPayload | undefined>;
+  plannerUnlocked: boolean;
   onPaywall: () => void;
 }) {
-  if (!unlocked) {
-    return (
-      <Section title="Month at a glance" top={14}>
-        <Text variant="secondary">
-          Planner-style month strips stay with DeenNotes Plus — today&apos;s salah times remain open for everyone.
-        </Text>
-        <Button label="Unlock planner tools" onPress={onPaywall} style={{ marginTop: 14 }} />
-      </Section>
-    );
-  }
-  return (
-    <Section title="Month at a glance" top={14}>
-      {query.isLoading ? (
-        <View style={{ gap: 8, paddingVertical: 8 }}>
-          <Skeleton height={52} />
-          <Skeleton height={12} width="84%" />
-        </View>
-      ) : query.error ? (
-        <Text variant="secondary">The month view could not load. Check your connection or try again in a moment.</Text>
-      ) : query.data?.days?.length ? (
-        <>
-          <Text variant="secondary">
-            {query.data.locationLabel} · {query.data.month}/{query.data.year}
-          </Text>
-          {query.data.days.slice(0, 7).map((d: PrayerCalendarDayDto) => (
-            <View
-              key={d.gregorianReadable}
-              style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: "transparent" }}
-            >
-              <View style={{ flex: 1 }}>
-                <Text variant="rowTitle">{d.gregorianReadable}</Text>
-                <Text variant="rowSub">{d.hijriLabel}</Text>
-              </View>
-              <Text variant="listTime">{d.timings.Fajr}</Text>
-              <Text variant="listTime">{d.timings.Maghrib}</Text>
-            </View>
-          ))}
-          <Text variant="small">Showing the first seven days — full grid interactions come later.</Text>
-        </>
-      ) : (
-        <Text variant="secondary">No days in response.</Text>
-      )}
-    </Section>
-  );
+  return <PrayerMonthCalendar plannerUnlocked={plannerUnlocked} onUnlockPlanner={onPaywall} />;
 }
 
 function MethodChip({
@@ -219,6 +175,7 @@ export function PrayerPreferencesSegment(props: {
   locBusy: boolean;
   methodId: number;
   madhab: 0 | 1;
+  timeFormat: "system" | "12" | "24";
   permissionLine: string | null;
   notifyBusy: boolean;
   notifyHint: string | null;
@@ -231,6 +188,7 @@ export function PrayerPreferencesSegment(props: {
   onSaveManual: () => void;
   onMethod: (id: number) => void;
   onMadhab: (id: 0 | 1) => void;
+  onTimeFormat: (value: "system" | "12" | "24") => void;
   onRequestNotifications: () => void;
   onPaywallReminders: () => void;
   onAfterReminderChange: () => void;
@@ -289,6 +247,19 @@ export function PrayerPreferencesSegment(props: {
         </View>
       </Section>
 
+      <Section title="Clock" top={24}>
+        <Text variant="secondary">Choose 12-hour or 24-hour prayer times, or follow this device.</Text>
+        <View style={{ flexDirection: "row", gap: 10, marginTop: 8 }}>
+          {([
+            ["system", "Device"],
+            ["12", "12-hour"],
+            ["24", "24-hour"],
+          ] as const).map(([id, label]) => (
+            <MethodChip key={id} wide label={label} selected={props.timeFormat === id} onPress={() => props.onTimeFormat(id)} />
+          ))}
+        </View>
+      </Section>
+
       <PrayerReminderPrefs
         advancedUnlocked={props.plannerUnlocked}
         onRequestAdvanced={props.onPaywallReminders}
@@ -297,8 +268,7 @@ export function PrayerPreferencesSegment(props: {
 
       <Section title="Notifications" top={24}>
         <Text variant="secondary">
-          Quiet local reminders timed to your salah — no marketing. You can decline; you can try again anytime from Prayer
-          → Preferences.
+          Quiet local reminders timed to your salah. You can decline, and you can change this later in Settings.
         </Text>
         {props.permissionLine ? (
           <Text variant="small">System permission: {props.permissionLine}</Text>

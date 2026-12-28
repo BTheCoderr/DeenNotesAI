@@ -1,5 +1,6 @@
 import { readerSource, validReaderChapter, validDirectory } from "@shared/quran-reader-source";
 import { apiUrl } from "../lib/apiBase";
+import { normalizeChapterVerses } from "../lib/quran/normalize-verses";
 
 import {
   splitQuranApiJson,
@@ -31,8 +32,11 @@ export async function fetchChapters(): Promise<{
   return { chapters: data.chapters, meta };
 }
 
-export async function fetchChapterVerses(chapterId: number): Promise<ChapterVersesResponse> {
-  const url = apiUrl(`/api/quran/chapters/${chapterId}/verses`);
+export async function fetchChapterVerses(
+  chapterId: number,
+  translationId = 20,
+): Promise<ChapterVersesResponse> {
+  const url = apiUrl(`/api/quran/chapters/${chapterId}/verses?translations=${translationId}`);
   const res = await fetch(url);
   const raw: unknown = await res.json();
   const { data, meta } = splitQuranApiJson<ChapterVersesResponse>(raw);
@@ -46,7 +50,7 @@ export async function fetchChapterVerses(chapterId: number): Promise<ChapterVers
   if (!readerSource(meta) || !validReaderChapter(chapterId, data.verses)) {
     throw new Error("Unexpected verses response");
   }
-  return data;
+  return normalizeChapterVerses(data);
 }
 
 export async function fetchVerseAudio(

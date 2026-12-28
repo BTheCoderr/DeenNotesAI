@@ -18,7 +18,9 @@ const bars = 36;
 export function Waveform({ level, active }: { level: number; active: boolean }) {
   const [history, setHistory] = useState<number[]>(() => Array.from({ length: bars }, () => 0));
   const latest = useRef(level);
-  latest.current = level;
+  useEffect(() => {
+    latest.current = level;
+  }, [level]);
   useEffect(() => {
     if (!active) return;
     const timer = setInterval(() => setHistory((now) => [...now.slice(1), Math.min(1, Math.max(0, latest.current))]), 200);

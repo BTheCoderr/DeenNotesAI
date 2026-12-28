@@ -30,6 +30,8 @@ import {
 } from "../../src/lib/khutbah-recordings-storage";
 import { generateNotePayloadForMode } from "../../src/lib/note-mode-submit";
 import { grantAiReflectionConsent, hasAiReflectionConsent } from "../../src/lib/ai-consent";
+import { readComposeDraft, writeComposeDraft } from "../../src/lib/compose-draft-storage";
+import { setActivityFlag } from "../../src/lib/purchases/activity-flags";
 import { captureAppIssue } from "../../src/lib/sentry/mobile";
 import { supabase } from "../../src/lib/supabase";
 import { useTheme } from "../../src/theme/ThemeProvider";
@@ -68,50 +70,57 @@ function ComposeModeScreen() {
   const meta = id ? NOTE_MODE_CONTRACTS.find((m) => m.id === id) : undefined;
   const blocked = Boolean(meta?.comingSoon);
 
-  const [draft, setDraft] = useState("");
+  const [draft, setDraft] = useState(() => {
+    if (id !== "quran_reflection") return "";
+    const s = Number(seedSurahRaw);
+    const a = Number(seedAyahRaw);
+    if (!Number.isFinite(s) || s < 1 || !Number.isFinite(a) || a < 1) return "";
+    return `Reflection — Surah ${Math.trunc(s)}, Ayah ${Math.trunc(a)}\n\n`;
+  });
+  const [budgetNote, setBudgetNote] = useState(false);
   const submitOnce = useRef(createSubmissionGuard()).current;
   const [savedId, setSavedId] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  const [khLoading, setKhLoading] = useState(false);
-  const [khMeta, setKhMeta] = useState<KhutbahRecordingMeta | null>(null);
-  const quranDraftSeededRef = useRef(false);
+  const khNeeded = id === "record_khutbah" && Boolean(recordingIdResolved);
+  const khKey = `${id ?? ""}:${recordingIdResolved ?? ""}:${session.ready ? "1" : "0"}:${session.session?.user.id ?? ""}`;
+  const [khState, setKhState] = useState<{ key: string; meta: KhutbahRecordingMeta | null }>({ key: "", meta: null });
+  const khMeta = khNeeded && session.ready && khState.key === khKey ? khState.meta : null;
+  const khLoading = khNeeded && (!session.ready || khState.key !== khKey);
   const [aiConsentOpen, setAiConsentOpen] = useState(false);
   const pendingCraftRetry = useRef(false);
 
   useEffect(() => {
-    if (id !== "record_khutbah") {
-      setKhMeta(null);
-      setKhLoading(false);
-      return;
-    }
-    if (!recordingIdResolved) {
-      setKhMeta(null);
-      setKhLoading(false);
-      return;
-    }
-    setKhMeta(null);
-    if (!session.ready) return;
-    setKhLoading(true);
+    if (!khNeeded || !recordingIdResolved || !session.ready) return;
     let cancelled = false;
     void getKhutbahRecording(recordingIdResolved, session.session?.user.id ?? null).then((m) => {
       if (cancelled) return;
-      setKhMeta(m);
-      setKhLoading(false);
-    }).catch(() => { if (!cancelled) { setKhMeta(null); setKhLoading(false); } });
+      setKhState({ key: khKey, meta: m });
+    }).catch(() => { if (!cancelled) setKhState({ key: khKey, meta: null }); });
     return () => {
       cancelled = true;
     };
-  }, [id, recordingIdResolved, session.ready, session.session?.user.id]);
+  }, [khNeeded, khKey, recordingIdResolved, session.ready, session.session?.user.id]);
 
   useEffect(() => {
-    if (id !== "quran_reflection" || quranDraftSeededRef.current) return;
-    const s = Number(seedSurahRaw);
-    const a = Number(seedAyahRaw);
-    if (!Number.isFinite(s) || s < 1 || !Number.isFinite(a) || a < 1) return;
-    setDraft(`Reflection — Surah ${Math.trunc(s)}, Ayah ${Math.trunc(a)}\n\n`);
-    quranDraftSeededRef.current = true;
-  }, [id, seedAyahRaw, seedSurahRaw]);
+    setActivityFlag("composing", true);
+    return () => setActivityFlag("composing", false);
+  }, []);
+
+  useEffect(() => {
+    if (!id) return;
+    void readComposeDraft(session.session?.user.id ?? null, id).then((saved) => {
+      if (saved) setDraft((current) => current || saved);
+    });
+  }, [id, session.session?.user.id]);
+
+  useEffect(() => {
+    if (!id) return;
+    const handle = setTimeout(() => {
+      void writeComposeDraft(session.session?.user.id ?? null, id, draft);
+    }, 400);
+    return () => clearTimeout(handle);
+  }, [draft, id, session.session?.user.id]);
 
   useLayoutEffect(() => {
     navigation.setOptions({ title: meta?.label ?? "Compose", headerShown: false });
@@ -183,6 +192,7 @@ function ComposeModeScreen() {
           setErr("Your reflection was saved, but the recording link could not be saved.");
         }
       }
+      await writeComposeDraft(session.session?.user.id ?? null, id ?? "note", "");
       await Promise.allSettled([
         qc.invalidateQueries({ queryKey: deenNotesListQueryKey }),
         logFirstReflectionSavedOnce(),
@@ -195,6 +205,11 @@ function ComposeModeScreen() {
       }
       if (e instanceof GenerationError) {
         setErr(e.message);
+        if (e.code === "AI_BUDGET" || e.code === "AI_BUSY" || e.code === "AI_UNAVAILABLE") {
+          setBudgetNote(true);
+          setErr("AI reflections are temporarily unavailable. Your draft is still here, and you can save a personal note.");
+          return;
+        }
         if (e.code === "AI_QUOTA" && purchasesAvailable) openPaywall("compose_ai_quota");
         return;
       }
@@ -203,11 +218,7 @@ function ComposeModeScreen() {
         e,
         id ? { noteType: id, hasRecording: Boolean(recordingIdResolved) } : undefined,
       );
-      setErr(
-        __DEV__ && e instanceof Error
-          ? e.message
-          : "We could not craft that reflection. Check connection and sign-in, then try again.",
-      );
+      setErr("We could not craft that reflection. Check connection and sign-in, then try again.");
     } finally {
       setSubmitting(false);
     }
@@ -250,8 +261,7 @@ function ComposeModeScreen() {
           ) : blocked ? (
             <>
               <Text variant="secondary">
-                This mode is marked coming soon in the shared note contract. Nothing is wrong on your side — we&apos;ll
-                open full capture with device-safe flows in a later drop.
+                This way of capturing is not available yet. Nothing is wrong on your side.
               </Text>
               <Text variant="secondary">
                 You can use Paste Notes, Quran Reflection, or Personal Reminder today from the new reflection sheet.
@@ -337,6 +347,7 @@ function ComposeModeScreen() {
                 editable={!submitting}
               />
               {err ? <ErrorNote>{err}</ErrorNote> : null}
+              {budgetNote ? <Button kind="quiet" label="Save as a personal note" onPress={() => router.push("/compose/plain_note")} /> : null}
               <Button
                 label="Craft reflection"
                 onPress={() => void requestCraft(false)}

@@ -1,35 +1,18 @@
 import { useRouter } from "expo-router";
 import { useMemo, useState } from "react";
-import {
-  Alert,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from "react-native";
+import { Alert, Pressable, ScrollView, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { QuranReadingModePicker } from "../../src/components/quran/QuranReadingModePicker";
 import { ScreenErrorBoundary } from "../../src/components/ScreenErrorBoundary";
 import { useChapters } from "../../src/api/hooks/useChapters";
+import { Button } from "../../src/design-system/Button";
+import { NoteInput } from "../../src/design-system/Fields";
+import { Text } from "../../src/design-system/Text";
 import { getJuzFirstAyah } from "../../src/lib/quran/juz-meta";
 import { persistHubSelection, resolveContinueReadingPosition } from "../../src/services/quranReadingService";
 import type { QuranReadingModeId } from "../../src/types/quran-reading";
-import {
-  border,
-  bronze,
-  cardBg,
-  emerald,
-  fontSerifHeading,
-  fontSizes,
-  ink,
-  muted,
-  radii,
-  spacing,
-  stone,
-} from "../../src/theme";
+import { useTheme } from "../../src/theme/ThemeProvider";
 
 const LABELS: Record<QuranReadingModeId, string> = {
   continueReading: "Continue reading • where you paused",
@@ -42,6 +25,7 @@ const LABELS: Record<QuranReadingModeId, string> = {
 
 function QuranReadingHubInner() {
   const router = useRouter();
+  const { c, gutter } = useTheme();
   const { data: chData } = useChapters();
   const chapters = useMemo(() => chData?.chapters ?? [], [chData?.chapters]);
 
@@ -151,103 +135,56 @@ function QuranReadingHubInner() {
   }
 
   return (
-    <SafeAreaView style={styles.safe} edges={["bottom", "left", "right"]}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }} edges={["bottom", "left", "right"]}>
       <ScrollView
-        style={styles.scroll}
-        contentContainerStyle={styles.content}
+        contentContainerStyle={{ paddingHorizontal: gutter, paddingTop: 8, paddingBottom: 120, gap: 16 }}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
-        <Text style={styles.h1}>Quran • reading modes</Text>
-        <Text style={styles.lead}>
-          Choose intention first — verses stay on your phone with gentle Arabic, translations, bookmarks, and
-          reflections when you tap Reflect on this.
+        <Text variant="heading">Reading modes</Text>
+        <Text variant="secondary">
+          Choose intention first. Verses stay on your phone with Arabic, translations, bookmarks, and reflections.
         </Text>
 
         <QuranReadingModePicker selected={mode} onSelectMode={setMode} />
 
         {mode !== "continueReading" && mode !== "fullQuran" && mode !== "juz" ? (
-          <View style={styles.form}>
-            <Text style={styles.k}>Surah</Text>
-            <TextInput
-              value={surahPick}
-              onChangeText={setSurahPick}
-              keyboardType="number-pad"
-              placeholder="e.g. 2"
-              placeholderTextColor={muted}
-              style={styles.input}
-            />
-            {(mode === "singleAyah" || mode === "ayahRange") && (
-              <>
-                <Text style={styles.k}>{mode === "singleAyah" ? "Ayah" : "From ayah"}</Text>
-                <TextInput
-                  value={startAyah}
-                  onChangeText={setStartAyah}
-                  keyboardType="number-pad"
-                  placeholder="1"
-                  placeholderTextColor={muted}
-                  style={styles.input}
-                />
-              </>
-            )}
+          <View style={{ gap: 10 }}>
+            <NoteInput label="Surah" value={surahPick} onChangeText={setSurahPick} keyboardType="number-pad" placeholder="e.g. 2" minHeight={52} />
+            {(mode === "singleAyah" || mode === "ayahRange") ? (
+              <NoteInput label={mode === "singleAyah" ? "Ayah" : "From ayah"} value={startAyah} onChangeText={setStartAyah} keyboardType="number-pad" placeholder="1" minHeight={52} />
+            ) : null}
             {mode === "ayahRange" ? (
-              <>
-                <Text style={styles.k}>Through ayah</Text>
-                <TextInput
-                  value={endAyah}
-                  onChangeText={setEndAyah}
-                  keyboardType="number-pad"
-                  placeholder={startAyah}
-                  placeholderTextColor={muted}
-                  style={styles.input}
-                />
-              </>
+              <NoteInput label="Through ayah" value={endAyah} onChangeText={setEndAyah} keyboardType="number-pad" placeholder={startAyah} minHeight={52} />
             ) : null}
           </View>
         ) : null}
 
         {mode === "juz" ? (
-          <View style={styles.form}>
-            <Text style={styles.k}>Jūz (1 – 30)</Text>
-            <TextInput
-              value={juzNum}
-              onChangeText={setJuzNum}
-              keyboardType="number-pad"
-              placeholder="15"
-              placeholderTextColor={muted}
-              style={styles.input}
-            />
-          </View>
+          <NoteInput label="Juz (1 – 30)" value={juzNum} onChangeText={setJuzNum} keyboardType="number-pad" placeholder="15" minHeight={52} />
         ) : null}
 
-        <View style={styles.note}>
-          <Text style={styles.noteTxt}>{LABELS[mode]}</Text>
+        <View style={{ gap: 8 }}>
+          <Text variant="secondary">{LABELS[mode]}</Text>
           {surahChoices.length ? (
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipRail}>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false}>
               {surahChoices.map((s) => (
                 <Pressable
                   key={s.id}
                   onPress={() => setSurahPick(String(s.id))}
-                  style={({ pressed }) => [styles.chip, pressed && { opacity: 0.92 }]}
+                  style={{ marginRight: 8, minHeight: 44, paddingHorizontal: 12, borderRadius: 22, borderWidth: 1, borderColor: surahPick === String(s.id) ? c.fill : c.line, justifyContent: "center", backgroundColor: surahPick === String(s.id) ? c.mint : "transparent" }}
                 >
-                  <Text style={styles.chipTxt}>{s.id}</Text>
+                  <Text variant="small" tone="emerald">{s.id}</Text>
                 </Pressable>
               ))}
             </ScrollView>
           ) : (
-            <Text style={styles.mutedQuiet}>Chapter index appears when gently online once.</Text>
+            <Text variant="small">Chapter index appears after the catalogue loads once.</Text>
           )}
         </View>
 
-        <Pressable accessibilityRole="button" onPress={() => void go()} style={styles.primary}>
-          <Text style={styles.primaryTxt}>
-            {mode === "continueReading" ? "Return to paused ayah" : "Open calm reader"}
-          </Text>
-        </Pressable>
-
-        <Pressable onPress={() => router.push("/(tabs)/quran")} style={styles.ghost}>
-          <Text style={styles.ghostTxt}>Surah catalogue</Text>
-        </Pressable>
+        <Button label={mode === "continueReading" ? "Return to paused ayah" : "Open reader"} onPress={() => void go()} />
+        <Button kind="quiet" label="Surah catalogue" onPress={() => router.push("/(tabs)/quran")} />
       </ScrollView>
     </SafeAreaView>
   );
@@ -260,85 +197,3 @@ export default function QuranReadingHubRoute() {
     </ScreenErrorBoundary>
   );
 }
-
-const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: stone },
-  scroll: { flex: 1 },
-  content: {
-    padding: spacing.xl,
-    gap: spacing.lg,
-    paddingBottom: 120,
-  },
-  h1: {
-    fontFamily: fontSerifHeading,
-    fontSize: fontSizes.xxl,
-    fontWeight: "600",
-    color: ink,
-  },
-  lead: { fontSize: fontSizes.sm, color: muted, lineHeight: 22 },
-  form: {
-    marginTop: -spacing.sm,
-    gap: spacing.sm,
-    backgroundColor: cardBg,
-    borderRadius: radii.lg,
-    borderWidth: 1,
-    borderColor: border,
-    padding: spacing.md,
-  },
-  k: {
-    fontSize: 11,
-    fontWeight: "800",
-    color: bronze,
-    textTransform: "uppercase",
-    letterSpacing: 0.85,
-    marginBottom: -4,
-  },
-  input: {
-    borderWidth: 1,
-    borderColor: border,
-    borderRadius: radii.md,
-    paddingHorizontal: spacing.md,
-    paddingVertical: 12,
-    fontSize: fontSizes.md,
-    color: ink,
-    backgroundColor: "#fff",
-  },
-  note: {
-    gap: spacing.sm,
-    marginTop: -spacing.sm,
-    paddingHorizontal: spacing.xs,
-  },
-  noteTxt: { fontSize: fontSizes.sm, color: ink, fontWeight: "700" },
-  chipRail: { flexGrow: 0 },
-  chip: {
-    marginRight: 8,
-    paddingVertical: spacing.xs + 2,
-    paddingHorizontal: spacing.sm + 4,
-    borderRadius: radii.pill,
-    borderWidth: 1,
-    borderColor: "rgba(18,122,99,0.22)",
-    backgroundColor: cardBg,
-  },
-  chipTxt: { fontSize: fontSizes.sm, fontWeight: "700", color: emerald },
-  mutedQuiet: { fontSize: fontSizes.xs, color: muted, lineHeight: 18 },
-  primary: {
-    backgroundColor: emerald,
-    paddingVertical: spacing.md + 4,
-    borderRadius: radii.pill,
-    alignItems: "center",
-    marginTop: spacing.sm,
-    minHeight: 52,
-    justifyContent: "center",
-  },
-  primaryTxt: { fontSize: fontSizes.md, color: "#fff", fontWeight: "800" },
-  ghost: {
-    alignSelf: "center",
-    paddingVertical: spacing.sm + 6,
-    paddingHorizontal: spacing.lg + 14,
-    borderRadius: radii.pill,
-    borderWidth: 1,
-    borderColor: border,
-    backgroundColor: cardBg,
-  },
-  ghostTxt: { fontSize: fontSizes.sm, fontWeight: "700", color: ink },
-});

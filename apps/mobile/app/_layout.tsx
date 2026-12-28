@@ -16,6 +16,7 @@ import { MobileMonitoringBootstrap } from "../src/components/MobileMonitoringBoo
 import { PrayerEngineEffects } from "../src/components/PrayerEngineEffects";
 import { ProductLifecycleAnalytics } from "../src/components/ProductLifecycleAnalytics";
 import { WidgetSnapshotEffects } from "../src/components/WidgetSnapshotEffects";
+import { SessionBootstrap } from "../src/components/SessionBootstrap";
 import { NetworkStatusProvider } from "../src/context/NetworkStatusContext";
 import { PremiumProvider } from "../src/context/PremiumContext";
 import { QuranPlaybackProvider } from "../src/context/QuranPlaybackContext";
@@ -25,6 +26,7 @@ import {
   MobileAppearanceProvider,
   useMobileAppearance,
 } from "../src/hooks/useMobileAppearance";
+import { ReadingSizeProvider, useReadingSize } from "../src/hooks/useReadingSize";
 import { ThemeProvider } from "../src/theme/ThemeProvider";
 import { emerald, stone } from "../src/theme";
 
@@ -43,6 +45,7 @@ void SplashScreen.preventAutoHideAsync();
 
 function RootLayoutInner() {
   const appearance = useMobileAppearance();
+  const { readingSize } = useReadingSize();
   const [fontsLoaded, fontError] = useFonts({
     AmiriQuran: require("../assets/fonts/AmiriQuran-Regular.ttf"),
     "NewsreaderDisplay-Regular": require("../assets/fonts/NewsreaderDisplay-Regular.ttf"),
@@ -60,7 +63,7 @@ function RootLayoutInner() {
 
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
-    <ThemeProvider appearance={appearance}>
+    <ThemeProvider appearance={appearance} readingSize={readingSize}>
     <QueryClientProvider client={queryClient}>
       <PremiumProvider>
         <ProductLifecycleAnalytics />
@@ -69,6 +72,7 @@ function RootLayoutInner() {
         <MobileMonitoringBootstrap />
         <PrayerEngineEffects />
         <WidgetSnapshotEffects />
+        <SessionBootstrap />
         <StatusBar style={appearance === "dark" ? "light" : "dark"} />
         <View style={{ flex: 1 }}>
           <OfflineRibbon />
@@ -93,6 +97,7 @@ function RootLayoutInner() {
                   name="settings"
                   options={{
                     headerShown: false,
+                    presentation: "fullScreenModal",
                   }}
                 />
                 <Stack.Screen
@@ -168,6 +173,13 @@ function RootLayoutInner() {
                 />
                 <Stack.Screen name="quran" options={{ headerShown: false }} />
                 <Stack.Screen
+                  name="plus"
+                  options={{
+                    headerShown: false,
+                    presentation: "fullScreenModal",
+                  }}
+                />
+                <Stack.Screen
                   name="salah-planner"
                   options={{
                     headerShown: true,
@@ -203,7 +215,9 @@ function RootLayoutInner() {
 export default function RootLayout() {
   return (
     <MobileAppearanceProvider>
-      <RootLayoutInner />
+      <ReadingSizeProvider>
+        <RootLayoutInner />
+      </ReadingSizeProvider>
     </MobileAppearanceProvider>
   );
 }

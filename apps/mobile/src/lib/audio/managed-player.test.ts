@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createManagedPlayer } from "./managed-player";
 
 const native = vi.hoisted(() => ({
   listener: null as null | ((s: Record<string, unknown>) => void),
@@ -27,8 +28,6 @@ vi.mock("expo-audio", () => ({
     return native.player;
   }),
 }));
-
-import { createManagedPlayer } from "./managed-player";
 
 const emit = (s: Record<string, unknown>) =>
   native.listener?.({

@@ -2,7 +2,7 @@ import { RestMode, useRestMode } from "../../src/components/RestMode";
 import { Button } from "../../src/design-system/Button";
 import { NoteInput, SearchField } from "../../src/design-system/Fields";
 import { PlannerSection, PlannerTask } from "../../src/design-system/Prayer";
-import { ErrorNote, Skeleton, StateMessage } from "../../src/design-system/Status";
+import { ErrorNote, Skeleton } from "../../src/design-system/Status";
 import { Text as MihrabText } from "../../src/design-system/Text";
 import { useTheme } from "../../src/theme/ThemeProvider";
 import { useFocusEffect } from "expo-router";
@@ -130,6 +130,12 @@ function SalahPlannerInner() {
                 ? "Shape your day around the five daily prayers — one small step at a time."
                 : "Organise today's intentions around the five daily prayers."}
             </MihrabText>
+            {currentPrayer || nextPrayer ? (
+              <MihrabText variant="small" style={{ marginTop: 6 }}>
+                {currentPrayer ? `Now: ${currentPrayer}` : "Prayer window unavailable"}
+                {nextPrayer ? ` · Next: ${nextPrayer}` : ""}
+              </MihrabText>
+            ) : null}
           </View>
 
           <RestMode/>

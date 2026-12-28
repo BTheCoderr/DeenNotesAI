@@ -19,6 +19,7 @@ import { commitKhutbahRecording } from "../../src/lib/khutbah-recordings-storage
 import { safeBack } from "../../src/lib/navigation/safe-back";
 import { usePremium } from "../../src/hooks/usePremium";
 import { usePremiumFeatureFlags } from "../../src/hooks/usePremiumFeatureFlags";
+import { setActivityFlag } from "../../src/lib/purchases/activity-flags";
 import { SceneTheme, useTheme } from "../../src/theme/ThemeProvider";
 
 function KhutbahRecordingSessionScreen({ owner }: { owner: string | null }) {
@@ -41,6 +42,10 @@ function KhutbahRecordingSessionScreen({ owner }: { owner: string | null }) {
   } = useKhutbahRecorder();
 
   const [savedId, setSavedId] = useState<string | null>(null);
+  useEffect(() => {
+    setActivityFlag("recording", true);
+    return () => setActivityFlag("recording", false);
+  }, []);
   const [background, setBackground] = useState(false);
   const [pending, setPending] = useState<{ uri: string; durationMillis: number } | null>(null);
   const [markers, setMarkers] = useState<number[]>([]);

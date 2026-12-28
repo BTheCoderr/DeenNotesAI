@@ -1,16 +1,17 @@
 import { usableDraft } from "@shared/device-library";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { Ionicons } from "@expo/vector-icons";
 import { isLoaded } from "expo-font";
 import { Stack, useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useMemo, useRef, useState } from "react";
-import { Alert, FlatList, Pressable, Share, StyleSheet, Text, TextInput, View } from "react-native";
+import { Alert, FlatList, Pressable, Share, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ayahNoteKey, encodeAyahNote, AYAH_NOTE_LIMIT, localVerseKey, notePrefix, readAyahNote, searchText } from "@shared/ayah-note";
 import { useMobileSession } from "../../src/hooks/useMobileSession";
+import { SearchField } from "../../src/design-system/Fields";
+import { ArabicText, Text } from "../../src/design-system/Text";
 import { readChaptersSnapshot } from "../../src/lib/quran-chapters-snapshot";
 import { readCachedChapterVerses } from "../../src/lib/quran-offline-cache";
-import { border, cardBg, emerald, ink, muted, stone } from "../../src/theme";
+import { useTheme } from "../../src/theme/ThemeProvider";
 
 type Entry = { key: string; chapter: number; verse: number; name: string; body: string; arabic: string; updated: number };
 
@@ -55,6 +56,7 @@ export default function Notes() {
 function Library({ owner }: { owner: string | null }) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { c, gutter } = useTheme();
   const [query, setQuery] = useState("");
   const [library, setLibrary] = useState<Awaited<ReturnType<typeof readLibrary>> | null>(null);
   const [error, setError] = useState(false);
@@ -66,8 +68,9 @@ function Library({ owner }: { owner: string | null }) {
     focused.current = true;
     setError(false);
     setLibrary(null);
-    void readLibrary(owner).then(data => { if (active) setLibrary(data); })
-      .catch(() => { if (active) setError(true); });
+    const reloadId = attempt;
+    void readLibrary(owner).then(data => { if (active && reloadId === attempt) setLibrary(data); })
+      .catch(() => { if (active && reloadId === attempt) setError(true); });
     return () => { active = false; focused.current = false; };
   }, [owner, attempt]));
 
@@ -158,50 +161,33 @@ function Library({ owner }: { owner: string | null }) {
     finally { if (focused.current) retry(n => n + 1); setImporting(false); }
   }
 
-  return <View style={styles.page}>
+  return <View style={{ flex: 1, backgroundColor: c.bg, paddingHorizontal: gutter, paddingTop: 12, gap: 12 }}>
     <Stack.Screen options={{ headerRight: () => <Pressable accessibilityRole="button" disabled={!results.length}
       style={{ paddingVertical: 12, paddingHorizontal: 12, minHeight: 44, opacity: results.length ? 1 : 0.4 }} onPress={exportNotes}>
-      <Text style={styles.link}>Export</Text></Pressable> }} />
-    {owner && <Pressable accessibilityRole="button" style={{ padding: 14 }} disabled={importing}
+      <Text variant="action" tone="emerald">Export</Text></Pressable> }} />
+    {owner ? <Pressable accessibilityRole="button" style={{ minHeight: 44, justifyContent: "center" }} disabled={importing}
       onPress={() => Alert.alert("Copy guest notes?", "Only import your own notes. Copies stay in this account on this device. Guest originals stay visible in guest mode. Active drafts are protected. Import drafts separately after copying notes.", [
         { text: "Cancel", style: "cancel" }, { text: "Copy", onPress: () => void copyGuest(owner) }
-      ])}><Text style={styles.link}>{importing ? "Copying…" : "Import guest notes"}</Text></Pressable>}
-    {owner && <Pressable accessibilityRole="button" style={{ padding: 14 }} disabled={importing}
+      ])}><Text variant="action" tone="emerald">{importing ? "Copying…" : "Import guest notes"}</Text></Pressable> : null}
+    {owner ? <Pressable accessibilityRole="button" style={{ minHeight: 44, justifyContent: "center" }} disabled={importing}
       onPress={() => Alert.alert("Copy guest drafts?", "Copies your guest drafts only where saved notes match and no account draft exists. Originals stay in guest mode.", [
         {text:"Cancel",style:"cancel"}, {text:"Copy drafts",onPress:()=>void copyDrafts(owner)}
-      ])}><Text style={styles.link}>Import guest drafts</Text></Pressable>}
-    <View style={styles.search}>
-      <Ionicons name="search-outline" color={muted} size={20} />
-      <TextInput value={query} onChangeText={setQuery} accessibilityLabel="Search notes, surahs and verses"
-        clearButtonMode="while-editing" placeholder="Search notes, surahs or 94:5" placeholderTextColor={muted}
-        style={{ flex: 1, color: ink, minHeight: 48, fontSize: 16 }} />
-    </View>
-    <Text style={styles.hint}>{owner ? "On this device only. No automatic sync." : "Guest notes are visible to anyone using guest mode on this device."}</Text>
-    {library?.skipped ? <Text style={styles.hint}>{library.skipped} unreadable notes left unchanged and excluded from export.</Text> : null}
+      ])}><Text variant="action" tone="emerald">Import guest drafts</Text></Pressable> : null}
+    <SearchField label="Search notes, surahs and verses" value={query} onChangeText={setQuery} placeholder="Search notes, surahs or 94:5" />
+    <Text variant="small">{owner ? "On this device only. No automatic sync." : "Guest notes are visible to anyone using guest mode on this device."}</Text>
+    {library?.skipped ? <Text variant="small">{library.skipped} unreadable notes left unchanged and excluded from export.</Text> : null}
     <FlatList data={results} keyExtractor={item => item.key} keyboardShouldPersistTaps="handled"
       contentContainerStyle={{ paddingBottom: insets.bottom + 100 }}
-      ListEmptyComponent={error ? <Pressable accessibilityRole="button" onPress={() => retry(n => n + 1)}>
-        <Text style={styles.link}>Couldn’t open notes. Tap to retry.</Text></Pressable> :
-        <Text style={styles.hint}>{!library ? "Opening notes…" : library.rows.length ? "No matching notes." : "Open an ayah and tap Reflect on this to save your first note."}</Text>}
-      renderItem={({item}) => <Pressable accessibilityRole="button" accessibilityHint="Open this ayah in the reader"
-        onPress={() => router.push(`/quran/${item.chapter}?ayahStart=${item.verse}&mode=singleAyah`)} style={styles.card}>
-        <View style={styles.row}><Text style={styles.badge}>{item.chapter}:{item.verse} · {item.name}</Text>
-          <Ionicons name="chevron-forward" size={18} color={emerald} /></View>
-        {item.arabic ? <Text accessibilityLanguage="ar" numberOfLines={2} style={[styles.arabic, isLoaded("AmiriQuran") && { fontFamily: "AmiriQuran" }]}>{item.arabic}</Text> : null}
-        <Text style={styles.body} numberOfLines={5}>{item.body}</Text>
-        <Text style={styles.hint}>{item.updated ? new Date(item.updated).toLocaleDateString() + " · " : ""}Local</Text>
+      ListEmptyComponent={error ? <Pressable accessibilityRole="button" onPress={() => retry(n => n + 1)} style={{ minHeight: 44, justifyContent: "center" }}>
+        <Text variant="action" tone="emerald">Couldn’t open notes. Tap to retry.</Text></Pressable> :
+        <Text variant="secondary">{!library ? "Opening notes…" : library.rows.length ? "No matching notes." : "Open an ayah and tap Reflect on this to save your first note."}</Text>}
+      renderItem={({item, index}) => <Pressable accessibilityRole="button" accessibilityHint="Open this ayah in the reader"
+        onPress={() => router.push(`/quran/${item.chapter}?ayahStart=${item.verse}&mode=singleAyah`)}
+        style={{ paddingVertical: 14, borderTopWidth: index === 0 ? 0 : 1, borderTopColor: c.line, gap: 8 }}>
+        <Text variant="rowSub" tone="goldText">{item.chapter}:{item.verse} · {item.name}</Text>
+        {item.arabic ? <ArabicText size={24} numberOfLines={2} style={isLoaded("AmiriQuran") ? { fontFamily: "AmiriQuran" } : undefined}>{item.arabic}</ArabicText> : null}
+        <Text variant="note" numberOfLines={5}>{item.body}</Text>
+        <Text variant="small">{item.updated ? new Date(item.updated).toLocaleDateString() + " · " : ""}Local</Text>
       </Pressable>} />
   </View>;
 }
-
-const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: stone, paddingHorizontal: 16, paddingTop: 12, gap: 14 },
-  row: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
-  search: { flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 14, backgroundColor: cardBg, borderColor: border, borderWidth: 1, borderRadius: 14 },
-  card: { backgroundColor: cardBg, padding: 16, gap: 10, marginBottom: 14, borderRadius: 18, borderColor: border, borderWidth: 1 },
-  link: { fontWeight: "700", color: emerald, fontSize: 16 },
-  badge: { flexShrink: 1, backgroundColor: "#E7F3EA", color: "#10543E", padding: 8, borderRadius: 10, fontWeight: "600" },
-  arabic: { writingDirection: "rtl", textAlign: "right", color: ink, fontSize: 24, lineHeight: 52 },
-  body: { color: ink, fontSize: 17, lineHeight: 25, writingDirection: "auto", borderTopWidth: 1, borderColor: border, paddingTop: 10 },
-  hint: { color: muted, fontSize: 14, lineHeight: 20 },
-});

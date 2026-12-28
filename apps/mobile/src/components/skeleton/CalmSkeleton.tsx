@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { AccessibilityInfo, Animated, View, type StyleProp, type ViewStyle } from "react-native";
 
 import { radii, spacing } from "../../theme";
@@ -24,7 +24,7 @@ type PulseProps = {
 /** Gentle breathing skeleton block — honours Reduce Motion. */
 export function CalmPulseBlock({ height, style, accessibilityLabel }: PulseProps) {
   const reduced = usePrefersReducedMotion();
-  const op = useRef(new Animated.Value(0.42)).current;
+  const [op] = useState(() => new Animated.Value(0.42));
 
   useEffect(() => {
     if (reduced) {

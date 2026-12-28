@@ -40,11 +40,11 @@ export function NextPrayerCard({
   onManageReminders,
 }: Props) {
   const ok = Boolean(data && "ok" in data && data.ok);
-  const [, setTick] = useState(0);
+  const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
     if (!ok) return;
-    const id = setInterval(() => setTick((t) => t + 1), 1000);
+    const id = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(id);
   }, [ok]);
 
@@ -64,7 +64,7 @@ export function NextPrayerCard({
         <Text style={styles.label}>Prayer rhythm</Text>
         <Text style={styles.titleMuted}>Salah times are resting</Text>
         <Text style={styles.body}>
-          Location may be muted or offline. Tune city under Prayer → Preferences — we never rush the heart toward
+          Location may be muted or offline. Choose a city in Settings. We never rush the heart toward
           error screens.
         </Text>
         {__DEV__ && error instanceof Error ? <Text style={styles.dev}>{error.message}</Text> : null}
@@ -83,7 +83,7 @@ export function NextPrayerCard({
   const prayer = data as PrayerTodayPayload;
   const nextMs =
     prayer.schedule.nextAtEpochMs != null
-      ? Math.max(0, prayer.schedule.nextAtEpochMs - Date.now())
+      ? Math.max(0, prayer.schedule.nextAtEpochMs - now)
       : null;
 
   const timeWall = nextPrayerTimeText(prayer);

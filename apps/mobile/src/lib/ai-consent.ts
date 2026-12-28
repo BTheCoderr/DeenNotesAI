@@ -13,3 +13,7 @@ export async function hasAiReflectionConsent(): Promise<boolean> {
 export async function grantAiReflectionConsent(): Promise<void> {
   await AsyncStorage.setItem(KEY, "1");
 }
+
+export async function revokeAiReflectionConsent(): Promise<void> {
+  await AsyncStorage.removeItem(KEY);
+}

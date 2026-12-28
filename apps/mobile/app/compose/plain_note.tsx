@@ -1,5 +1,5 @@
 import { useRouter } from "expo-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Alert, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -9,6 +9,9 @@ import { HeaderBar } from "../../src/design-system/Chrome";
 import { NoteInput } from "../../src/design-system/Fields";
 import { Text } from "../../src/design-system/Text";
 import { appendLocalReflection } from "../../src/lib/reflection-library";
+import { readComposeDraft, writeComposeDraft } from "../../src/lib/compose-draft-storage";
+import { useMobileSession } from "../../src/hooks/useMobileSession";
+import { setActivityFlag } from "../../src/lib/purchases/activity-flags";
 import { useTheme } from "../../src/theme/ThemeProvider";
 
 export default function PlainNoteScreen() {
@@ -25,6 +28,22 @@ function PlainNoteInner() {
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
   const [busy, setBusy] = useState(false);
+  const owner = useMobileSession().session?.user.id ?? null;
+
+  useEffect(() => {
+    setActivityFlag("composing", true);
+    void readComposeDraft(owner, "plain_note").then((saved) => {
+      if (saved) setBody(saved);
+    });
+    return () => setActivityFlag("composing", false);
+  }, [owner]);
+
+  useEffect(() => {
+    const handle = setTimeout(() => {
+      void writeComposeDraft(owner, "plain_note", body);
+    }, 400);
+    return () => clearTimeout(handle);
+  }, [body, owner]);
 
   async function save() {
     const t = title.trim() || "Personal note";
@@ -42,6 +61,7 @@ function PlainNoteInner() {
         note_type: "plain",
         created_at: new Date().toISOString(),
       });
+      await writeComposeDraft(owner, "plain_note", "");
       router.replace(`/notes/${row.id}`);
     } finally {
       setBusy(false);

@@ -1,6 +1,6 @@
-import { useLocalSearchParams, useNavigation, useRouter } from "expo-router";
-import { useEffect, useMemo, useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { useFocusEffect, useLocalSearchParams, useNavigation, useRouter } from "expo-router";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { useChapterVerses } from "../../src/api/hooks/useChapterVerses";
@@ -10,18 +10,14 @@ import { QuranSurahReader } from "../../src/components/quran/QuranSurahReader";
 import { ScreenErrorBoundary } from "../../src/components/ScreenErrorBoundary";
 import { usePremium } from "../../src/hooks/usePremium";
 import { usePremiumFeatureFlags } from "../../src/hooks/usePremiumFeatureFlags";
+import { setActivityFlag } from "../../src/lib/purchases/activity-flags";
 import { readContinueReading } from "../../src/lib/quran-continue-reading";
 import { safeBack } from "../../src/lib/navigation/safe-back";
-import { readCachedChapterVerses } from "../../src/lib/quran-offline-cache";
-import {
-  fontSerifHeading,
-  fontSizes,
-  ink,
-  muted,
-  radii,
-  spacing,
-  stone,
-} from "../../src/theme";
+import { cachedVersesMatchTranslation, readCachedChapterVerses } from "../../src/lib/quran-offline-cache";
+import { DEFAULT_TRANSLATION_ID, readMobileQuranPrefs } from "../../src/lib/mobile-quran-prefs";
+import { Button } from "../../src/design-system/Button";
+import { Text } from "../../src/design-system/Text";
+import { useTheme } from "../../src/theme/ThemeProvider";
 import { resolveAyahRangeForReader } from "../../src/lib/quran-reader-range";
 import type { QuranReadingModeId } from "../../src/types/quran-reading";
 
@@ -63,6 +59,7 @@ function QuranReaderRouteInner() {
     }>();
   const router = useRouter();
   const navigation = useNavigation();
+  const { c, gutter } = useTheme();
   const { openPaywall } = usePremium();
   const { canUseOfflineQuranAudio } = usePremiumFeatureFlags();
   const offlineAudioUnlocked = canUseOfflineQuranAudio;
@@ -119,13 +116,25 @@ function QuranReaderRouteInner() {
   const resumeAyah = ayahStartQ ?? (resume?.chapterId === chapterId ? resume.ayah : null);
 
   useEffect(() => {
-    if (chapterId == null) return;
-    let cancelled = false;
-    void readCachedChapterVerses(chapterId).then((payload) => {
-      if (!cancelled) setCached({ chapterId, payload });
-    }).catch(() => {});
-    return () => { cancelled = true; };
-  }, [chapterId]);
+    setActivityFlag("reading", true);
+    return () => setActivityFlag("reading", false);
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      if (chapterId == null) return;
+      let cancelled = false;
+      void Promise.all([readCachedChapterVerses(chapterId), readMobileQuranPrefs()]).then(([payload, prefs]) => {
+        if (cancelled) return;
+        const wanted = prefs.translationId ?? DEFAULT_TRANSLATION_ID;
+        setCached({
+          chapterId,
+          payload: cachedVersesMatchTranslation(payload, wanted) ? payload : null,
+        });
+      }).catch(() => {});
+      return () => { cancelled = true; };
+    }, [chapterId]),
+  );
 
   useEffect(() => {
     if (chapterId == null) return;
@@ -150,13 +159,11 @@ function QuranReaderRouteInner() {
 
   if (chapterId == null) {
     return (
-      <SafeAreaView style={styles.safe} edges={["bottom", "left", "right"]}>
-        <View style={styles.pad}>
-          <Text style={styles.h1}>Surah</Text>
-          <Text style={styles.body}>Pick a surah from the list.</Text>
-          <Pressable onPress={() => safeBack(router, navigation, "/(tabs)/quran")} style={styles.back}>
-            <Text style={styles.backTxt}>Back</Text>
-          </Pressable>
+      <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }} edges={["bottom", "left", "right"]}>
+        <View style={{ padding: gutter, gap: 12 }}>
+          <Text variant="heading">Surah</Text>
+          <Text variant="secondary">Pick a surah from the list.</Text>
+          <Button kind="quiet" label="Back" onPress={() => safeBack(router, navigation, "/(tabs)/quran")} />
         </View>
       </SafeAreaView>
     );
@@ -189,25 +196,3 @@ export default function QuranReaderRoute() {
     </ScreenErrorBoundary>
   );
 }
-
-const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: stone },
-  pad: { padding: spacing.xl, gap: spacing.md },
-  h1: {
-    fontFamily: fontSerifHeading,
-    fontSize: 26,
-    fontWeight: "600",
-    color: ink,
-  },
-  body: { fontSize: fontSizes.md, color: muted, lineHeight: 22 },
-  back: {
-    alignSelf: "flex-start",
-    marginTop: spacing.lg,
-    paddingVertical: 12,
-    paddingHorizontal: 20,
-    borderRadius: radii.pill,
-    borderWidth: 1,
-    borderColor: "rgba(0,0,0,0.1)",
-  },
-  backTxt: { fontWeight: "700", color: ink },
-});

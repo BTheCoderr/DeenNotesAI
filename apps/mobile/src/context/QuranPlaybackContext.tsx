@@ -30,16 +30,18 @@ import {
   isKhutbahRecordingActive,
   registerQuranPlaybackStop,
 } from "../lib/mobile-audio-coordinator";
-import { writeMobileQuranPrefs } from "../lib/mobile-quran-prefs";
+import { readMobileQuranPrefs, writeMobileQuranPrefs } from "../lib/mobile-quran-prefs";
 import { getAudioCacheRow } from "../lib/quran/audio-cache";
 import {
   cyclePlaybackRate,
   cycleRepeatMode,
+  cycleSleepTimer as nextSleepTimer,
   normalizePlaybackRate,
   normalizeRepeatMode,
   planAfterAyahFinished,
   type QuranPlaybackRate,
   type QuranRepeatMode,
+  type QuranSleepTimerMinutes,
 } from "../lib/quran/quran-playback-policy";
 import {
   clearLastRecitation,
@@ -47,8 +49,8 @@ import {
   writeLastRecitation,
   type LastRecitationPersisted,
 } from "../lib/quran/last-recitation-storage";
-import { readMobileQuranPrefs } from "../lib/mobile-quran-prefs";
 import { readRecitersSnapshot } from "../lib/reciters-snapshot-storage";
+import { setActivityFlag } from "../lib/purchases/activity-flags";
 
 type PlayArgs = {
   surahId: number;
@@ -94,6 +96,14 @@ export type QuranPlaybackCtx = {
   cycleSpeed: () => void;
   cycleRepeat: () => void;
   retryPlayback: () => Promise<void>;
+  positionMs: number;
+  durationMs: number | null;
+  seekToMs: (ms: number) => Promise<void>;
+  playerExpanded: boolean;
+  setPlayerExpanded: (open: boolean) => void;
+  sleepMinutes: 0 | 15 | 30 | 45;
+  cycleSleepTimer: () => void;
+  switchReciter: (reciterId: string) => Promise<void>;
 };
 
 const Ctx = createContext<QuranPlaybackCtx | null>(null);
@@ -187,10 +197,19 @@ export function QuranPlaybackProvider({ children }: { children: ReactNode }) {
   const [repeatMode, setRepeatModeState] = useState<QuranRepeatMode>("off");
   const [busy, setBusy] = useState(false);
   const [playing, setPlaying] = useState(false);
+  useEffect(() => {
+    setActivityFlag("audio", playing);
+    return () => setActivityFlag("audio", false);
+  }, [playing]);
   const [playbackError, setPlaybackError] = useState<string | null>(null);
   const [current, setCurrent] = useState<QuranPlaybackCtx["current"]>(null);
   const [miniStripDismissed, setMiniStripDismissed] = useState(false);
   const [lastHint, setLastHint] = useState<LastRecitationPersisted | null>(null);
+  const [positionMs, setPositionMs] = useState(0);
+  const [durationMs, setDurationMs] = useState<number | null>(null);
+  const [playerExpanded, setPlayerExpanded] = useState(false);
+  const [sleepMinutes, setSleepMinutes] = useState<QuranSleepTimerMinutes>(0);
+  const sleepTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     currentRef.current = current;
@@ -205,7 +224,7 @@ export function QuranPlaybackProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    void reloadLastRecitation();
+    void readLastRecitation().then(setLastHint);
     void readMobileQuranPrefs().then((p) => {
       const r = (p.reciterId?.trim() || FALLBACK_MOBILE_RECITER_ID) as string;
       reciterRef.current = r;
@@ -217,7 +236,7 @@ export function QuranPlaybackProvider({ children }: { children: ReactNode }) {
       setPlaybackRateState(rate);
       setRepeatModeState(repeat);
     });
-  }, [reloadLastRecitation]);
+  }, []);
 
   const clearPlaybackError = useCallback(() => {
     setPlaybackError(null);
@@ -272,6 +291,8 @@ export function QuranPlaybackProvider({ children }: { children: ReactNode }) {
       });
       if (plan.action === "stop") {
         setPlaying(false);
+        setCurrent(null);
+        setPlayerExpanded(false);
         await unload("ayah_sequence_end");
         return;
       }
@@ -308,6 +329,8 @@ export function QuranPlaybackProvider({ children }: { children: ReactNode }) {
           onStatus: (st) => {
             if (playerRef.current !== player) return;
             setPlaying(st.playing);
+            setPositionMs(st.positionMs);
+            setDurationMs(st.durationMs);
             if (prevPlayingLoggedRef.current !== st.playing) {
               prevPlayingLoggedRef.current = st.playing;
               logPlaybackStatusTransition({
@@ -381,6 +404,9 @@ export function QuranPlaybackProvider({ children }: { children: ReactNode }) {
     setPlaying(false);
     setCurrent(null);
     setMiniStripDismissed(false);
+    setPlayerExpanded(false);
+    setPositionMs(0);
+    setDurationMs(null);
     clearPlaybackError();
     await unload("user_stop");
     void clearLastRecitation();
@@ -545,6 +571,45 @@ export function QuranPlaybackProvider({ children }: { children: ReactNode }) {
     });
   }, [current, playVerse]);
 
+  const seekToMs = useCallback(async (ms: number) => {
+    const p = playerRef.current;
+    if (!p) return;
+    await p.seekToMs(ms);
+    setPositionMs(ms);
+  }, []);
+
+  const cycleSleepTimer = useCallback(() => {
+    setSleepMinutes((prev) => nextSleepTimer(prev));
+  }, []);
+
+  useEffect(() => {
+    if (sleepTimerRef.current) clearTimeout(sleepTimerRef.current);
+    sleepTimerRef.current = null;
+    if (!sleepMinutes || !playing) return;
+    sleepTimerRef.current = setTimeout(() => {
+      void pause();
+      setSleepMinutes(0);
+    }, sleepMinutes * 60_000);
+    return () => {
+      if (sleepTimerRef.current) clearTimeout(sleepTimerRef.current);
+    };
+  }, [pause, playing, sleepMinutes]);
+
+  const switchReciter = useCallback(async (reciterId: string) => {
+    const c = currentRef.current;
+    reciterRef.current = reciterId;
+    setReciterIdEffective(reciterId);
+    void writeMobileQuranPrefs({ reciterId });
+    if (!c) return;
+    await playVerse({
+      surahId: c.surahId,
+      ayah: c.ayah,
+      verseCount: c.verseCount,
+      chapterTitle: c.chapterTitle,
+      reciterId,
+    });
+  }, [playVerse]);
+
   const hasActiveMiniStrip = Boolean(current) && !miniStripDismissed;
 
   const value = useMemo<QuranPlaybackCtx>(
@@ -571,6 +636,14 @@ export function QuranPlaybackProvider({ children }: { children: ReactNode }) {
       cycleSpeed,
       cycleRepeat,
       retryPlayback,
+      positionMs,
+      durationMs,
+      seekToMs,
+      playerExpanded,
+      setPlayerExpanded,
+      sleepMinutes,
+      cycleSleepTimer,
+      switchReciter,
     }),
     [
       reciterIdEffective,
@@ -595,6 +668,14 @@ export function QuranPlaybackProvider({ children }: { children: ReactNode }) {
       cycleSpeed,
       cycleRepeat,
       retryPlayback,
+      positionMs,
+      durationMs,
+      seekToMs,
+      playerExpanded,
+      setPlayerExpanded,
+      sleepMinutes,
+      cycleSleepTimer,
+      switchReciter,
     ],
   );
 

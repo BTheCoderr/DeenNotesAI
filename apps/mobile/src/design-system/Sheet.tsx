@@ -30,22 +30,22 @@ export function Sheet({ open, title, onClose, canClose, children }: Props) {
   const panel = useSharedValue(height);
   const wasOpen = useRef(false);
 
-  useEffect(() => { if (open) setMounted(true); }, [open]);
+  if (open && !mounted) setMounted(true);
   useEffect(() => {
     if (!mounted) return;
     if (open && !wasOpen.current) haptic("selection");
     wasOpen.current = open;
-    if (open) drag.value = 0;
-    progress.value = withTiming(open ? 1 : 0, { duration: still ? 0 : duration.sheet, easing: Easing.bezier(...ease) }, (finished) => {
+    if (open) drag.set(0);
+    progress.set(withTiming(open ? 1 : 0, { duration: still ? 0 : duration.sheet, easing: Easing.bezier(...ease) }, (finished) => {
       if (finished && !open) scheduleOnRN(setMounted, false);
-    });
+    }));
   }, [drag, mounted, open, progress, still]);
 
-  const settle = useCallback(() => { drag.value = withTiming(0, { duration: still ? 0 : duration.sheet, easing: Easing.bezier(...ease) }); }, [drag, still]);
+  const settle = useCallback(() => { drag.set(withTiming(0, { duration: still ? 0 : duration.sheet, easing: Easing.bezier(...ease) })); }, [drag, still]);
   const requestClose = useCallback(() => { if (canClose && !canClose()) settle(); else onClose(); }, [canClose, onClose, settle]);
 
   const pan = Gesture.Pan()
-    .onUpdate((event) => { drag.value = event.translationY > 0 ? event.translationY : event.translationY / 8; })
+    .onUpdate((event) => { drag.set(event.translationY > 0 ? event.translationY : event.translationY / 8); })
     .onEnd((event) => {
       const far = event.translationY > 120;
       const fast = event.translationY > 24 && event.velocityY > 550;
@@ -63,7 +63,7 @@ export function Sheet({ open, title, onClose, canClose, children }: Props) {
           <Pressable style={{ flex: 1 }} accessibilityRole="button" accessibilityLabel="Close" onPress={requestClose} />
         </Animated.View>
         <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} pointerEvents="box-none" style={{ flex: 1, justifyContent: "flex-end" }}>
-          <Animated.View accessibilityViewIsModal onLayout={(event) => { panel.value = event.nativeEvent.layout.height; }}
+          <Animated.View accessibilityViewIsModal onLayout={(event) => { panel.set(event.nativeEvent.layout.height); }}
             style={[{ maxHeight: height - 44, flexShrink: 1, backgroundColor: c.sheet, borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet }, sheet]}>
             <GestureDetector gesture={pan}>
               <View style={{ paddingTop: 10, paddingHorizontal: gutter, paddingBottom: 6 }}>

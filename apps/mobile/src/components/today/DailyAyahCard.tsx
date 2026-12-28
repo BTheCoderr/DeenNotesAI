@@ -1,12 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
 import { isLoaded } from "expo-font";
-import { Share, Alert } from "react-native";
+import { ActivityIndicator, Alert, Pressable, Share, StyleSheet, Text, View } from "react-native";
 import { apiUrl } from "../../lib/apiBase";
 import { shareableAyah } from "@shared/ayah-share";
 import { Link } from "expo-router";
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
 
 import { useDailyAyahGlance } from "../../hooks/useDailyAyahGlance";
+import { DEFAULT_TRANSLATION_ID, readMobileQuranPrefs } from "../../lib/mobile-quran-prefs";
 import {
   fontSerifHeading,
   fontSizes,
@@ -25,7 +25,9 @@ export function DailyAyahCard() {
     retry: false,
     queryFn: async ({ signal }) => {
       if (!chapter || !ayah) return null;
-      const response = await fetch(apiUrl("/api/quran/verse/" + encodeURIComponent(chapter + ":" + ayah) + "?translations=20"), { signal });
+      const prefs = await readMobileQuranPrefs();
+      const translationId = prefs.translationId ?? DEFAULT_TRANSLATION_ID;
+      const response = await fetch(apiUrl("/api/quran/verse/" + encodeURIComponent(chapter + ":" + ayah) + "?translations=" + translationId), { signal });
       if (!response.ok) throw new Error("Verse unavailable");
       return shareableAyah(chapter, ayah, await response.json());
     },

@@ -5,6 +5,7 @@ import {
   writeMobilePrayerLocationPrefs,
 } from "../../lib/mobile-prayer-prefs";
 import { prayerTodayQueryFromPrefs } from "../../lib/prayer-query";
+import { friendlyPrayerLocationLabel } from "../../lib/prayer/friendly-location";
 import { fetchPrayerToday } from "../prayer";
 
 export const prayerTodayQueryKey = ["prayer", "today"] as const;
@@ -25,6 +26,17 @@ export function usePrayerToday() {
       const res = await fetchPrayerToday(q);
       if (res.ok && res.timezone?.trim()) {
         await writeMobilePrayerLocationPrefs({ timeZone: res.timezone.trim() });
+      }
+      if (res.ok) {
+        return {
+          ...res,
+          locationLabel: friendlyPrayerLocationLabel({
+            city: stored?.city,
+            region: stored?.region,
+            country: stored?.country,
+            fallback: res.locationLabel,
+          }),
+        };
       }
       return res;
     },

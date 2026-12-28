@@ -72,7 +72,13 @@
           "microphonePermission": "DeenNotes needs microphone access to record khutbah and reminders on this device only. Audio stays on this device. AI reflections use your written notes."
         }
       ],
-      "@sentry/react-native"
+      "@sentry/react-native",
+      [
+        "expo-widgets",
+        {
+          "groupIdentifier": "group.io.deennotes.app"
+        }
+      ]
     ],
     "extra": {
       "revenueCatIosApiKey": "",

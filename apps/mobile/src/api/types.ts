@@ -51,6 +51,9 @@ export type PrayerTodayResponse = PrayerTodayPayload | PrayerTimingsError;
 
 export type PrayerCalendarDayDto = {
   gregorianReadable: string;
+  gregorianIso?: string;
+  gregorianDay?: number;
+  weekday?: number;
   hijriLabel: string;
   hijriMonthNum?: number;
   hijriDay?: number;
@@ -82,6 +85,9 @@ export type PrayerRamadanOk = {
     gregorianStart?: string;
     gregorianEnd?: string;
   } | null;
+  /** Validated Hijri month days with local prayer timestamps, when the calendar returned them. */
+  days?: PrayerCalendarDayDto[];
+  fetchedAtEpochMs?: number;
   gregorianOverlap: {
     month?: number;
     year?: number;
@@ -112,6 +118,8 @@ export type VerseTranslationDto = {
   resourceId?: number;
   resourceName?: string;
   languageName?: string;
+  /** Footnote markers removed from reading text, kept for later study. */
+  footnotes?: { id: string; marker: string }[];
 };
 
 export type VerseDto = {

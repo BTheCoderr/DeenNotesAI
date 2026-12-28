@@ -11,7 +11,7 @@ export function PressScale({ scale = press.button, style, onPressIn, onPressOut,
   const { still } = useTheme();
   const value = useSharedValue(1);
   const animated = useAnimatedStyle(() => ({ transform: [{ scale: value.value }] }), [value]);
-  const to = (next: number) => { value.value = still ? 1 : withTiming(next, { duration: duration.press, easing: Easing.out(Easing.quad) }); };
+  const to = (next: number) => { value.set(still ? 1 : withTiming(next, { duration: duration.press, easing: Easing.out(Easing.quad) })); };
   return (
     <AnimatedPressable {...rest} style={[style, animated]}
       onPressIn={(event) => { to(scale); onPressIn?.(event); }} onPressOut={(event) => { to(1); onPressOut?.(event); }} />

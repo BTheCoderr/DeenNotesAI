@@ -69,3 +69,15 @@ export function repeatModeLabel(mode: QuranRepeatMode): string {
   if (mode === "surah") return "Repeat surah";
   return "Repeat off";
 }
+
+export const QURAN_SLEEP_TIMER_MINUTES = [0, 15, 30, 45] as const;
+export type QuranSleepTimerMinutes = (typeof QURAN_SLEEP_TIMER_MINUTES)[number];
+
+export function sleepTimerLabel(minutes: QuranSleepTimerMinutes): string {
+  return minutes === 0 ? "Sleep timer off" : `Sleep in ${minutes} min`;
+}
+
+export function cycleSleepTimer(current: QuranSleepTimerMinutes): QuranSleepTimerMinutes {
+  const i = QURAN_SLEEP_TIMER_MINUTES.indexOf(current);
+  return QURAN_SLEEP_TIMER_MINUTES[(i + 1) % QURAN_SLEEP_TIMER_MINUTES.length];
+}

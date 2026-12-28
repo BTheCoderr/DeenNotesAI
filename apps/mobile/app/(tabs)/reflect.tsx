@@ -12,13 +12,13 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { useDeenNotesList } from "../../src/api/hooks/useDeenNotes";
 import { ScreenErrorBoundary } from "../../src/components/ScreenErrorBoundary";
 import { SkeletonReflectList } from "../../src/components/skeleton/CalmSkeleton";
-import { IconButton } from "../../src/design-system/Button";
+import { AppScreenHeader } from "../../src/components/navigation/AppScreenHeader";
+import { QuickSettingsSheet } from "../../src/components/settings/QuickSettingsSheet";
 import { Segmented, SearchField } from "../../src/design-system/Fields";
 import { NoteRow, SwipeRow } from "../../src/design-system/Lists";
 import { Mark } from "../../src/design-system/Mark";
 import { Text } from "../../src/design-system/Text";
 import { labelForNoteType } from "../../src/contracts/note-types";
-import { SETTINGS_PROFILE_ROUTE } from "../../src/contracts/nav";
 import { useMobileSession } from "../../src/hooks/useMobileSession";
 import { usePremium } from "../../src/hooks/usePremium";
 import { usePremiumFeatureFlags } from "../../src/hooks/usePremiumFeatureFlags";
@@ -75,6 +75,7 @@ function ReflectScreenInner() {
   const listQuery = useDeenNotesList(hasSignedIn && cloudLibraryUnlocked);
   const [localRows, setLocalRows] = useState<ReflectionLibraryItem[]>([]);
   const [refreshing, setRefreshing] = useState(false);
+  const [quickOpen, setQuickOpen] = useState(false);
 
   const reloadLocal = useCallback(() => {
     void readReflectionLibrary().then(setLocalRows);
@@ -172,18 +173,8 @@ function ReflectScreenInner() {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }} edges={["top", "left", "right"]}>
-      <View
-        style={{
-          flexDirection: "row",
-          justifyContent: "space-between",
-          alignItems: "center",
-          paddingHorizontal: gutter,
-          paddingTop: 8,
-        }}
-      >
-        <Mark height={34} />
-        <IconButton icon="gear" label="Settings" onPress={() => router.push(SETTINGS_PROFILE_ROUTE)} />
-      </View>
+      <AppScreenHeader leading={<Mark height={34} />} onSettings={() => setQuickOpen(true)} />
+      <QuickSettingsSheet context="reflect" open={quickOpen} onClose={() => setQuickOpen(false)} />
       <View style={{ paddingHorizontal: gutter, paddingTop: 12, gap: 6 }}>
         <Text variant="title">Reflect</Text>
         <Text variant="secondary">

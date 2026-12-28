@@ -40,6 +40,9 @@ function subscribe(listener: () => void) {
 export function useRestMode() {
   return useSyncExternalStore(subscribe, () => state, () => state);
 }
+export function setRestPaused(next: boolean) {
+  void persist(next);
+}
 export function RestMode() {
   const { paused, ready, busy, error } = useRestMode();
   return <View style={{ padding: 16, backgroundColor: "#eff5ec", borderRadius: 18, flexDirection: "row", alignItems: "center", gap: 12 }}>

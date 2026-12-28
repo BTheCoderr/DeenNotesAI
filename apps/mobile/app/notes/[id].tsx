@@ -101,24 +101,21 @@ function NoteDetailScreen() {
   const nid = Array.isArray(id) ? id[0] : id;
 
   const [localLib, setLocalLib] = useState<ReflectionLibraryItem[]>([]);
-  const [khAttach, setKhAttach] = useState<KhutbahRecordingMeta | null>(null);
+  const attachKey = `${nid ?? ""}:${auth.ready ? "1" : "0"}:${auth.session?.user.id ?? ""}`;
+  const [khState, setKhState] = useState<{ key: string; row: KhutbahRecordingMeta | null }>({ key: "", row: null });
+  const khAttach = nid && auth.ready && khState.key === attachKey ? khState.row : null;
   useEffect(() => {
     void readReflectionLibrary().then(setLocalLib);
   }, [nid]);
 
   useEffect(() => {
-    if (!nid) {
-      setKhAttach(null);
-      return;
-    }
-    setKhAttach(null);
-    if (!auth.ready) return;
+    if (!nid || !auth.ready) return;
     let alive = true;
     void findRecordingForReflection(nid, auth.session?.user.id ?? null)
-      .then(row => { if (alive) setKhAttach(row); })
-      .catch(() => { if (alive) setKhAttach(null); });
+      .then(row => { if (alive) setKhState({ key: attachKey, row }); })
+      .catch(() => { if (alive) setKhState({ key: attachKey, row: null }); });
     return () => { alive = false; };
-  }, [nid, auth.ready, auth.session?.user.id]);
+  }, [nid, auth.ready, auth.session?.user.id, attachKey]);
 
   const hasSignedIn = Boolean(auth.ready && supabase && auth.accessToken);
   const noteQuery = useDeenNote(nid, hasSignedIn);

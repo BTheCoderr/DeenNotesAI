@@ -201,6 +201,8 @@ export async function getRamadanCalendar(
     gregorianYear: pack.calendar?.year ?? null,
     hijriRamadan: pack.hijriRamadan as unknown as PrayerRamadanOk["hijriRamadan"],
     gregorianOverlap: pack.calendar as PrayerRamadanOk["gregorianOverlap"],
+    days: pack.hijriRamadan?.days,
+    fetchedAtEpochMs: Date.now(),
   };
 }
 

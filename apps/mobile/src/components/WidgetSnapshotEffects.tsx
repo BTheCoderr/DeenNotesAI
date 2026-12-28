@@ -3,7 +3,6 @@ import { useEffect, useState } from "react";
 import { AppState } from "react-native";
 
 import { useChapters } from "../api/hooks/useChapters";
-import { clearWidgetSnapshot } from "../lib/widget-snapshot";
 import { usePrayerToday } from "../api/hooks/usePrayerToday";
 import { useMobileSession } from "../hooks/useMobileSession";
 import { readContinuityPreferences } from "../lib/continuity-prefs-storage";
@@ -12,6 +11,7 @@ import { readContinueReading } from "../lib/quran-continue-reading";
 import { readWidgetPreferences } from "../lib/widget-prefs-storage";
 import {
   buildWidgetSnapshotV1,
+  clearWidgetSnapshot,
   hydrateWidgetSnapshotVerses,
   persistWidgetSnapshot,
 } from "../lib/widget-snapshot";

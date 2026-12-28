@@ -2,7 +2,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Linking from "expo-linking";
 import { useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
-import { LayoutAnimation, Platform, Pressable, ScrollView, UIManager, View } from "react-native";
+import { LayoutAnimation, Platform, ScrollView, UIManager, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { Button } from "../src/design-system/Button";

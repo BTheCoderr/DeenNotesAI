@@ -6,14 +6,22 @@ const SIMPLE: Record<string, string> = {
   onboarding_skipped: "onboarding_skipped",
   first_reflection_saved: "activated",
   paywall_shown: "premium_prompt_requested",
+  paywall_viewed: "paywall_viewed",
   paywall_dismissed: "premium_dismissed",
   purchase_attempt: "purchase_attempt",
+  purchase_started: "purchase_started",
   purchase_success: "purchase_success",
+  purchase_completed: "purchase_completed",
+  purchase_cancelled: "purchase_cancelled",
   purchase_failed: "purchase_failed",
   restore_attempt: "restore_attempt",
   restore_success: "restore_success",
+  restore_completed: "restore_completed",
   restore_failed: "restore_failed",
 };
+
+const TRIGGER_CATEGORIES = ["membership", "quota", "feature", "discovery"];
+const PLAN_CATEGORIES = ["monthly", "annual"];
 
 const OUTCOMES = ["purchased", "restored", "cancelled", "already_entitled", "error", "fallback_custom"];
 
@@ -35,6 +43,12 @@ export function toProductMetric(event: string, attrs?: Record<string, unknown>):
   if (event === "paywall_rc_outcome" && typeof attrs?.outcome === "string" && OUTCOMES.includes(attrs.outcome)) {
     return { metric: "premium_outcome", dimension: attrs.outcome };
   }
+  if (event === "paywall_trigger" && typeof attrs?.category === "string" && TRIGGER_CATEGORIES.includes(attrs.category)) {
+    return { metric: "paywall_trigger", dimension: attrs.category };
+  }
+  if (event === "subscription_plan_selected" && typeof attrs?.plan === "string" && PLAN_CATEGORIES.includes(attrs.plan)) {
+    return { metric: "subscription_plan_selected", dimension: attrs.plan };
+  }
   // Religious feature usage and trial callbacks (which may repeat) are deliberately excluded.
   return null;
 }
@@ -50,6 +64,12 @@ export function validateProductMetric(metric: unknown, dimension: unknown): Prod
     return { metric, dimension };
   }
   if (metric === "premium_outcome" && typeof dimension === "string" && OUTCOMES.includes(dimension)) {
+    return { metric, dimension };
+  }
+  if (metric === "paywall_trigger" && typeof dimension === "string" && TRIGGER_CATEGORIES.includes(dimension)) {
+    return { metric, dimension };
+  }
+  if (metric === "subscription_plan_selected" && typeof dimension === "string" && PLAN_CATEGORIES.includes(dimension)) {
     return { metric, dimension };
   }
   return null;

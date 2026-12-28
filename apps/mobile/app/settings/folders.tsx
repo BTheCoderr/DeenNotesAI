@@ -1,12 +1,12 @@
-import { P, SettingsDocScreen } from "../../src/components/settings/SettingsDocScreen";
+import { Text } from "../../src/design-system/Text";
+import { SettingsPage } from "../../src/screens/mihrab/SettingsPage";
 
-export default function SettingsFoldersPlaceholderScreen() {
+export default function SettingsFoldersScreen() {
   return (
-    <SettingsDocScreen title="Folders">
-      <P>
-        Organising reflections into folders is on the roadmap. For now, your library stays sorted by recency on
-        the Reflect tab and aligned with the web app when you sign in.
-      </P>
-    </SettingsDocScreen>
+    <SettingsPage title="Folders">
+      <Text variant="secondary">
+        Reflections stay in one library on the Reflect tab, ordered by date. Signed-in reflections stay with your account.
+      </Text>
+    </SettingsPage>
   );
 }

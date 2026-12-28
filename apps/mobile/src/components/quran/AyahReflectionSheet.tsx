@@ -12,6 +12,7 @@ import { AyahQuote } from "../../design-system/Quran";
 import { Sheet } from "../../design-system/Sheet";
 import { ErrorNote } from "../../design-system/Status";
 import { Text } from "../../design-system/Text";
+import { readableTranslationText } from "../../lib/quran/normalize-verses";
 import { AyahTafsir } from "./AyahTafsir";
 
 let writes = Promise.resolve();
@@ -31,7 +32,7 @@ type Props = {
 
 export function AyahReflectionSheet(props: Props) {
   const auth = useMobileSession();
-  const drafts = useRef(new Map<string, string>());
+  const [drafts] = useState(() => new Map<string, string>());
   const closeRef = useRef<(() => void) | null>(null);
   const owner = auth.session?.user.id ?? null;
   const storageKey = ayahNoteKey(owner, props.chapter, props.verse.verseNumber);
@@ -40,7 +41,7 @@ export function AyahReflectionSheet(props: Props) {
       {auth.ready ? (
         <Editor
           {...props}
-          pendingDrafts={drafts.current}
+          pendingDrafts={drafts}
           key={`${storageKey}:${props.initialStudy ? "study" : "reflect"}`}
           storageKey={storageKey}
           guest={!owner}
@@ -78,15 +79,23 @@ function Editor({
   const [broken, setBroken] = useState<{ key: string; raw: string } | null>(null);
   const [attempt, retry] = useState(0);
   const [message, setMessage] = useState("");
+  const loadId = `${storageKey}:${attempt}`;
+  const [seenLoad, setSeenLoad] = useState(loadId);
   const busy = useRef(false);
   const mounted = useRef(false);
+  if (seenLoad !== loadId) {
+    setSeenLoad(loadId);
+    setPhase("loading");
+    setBroken(null);
+    setMessage("");
+  }
   const [sourceId, setSourceId] = useState<number | null>(null);
   const [study, setStudy] = useState(initialStudy);
   const translation = verse.translations[0];
 
   const ayahContent = {
     arabic: verse.textUthmani,
-    translation: translation?.text ?? "",
+    translation: readableTranslationText(translation?.text),
     source: translation?.resourceName ?? "",
     verseKey: `${chapter}:${verse.verseNumber}`,
   };
@@ -123,9 +132,6 @@ function Editor({
   useEffect(() => {
     mounted.current = true;
     let active = true;
-    setPhase("loading");
-    setBroken(null);
-    setMessage("");
     void writes
       .then(() => Promise.all([AsyncStorage.getItem(storageKey), AsyncStorage.getItem(draftKey)]))
       .then(([raw, saved]) => {

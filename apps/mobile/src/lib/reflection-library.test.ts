@@ -1,18 +1,18 @@
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import {
+  readReflectionLibrary,
+  removeLocalReflection,
+} from "./reflection-library";
 
 vi.mock("@react-native-async-storage/async-storage", () => ({
   default: {
     getItem: vi.fn(),
     setItem: vi.fn(),
+    removeItem: vi.fn(),
   },
 }));
-
-import AsyncStorage from "@react-native-async-storage/async-storage";
-import {
-  readReflectionLibrary,
-  removeLocalReflection,
-  writeReflectionLibrary,
-} from "./reflection-library";
 
 describe("reflection-library", () => {
   beforeEach(() => {

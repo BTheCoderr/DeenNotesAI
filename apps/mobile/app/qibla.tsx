@@ -1,5 +1,5 @@
 import { useFocusEffect, useRouter } from "expo-router";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -14,6 +14,7 @@ import { useDeviceHeading } from "../src/hooks/useDeviceHeading";
 import { readMobilePrayerLocationPrefs } from "../src/lib/mobile-prayer-prefs";
 import { refreshStoredDeviceLocation } from "../src/lib/prayer-location";
 import { bearingToKaaba, formatBearing } from "../src/lib/qibla";
+import { setActivityFlag } from "../src/lib/purchases/activity-flags";
 
 type Coords = {
   latitude: number;
@@ -37,6 +38,10 @@ function QiblaScreenInner() {
   const [coords, setCoords] = useState<Coords | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  useEffect(() => {
+    setActivityFlag("prayerOrQibla", true);
+    return () => setActivityFlag("prayerOrQibla", false);
+  }, []);
 
   const loadCoords = useCallback(async () => {
     setRefreshing(true);

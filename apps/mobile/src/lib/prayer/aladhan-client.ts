@@ -7,7 +7,10 @@ import type {
 } from "../../api/types";
 
 import { resolvePrayerTimeZone } from "./city-timezone";
+import { formatHijriLabel } from "./hijri-label";
+import { parseAladhanGregorianDate, toIsoDate, weekdayForYmd } from "./calendar-month";
 import { formatCityCountryLabel } from "./location-label";
+import { friendlyPrayerLocationLabel } from "./friendly-location";
 import {
   gregorianDateSegmentDdMmYyyy,
   tomorrowGregorianSegmentDdMmYyyy,
@@ -138,7 +141,7 @@ function hijriPieces(day: AladhanDay) {
         : undefined;
   const yr = typeof h.year === "string" ? h.year : "";
   return {
-    hijriLabel: [h.date, moName, yr].filter(Boolean).join(" "),
+    hijriLabel: formatHijriLabel(h.date, moName, yr),
     hijriMonthName: moName || undefined,
     hijriDay: h.date.split("-")[0],
     hijriMonthNum: Number.isFinite(moNum) ? moNum : undefined,
@@ -184,8 +187,12 @@ function singleDay(day: unknown): AladhanDay | null {
 export function mapDayToDto(day: AladhanDay): PrayerCalendarDayDto {
   const { timings, timingsIso } = splitTimingsIso(day.timings);
   const hj = hijriPieces(day);
+  const gregorian = parseAladhanGregorianDate(day.date?.gregorian?.date);
   return {
     gregorianReadable: day.date?.readable ?? "—",
+    gregorianIso: gregorian ? toIsoDate(gregorian.year, gregorian.month, gregorian.day) : undefined,
+    gregorianDay: gregorian?.day,
+    weekday: gregorian ? weekdayForYmd(gregorian.year, gregorian.month, gregorian.day) : undefined,
     hijriLabel: hj.hijriLabel,
     hijriMonthNum: hj.hijriMonthNum,
     hijriDay: hj.hijriDay ? Number(hj.hijriDay) : undefined,
@@ -360,7 +367,7 @@ export async function fetchTodayByCoords(opts: {
 
   const payload = buildTimingsPayload(
     day,
-    "Approximate area (from your device)",
+    friendlyPrayerLocationLabel({ fallback: "Your selected location" }),
     method,
     opts.school,
   );
@@ -455,7 +462,7 @@ export async function fetchGregorianCalendarByCoords(opts: {
   const first = singleDay(j.data[0]);
   return {
     ok: true,
-    locationLabel: "Approximate area (from coordinates)",
+    locationLabel: friendlyPrayerLocationLabel({ fallback: "Your selected location" }),
     year: opts.year,
     month: opts.month,
     timezone: first ? safeTz(first) : undefined,
@@ -523,7 +530,7 @@ export async function fetchHijriCalendarByCoords(opts: {
   if (!Array.isArray(j?.data)) return null;
   return {
     ok: true,
-    locationLabel: "Approximate area (from coordinates)",
+    locationLabel: friendlyPrayerLocationLabel({ fallback: "Your selected location" }),
     hijriYear: opts.hijriYear,
     hijriMonth: opts.hijriMonth,
     days: j!.data!.map((d) => mapDayToDto(d as AladhanDay)),

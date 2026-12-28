@@ -11,8 +11,11 @@ import {
 
 const KEY = "deennotes.mobile.quran.prefs.v1";
 
+export const DEFAULT_TRANSLATION_ID = 20;
+
 const defaultPrefs: QuranPreferenceContract = {
   language: "en",
+  translationId: DEFAULT_TRANSLATION_ID,
   offlineIntent: "none",
   immersiveReading: false,
   audioWifiOnly: false,
@@ -44,6 +47,10 @@ export async function readMobileQuranPrefs(): Promise<QuranPreferenceContract> {
         o.language && typeof o.language === "string"
           ? (o.language as ReflectionLanguageCode)
           : defaultPrefs.language,
+      translationId:
+        typeof o.translationId === "number" && Number.isInteger(o.translationId) && o.translationId > 0
+          ? o.translationId
+          : DEFAULT_TRANSLATION_ID,
       offlineIntent: o.offlineIntent ?? defaultPrefs.offlineIntent,
       immersiveReading: Boolean(o.immersiveReading),
       audioWifiOnly: typeof o.audioWifiOnly === "boolean" ? o.audioWifiOnly : defaultPrefs.audioWifiOnly,

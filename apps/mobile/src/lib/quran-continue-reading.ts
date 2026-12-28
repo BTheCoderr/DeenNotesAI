@@ -1,5 +1,8 @@
-import { notifyWidgetChange } from "./widget-change";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+
+import { scopedStorageKey } from "./owner-scope";
+import { supabase } from "./supabase";
+import { notifyWidgetChange } from "./widget-change";
 
 export type PreferredReadingSlice = "daily" | "taraweeh";
 
@@ -11,12 +14,16 @@ export type ContinueReadingState = {
   preferredReadingSlice?: PreferredReadingSlice;
 };
 
-const KEY = "deennotes.mobile.quran.continue.v1";
+const BASE = "deennotes.mobile.quran.continue.v1";
 
-export async function readContinueReading(): Promise<ContinueReadingState | null> {
+async function currentOwner(): Promise<string | null> {
+  const result = await supabase?.auth.getSession();
+  return result?.data.session?.user.id ?? null;
+}
+
+function parseContinueReading(raw: string | null): ContinueReadingState | null {
+  if (!raw) return null;
   try {
-    const raw = await AsyncStorage.getItem(KEY);
-    if (!raw) return null;
     const o = JSON.parse(raw) as Partial<ContinueReadingState>;
     const surahId = Number(o.surahId);
     const ayah = Number(o.ayah);
@@ -34,17 +41,40 @@ export async function readContinueReading(): Promise<ContinueReadingState | null
   }
 }
 
+async function continueKey(owner?: string | null): Promise<string> {
+  const resolved = owner === undefined ? await currentOwner() : owner;
+  return scopedStorageKey(BASE, resolved);
+}
+
+export async function readContinueReading(owner?: string | null): Promise<ContinueReadingState | null> {
+  try {
+    const key = await continueKey(owner);
+    const scoped = parseContinueReading(await AsyncStorage.getItem(key));
+    if (scoped) return scoped;
+    const resolved = owner === undefined ? await currentOwner() : owner;
+    if (resolved) return null;
+    const legacy = parseContinueReading(await AsyncStorage.getItem(BASE));
+    if (!legacy) return null;
+    await AsyncStorage.setItem(key, JSON.stringify(legacy));
+    await AsyncStorage.removeItem(BASE);
+    return legacy;
+  } catch {
+    return null;
+  }
+}
+
 export async function writeContinueReading(
   next: Omit<ContinueReadingState, "updatedAt"> & Partial<Pick<ContinueReadingState, "preferredReadingSlice">>,
+  owner?: string | null,
 ) {
-  const prev = await readContinueReading();
+  const prev = await readContinueReading(owner);
   const payload: ContinueReadingState = {
     surahId: next.surahId,
     ayah: next.ayah,
     preferredReadingSlice: next.preferredReadingSlice ?? prev?.preferredReadingSlice,
     updatedAt: Date.now(),
   };
-  await AsyncStorage.setItem(KEY, JSON.stringify(payload));
+  await AsyncStorage.setItem(await continueKey(owner), JSON.stringify(payload));
   notifyWidgetChange();
 }
 
@@ -56,4 +86,8 @@ export async function writePreferredReadingSlice(slice: PreferredReadingSlice) {
     ayah: prev.ayah,
     preferredReadingSlice: slice,
   });
+}
+
+export async function clearContinueReading(owner: string): Promise<void> {
+  await AsyncStorage.removeItem(scopedStorageKey(BASE, owner));
 }

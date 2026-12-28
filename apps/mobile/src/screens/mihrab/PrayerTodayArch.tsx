@@ -1,11 +1,10 @@
 import { View } from "react-native";
 
-import type { PrayerTodayPayload } from "../../api/types";
+import type { PrayerName, PrayerTodayPayload } from "../../api/types";
 import { PrayerArch, PrayerRow } from "../../design-system/Prayer";
 import { Text } from "../../design-system/Text";
 import { formatPrayerClock, formatRelativeMinutes } from "../../lib/prayer/prayer-display";
 import { prayerArchEpochs } from "../../lib/prayer/prayer-arch-times";
-import type { PrayerName } from "../../api/types";
 
 const ORDER: PrayerName[] = ["Fajr", "Sunrise", "Dhuhr", "Asr", "Maghrib", "Isha"];
 

@@ -1,15 +1,12 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { localVerseKey } from "@shared/ayah-note";
 import { useMobileSession } from "../../hooks/useMobileSession";
-import { useFocusEffect } from "expo-router";
-import { isLoaded } from "expo-font";
+import { useFocusEffect, useNavigation, useRouter } from "expo-router";
 import { AyahShareSheet } from "../mihrab/AyahShareSheet";
 import { AyahReflectionSheet } from "./AyahReflectionSheet";
-import { useNavigation, useRouter } from "expo-router";
 import {
   useCallback,
   useEffect,
-  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -25,10 +22,15 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { shareableAyah } from "@shared/ayah-share";
+import { readableTranslationText } from "../../lib/quran/normalize-verses";
 
 import type { Chapter, ChapterVersesResponse, VerseDto } from "../../api/types";
 import { Button } from "../../design-system/Button";
 import { HeaderBar } from "../../design-system/Chrome";
+import { Row, Section } from "../../design-system/Row";
+import { Sheet } from "../../design-system/Sheet";
+import { useReadingSize } from "../../hooks/useReadingSize";
+import { READING_SIZE_OPTIONS } from "../../lib/reading-size-storage";
 import { AyahBlock, type AyahAction, type AyahContent } from "../../design-system/Quran";
 import { ErrorNote, Skeleton, StateMessage } from "../../design-system/Status";
 import { ArabicText, Text } from "../../design-system/Text";
@@ -121,9 +123,11 @@ export function QuranSurahReader({
     return () => { active = false; };
   }, [session.ready, owner, chapterId, selectedVerse]));
   const [prefs, setPrefs] = useState<QuranPreferenceContract | null>(null);
-  const [translationsRevealed, setTranslationsRevealed] = useState(true);
+  const [translationsOverride, setTranslationsOverride] = useState<boolean | null>(null);
   const [downloadBusy, setDownloadBusy] = useState(false);
   const [showImlaei, setShowImlaei] = useState(false);
+  const [appearanceOpen, setAppearanceOpen] = useState(false);
+  const { readingSize, setReadingSize } = useReadingSize();
   const [bookmarkKeys, setBookmarkKeys] = useState<ReadonlySet<string>>(() => new Set());
   const {
     playVerse,
@@ -136,10 +140,14 @@ export function QuranSurahReader({
     hasActiveMiniStrip,
   } = useQuranPlayback();
   const lastScrolledPlaybackAyah = useRef<number | null>(null);
+  const followPlayback = useRef(true);
+  const [followPlaybackUi, setFollowPlaybackUi] = useState(true);
 
-  useEffect(() => {
-    void readMobileQuranPrefs().then(setPrefs);
-  }, []);
+  useFocusEffect(
+    useCallback(() => {
+      void readMobileQuranPrefs().then(setPrefs);
+    }, []),
+  );
 
   useEffect(() => {
     void getQuranReadingProgress().then((p) => {
@@ -172,14 +180,7 @@ export function QuranSurahReader({
 
   const immersive = Boolean(prefs?.immersiveReading);
 
-  useLayoutEffect(() => {
-    navigation.setOptions({ headerShown: !immersive });
-  }, [immersive, navigation]);
-
-  useEffect(() => {
-    if (immersive) setTranslationsRevealed(false);
-    else setTranslationsRevealed(true);
-  }, [immersive]);
+  const translationsRevealed = translationsOverride ?? !immersive;
 
   const versesView = useMemo(() => {
     const all = effectivePayload?.verses;
@@ -224,9 +225,13 @@ export function QuranSurahReader({
   }, [initialResumeAyah, resumeAyah, versesView, cancelJump, positionTarget]);
 
   useEffect(() => {
-    if (!current || current.surahId !== chapterId) return;
+    if (!current || current.surahId !== chapterId) {
+      lastScrolledPlaybackAyah.current = null;
+      followPlayback.current = true;
+      return;
+    }
     const ayah = current.ayah;
-    if (lastScrolledPlaybackAyah.current === ayah) return;
+    if (!followPlayback.current || lastScrolledPlaybackAyah.current === ayah) return;
     lastScrolledPlaybackAyah.current = ayah;
     const index = versesView.findIndex((v) => v.verseNumber === ayah);
     if (index < 0 || !scrollRef.current) return;
@@ -239,7 +244,6 @@ export function QuranSurahReader({
         viewPosition: 0.25,
       });
     });
-    setExpandedVerseKey(`${chapterId}:${ayah}`);
   }, [cancelJump, chapterId, current, versesView]);
 
   useEffect(() => () => cancelJump(), [cancelJump]);
@@ -309,7 +313,7 @@ export function QuranSurahReader({
     return {
       verseKey: `${chapterId}:${v.verseNumber}`,
       arabic: v.textUthmani,
-      translation: tr?.text?.trim() ?? "",
+      translation: readableTranslationText(tr?.text),
       source: tr?.resourceName?.trim() || "Translation",
       transliteration: v.textImlaei ?? undefined,
     };
@@ -368,6 +372,8 @@ export function QuranSurahReader({
         else if (active) void resume();
         else if (!playbackBusy) {
           lastScrolledPlaybackAyah.current = null;
+          followPlayback.current = true;
+          setFollowPlaybackUi(true);
           void playVerse({
             surahId: chapterId,
             ayah,
@@ -381,11 +387,13 @@ export function QuranSurahReader({
       if (action === "share") {
         void (async () => {
           try {
+            const prefs = await readMobileQuranPrefs();
+            const translationId = prefs.translationId ?? 20;
             const response = await fetch(
               apiUrl(
                 "/api/quran/verse/" +
                   encodeURIComponent(`${chapterId}:${ayah}`) +
-                  "?translations=20",
+                  `?translations=${translationId}`,
               ),
             );
             if (!response.ok) throw new Error("unavailable");
@@ -409,7 +417,7 @@ export function QuranSurahReader({
     },
     [
       chapterId,
-      chapterMeta?.nameSimple,
+      chapterMeta,
       current,
       pause,
       playbackBusy,
@@ -476,19 +484,19 @@ export function QuranSurahReader({
       showImlaei,
       translationsRevealed,
       verseToContent,
-      versesView.length,
+      versesView,
     ],
   );
 
-  const edges = immersive ? (["top", "left", "right"] as const) : (["bottom", "left", "right"] as const);
+  const edges = ["left", "right"] as const;
   const surahTitle = chapterMeta?.nameSimple ?? `Surah ${chapterId}`;
 
   if (!effectivePayload?.verses?.length) {
     if (versesPending) {
       return (
         <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }} edges={edges}>
+          <HeaderBar title={surahTitle} onBack={() => safeBack(router, navigation, "/(tabs)/quran")} />
           <View style={{ paddingHorizontal: gutter, paddingTop: 12 }}>
-            {immersive ? <HeaderBar title={surahTitle} onBack={() => safeBack(router, navigation, "/(tabs)/quran")} /> : null}
             <Text variant="title">{surahTitle}</Text>
             <View style={{ marginTop: 24, gap: 10 }}>
               <Skeleton height={72} />
@@ -504,8 +512,8 @@ export function QuranSurahReader({
 
     return (
       <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }} edges={edges}>
+        <HeaderBar title={surahTitle} onBack={() => safeBack(router, navigation, "/(tabs)/quran")} />
         <View style={{ paddingHorizontal: gutter }}>
-          {immersive ? <HeaderBar title={surahTitle} onBack={() => safeBack(router, navigation, "/(tabs)/quran")} /> : null}
           <StateMessage
             title={calmOffline ? "Not saved offline yet" : "No verses yet"}
             body={
@@ -524,12 +532,13 @@ export function QuranSurahReader({
   if (!versesView.length) {
     return (
       <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }} edges={edges}>
+        <HeaderBar title={surahTitle} onBack={() => safeBack(router, navigation, "/(tabs)/quran")} />
         <View style={{ paddingHorizontal: gutter }}>
           <StateMessage
             title="Empty reading window"
             body="Widen your ayah range or pick another chapter."
-            action="Reading hub"
-            onAction={() => safeBack(router, navigation, "/quran/reading")}
+            action="Back to list"
+            onAction={() => safeBack(router, navigation, "/(tabs)/quran")}
           />
         </View>
       </SafeAreaView>
@@ -540,6 +549,20 @@ export function QuranSurahReader({
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }} edges={edges}>
+      <HeaderBar
+        title={surahTitle}
+        onBack={() => safeBack(router, navigation, "/(tabs)/quran")}
+        right={
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Reading appearance"
+            style={{ minWidth: 44, minHeight: 44, alignItems: "center", justifyContent: "center" }}
+            onPress={() => setAppearanceOpen(true)}
+          >
+            <Text tone="emerald" style={{ fontWeight: "700", fontSize: 21 }}>Aa</Text>
+          </Pressable>
+        }
+      />
       <FlatList<VerseDto>
         ref={scrollRef}
         data={versesView}
@@ -555,34 +578,17 @@ export function QuranSurahReader({
           scrollRef.current?.scrollToOffset({ offset: index * (averageItemLength || 260), animated: false });
           retryTimer.current = setTimeout(positionTarget, 140 * attempts.current);
         }}
-        onScrollBeginDrag={() => { userScrolled.current = true; cancelJump(); }}
+        onScrollBeginDrag={() => { userScrolled.current = true; followPlayback.current = false; setFollowPlaybackUi(false); cancelJump(); }}
         contentContainerStyle={{
           paddingHorizontal: gutter,
           paddingTop: immersive ? 8 : 4,
-          paddingBottom: hasActiveMiniStrip ? 196 : 160,
+          paddingBottom: hasActiveMiniStrip ? 220 : 160,
         }}
         showsVerticalScrollIndicator={false}
         onScroll={onScroll}
         scrollEventThrottle={32}
         ListHeaderComponent={(
           <View style={{ gap: 14, marginBottom: 8 }}>
-            {immersive ? (
-              <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-                <Button
-                  kind="text"
-                  label="Back"
-                  onPress={() => safeBack(router, navigation, "/(tabs)/quran")}
-                  style={{ alignSelf: "flex-start" }}
-                />
-                <Pressable
-                  accessibilityRole="button"
-                  style={{ minHeight: 44, justifyContent: "center", paddingHorizontal: 8 }}
-                  onPress={() => router.push("/quran/settings")}
-                >
-                  <Text tone="emerald" style={{ fontWeight: "700", fontSize: 21 }}>Aa</Text>
-                </Pressable>
-              </View>
-            ) : null}
             {chapterMeta?.nameArabic ? (
               <ArabicText scaled={false} size={28} center>
                 {chapterMeta.nameArabic}
@@ -610,11 +616,22 @@ export function QuranSurahReader({
               <Button
                 kind="quiet"
                 label={translationsRevealed ? "Calm Arabic" : "Show translation"}
-                onPress={() => setTranslationsRevealed((t) => !t)}
+                onPress={() => setTranslationsOverride(!translationsRevealed)}
               />
             ) : null}
             {initialResumeAyah != null && resumeAyah != null && resumeAyah !== versesView[0]?.verseNumber ? (
               <Button kind="quiet" label={`Return to ayah ${resumeAyah}`} onPress={() => jumpToSaved(true)} />
+            ) : null}
+            {current?.surahId === chapterId && !followPlaybackUi ? (
+              <Button
+                kind="quiet"
+                label={`Return to ayah ${current.ayah}`}
+                onPress={() => {
+                  followPlayback.current = true;
+                  setFollowPlaybackUi(true);
+                  lastScrolledPlaybackAyah.current = null;
+                }}
+              />
             ) : null}
             {hasAnyImlaei ? (
               <Button
@@ -635,12 +652,11 @@ export function QuranSurahReader({
               }
               onPress={() => void onDownloadSurahAudio()}
             />
-            <Text variant="small" center>
-              {offlineAudioUnlocked
-                ? "Audio caches on this device for steadier listening — nothing uploads unless you share."
-                : "Offline surah audio bundles are part of DeenNotes Plus. Streaming stays free."}
-            </Text>
-            {wifiOnly ? <Text variant="small" center>Wi‑Fi only downloads are on in settings.</Text> : null}
+            {!offlineAudioUnlocked ? (
+              <Text variant="small" center>
+                Offline surah audio bundles are part of DeenNotes Plus. Streaming stays free.
+              </Text>
+            ) : null}
             {showOfflineRibbon ? (
               <ErrorNote>
                 {versesHadError
@@ -651,14 +667,48 @@ export function QuranSurahReader({
           </View>
         )}
         ListFooterComponent={
-          <Button
-            kind="text"
-            label="Back to list"
-            onPress={() => safeBack(router, navigation, "/(tabs)/quran")}
-            style={{ marginTop: 20, marginBottom: 12 }}
-          />
+          <View style={{ marginTop: 20, marginBottom: 12, gap: 8 }}>
+            {chapterId < 114 ? (
+              <Button
+                label="Continue to next surah"
+                onPress={() => router.push(`/quran/${chapterId + 1}`)}
+              />
+            ) : (
+              <Text variant="secondary" center>You have reached the end of the Quran.</Text>
+            )}
+            <Button
+              kind="quiet"
+              label="Return to Quran library"
+              onPress={() => safeBack(router, navigation, "/(tabs)/quran")}
+            />
+            <Button
+              kind="text"
+              label="Write a reflection"
+              onPress={() => {
+                const ayah = versesView[versesView.length - 1]?.verseNumber ?? 1;
+                router.push({
+                  pathname: "/compose/quran_reflection",
+                  params: { surah: String(chapterId), ayah: String(ayah) },
+                });
+              }}
+            />
+          </View>
         }
       />
+      <Sheet open={appearanceOpen} title="Reading appearance" onClose={() => setAppearanceOpen(false)}>
+        <Section title="Arabic font size" top={4}>
+          {READING_SIZE_OPTIONS.map((opt, index) => (
+            <Row
+              key={opt.id}
+              first={index === 0}
+              kind="choice"
+              title={opt.label}
+              selected={readingSize === opt.id}
+              onPress={() => setReadingSize(opt.id)}
+            />
+          ))}
+        </Section>
+      </Sheet>
       {sharePreview ? (
         <AyahShareSheet
           open

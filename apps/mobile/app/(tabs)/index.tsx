@@ -12,6 +12,7 @@ import { ScreenErrorBoundary } from "../../src/components/ScreenErrorBoundary";
 import { useRestMode } from "../../src/components/RestMode";
 import { readSalahPlannerCompletionSummary } from "../../src/lib/salah-planner-storage";
 import { readContinueReading, type ContinueReadingState } from "../../src/lib/quran-continue-reading";
+import { DEFAULT_TRANSLATION_ID, readMobileQuranPrefs } from "../../src/lib/mobile-quran-prefs";
 import { readTodayRhythm } from "../../src/lib/today-rhythm-storage";
 import { TodayTabScreen } from "../../src/screens/mihrab/TodayTabScreen";
 
@@ -30,6 +31,7 @@ function TodayScreenInner() {
   const { data, isLoading, isError, refetch, isRefetching } = usePrayerToday();
   const [now, setNow] = useState(Date.now);
   const [reading, setReading] = useState<ContinueReadingState | null>(null);
+  const [translationId, setTranslationId] = useState(DEFAULT_TRANSLATION_ID);
   const [planner, setPlanner] = useState({ done: 0, total: 0 });
   const [rhythmState, setRhythmState] = useState<RhythmState | null>(null);
   const rest = useRestMode();
@@ -42,6 +44,11 @@ function TodayScreenInner() {
       void readContinueReading()
         .then((value) => {
           if (active) setReading(value);
+        })
+        .catch(() => {});
+      void readMobileQuranPrefs()
+        .then((prefs) => {
+          if (active) setTranslationId(prefs.translationId ?? DEFAULT_TRANSLATION_ID);
         })
         .catch(() => {});
       void readSalahPlannerCompletionSummary()
@@ -74,7 +81,7 @@ function TodayScreenInner() {
 
   const prayer = !isError && data?.ok ? data : null;
   const continueAyahQuery = useQuery({
-    queryKey: ["today-continue-ayah", reading?.surahId, reading?.ayah],
+    queryKey: ["today-continue-ayah", reading?.surahId, reading?.ayah, translationId],
     enabled: Boolean(reading?.surahId && reading?.ayah),
     staleTime: 1_800_000,
     retry: false,
@@ -83,7 +90,7 @@ function TodayScreenInner() {
       const ayah = reading!.ayah;
       const response = await fetch(
         apiUrl(
-          `/api/quran/verse/${encodeURIComponent(`${surahId}:${ayah}`)}?translations=20`,
+          `/api/quran/verse/${encodeURIComponent(`${surahId}:${ayah}`)}?translations=${translationId}`,
         ),
         { signal },
       );

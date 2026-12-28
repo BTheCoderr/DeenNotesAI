@@ -24,22 +24,86 @@ export function attributedPassage(mode: unknown, data: Record<string, unknown>, 
   return plainQuranText(raw);
 }
 
-export function plainQuranText(raw: string): string | null {
-  if (/\[mock|<\s*(script|iframe)\b/i.test(raw)) return null;
-  const cleaned = raw.replace(/<style\b[^>]*>[\s\S]*?<\/style\s*>/gi, "")
-    .replace(/<sup\b[^>]*\b(?:data-footnote-id|foot_note|footnote)\b[^>]*>[\s\S]*?<\/sup\s*>/gi, "")
-    .replace(/<foot_note\b[^>]*>[\s\S]*?<\/foot_note\s*>/gi, "");
-  if (/<(?:style|foot_note)\b/i.test(cleaned)) return null;
-  // Native Text only. Keep paragraph boundaries without loading external markup.
-  const text = cleaned.replace(/<\s*(?:br\b|\/(?:p|div|h[1-6]|li)\b)[^>]*>/gi, "\n")
-    .replace(/<[^>]+>/g, "").replace(/&nbsp;/gi, " ").replace(/&quot;/gi, '"')
-    .replace(/&apos;|&#39;/gi, "'").replace(/&lt;/gi, "<").replace(/&gt;/gi, ">")
+export type QuranFootnote = { id: string; marker: string };
+
+const NAMED_ENTITIES: Record<string, string> = {
+  nbsp: " ",
+  quot: '"',
+  apos: "'",
+  lt: "<",
+  gt: ">",
+  amp: "&",
+  ldquo: "“",
+  rdquo: "”",
+  lsquo: "‘",
+  rsquo: "’",
+  ndash: "–",
+  mdash: "—",
+  hellip: "…",
+  copy: "©",
+};
+
+function decodeHtmlEntities(raw: string): string {
+  return raw
+    .replace(/&nbsp;/gi, " ")
     .replace(/&#(x[\da-f]+|\d+);/gi, (_, code: string) => {
       const n = /^x/i.test(code) ? parseInt(code.slice(1), 16) : Number(code);
       return n >= 32 && n <= 0x10ffff && !(n >= 0xd800 && n <= 0xdfff) ? String.fromCodePoint(n) : "";
     })
-    .replace(/&(ldquo|rdquo|lsquo|rsquo|ndash|mdash|hellip);/gi, (_, name: string) =>
-      ({ ldquo: "“", rdquo: "”", lsquo: "‘", rsquo: "’", ndash: "–", mdash: "—", hellip: "…" } as Record<string, string>)[name.toLowerCase()])
-    .replace(/&copy;/gi, "©").replace(/&amp;/gi, "&").replace(/\n{3,}/g, "\n\n").trim();
+    .replace(/&([a-z]+);/gi, (match, name: string) => NAMED_ENTITIES[name.toLowerCase()] ?? match);
+}
+
+function decodeUntilStable(raw: string): string {
+  let current = raw;
+  for (let i = 0; i < 3; i += 1) {
+    const next = decodeHtmlEntities(current);
+    if (next === current) return current;
+    current = next;
+  }
+  return current;
+}
+
+export function extractQuranFootnotes(raw: string): QuranFootnote[] {
+  const decoded = decodeUntilStable(raw);
+  const notes: QuranFootnote[] = [];
+  const pattern = /<sup\b([^>]*)>([\s\S]*?)<\/sup\s*>/gi;
+  let match: RegExpExecArray | null;
+  while ((match = pattern.exec(decoded))) {
+    const attrs = match[1] ?? "";
+    const marker = (match[2] ?? "").replace(/<[^>]+>/g, "").trim();
+    const idMatch = attrs.match(/\b(?:data-footnote-id|foot_note|footnote)\s*=\s*["']?([^\s"'>]+)/i);
+    if (!idMatch && !marker) continue;
+    notes.push({ id: idMatch?.[1] ?? marker, marker: marker || idMatch?.[1] || "" });
+  }
+  return notes;
+}
+
+export function normalizeQuranTranslation(raw: string | null | undefined): { text: string; footnotes: QuranFootnote[] } | null {
+  if (typeof raw !== "string" || !raw.trim()) return null;
+  const footnotes = extractQuranFootnotes(raw);
+  const text = plainQuranText(raw);
+  if (!text) return null;
+  return { text, footnotes };
+}
+
+export function plainQuranText(raw: string): string | null {
+  if (/\[mock/i.test(raw)) return null;
+  const decoded = decodeUntilStable(raw);
+  if (/<\s*(script|iframe)\b/i.test(decoded)) return null;
+  const cleaned = decoded
+    .replace(/<style\b[^>]*>[\s\S]*?<\/style\s*>/gi, "")
+    .replace(/<sup\b[^>]*>[\s\S]*?<\/sup\s*>/gi, "")
+    .replace(/<foot_note\b[^>]*>[\s\S]*?<\/foot_note\s*>/gi, "")
+    .replace(/<\/?foot_note\b[^>]*>/gi, "");
+  if (/<(?:style|foot_note)\b/i.test(cleaned)) return null;
+  // Native Text only. Keep paragraph boundaries without loading external markup.
+  const text = cleaned
+    .replace(/<\s*(?:br\b|\/(?:p|div|h[1-6]|li)\b)[^>]*>/gi, "\n")
+    .replace(/<\/?[A-Za-z][^>]*>/g, "")
+    .replace(/\u00a0/g, " ")
+    .replace(/[ \t]+\n/g, "\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .replace(/[ \t]{2,}/g, " ")
+    .trim();
   return text || null;
 }

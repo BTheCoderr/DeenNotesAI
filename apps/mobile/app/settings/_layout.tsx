@@ -8,6 +8,7 @@ export default function SettingsLayout() {
       }}
     >
       <Stack.Screen name="index" />
+      <Stack.Screen name="appearance" />
       <Stack.Screen name="prayer" />
       <Stack.Screen name="location" />
       <Stack.Screen name="hijri" />
@@ -26,6 +27,14 @@ export default function SettingsLayout() {
       <Stack.Screen name="feedback" />
       <Stack.Screen name="invite" />
       <Stack.Screen name="beta-feedback" />
+      <Stack.Screen name="account" />
+      <Stack.Screen name="membership" />
+      <Stack.Screen name="customize-today" />
+      <Stack.Screen name="language" />
+      <Stack.Screen name="accessibility" />
+      <Stack.Screen name="notifications" />
+      <Stack.Screen name="data" />
+      <Stack.Screen name="ai-consent" />
     </Stack>
   );
 }

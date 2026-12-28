@@ -14,26 +14,23 @@ export function MihrabLaunchGate({ children }: { children: ReactNode }) {
   const router = useRouter();
   const segments = useSegments();
   const navigationState = useRootNavigationState();
-  const [ready, setReady] = useState(false);
+  const [bootstrapped, setBootstrapped] = useState(false);
+  const root = segments[0];
+  const skipGate = root === "onboarding" || root === "internal" || root === "login";
+  const ready = Boolean(navigationState?.key) && (skipGate || bootstrapped);
 
   useEffect(() => {
-    if (!navigationState?.key) return;
-
-    const root = segments[0];
-    if (root === "onboarding" || root === "internal" || root === "login") {
-      setReady(true);
-      return;
-    }
+    if (!navigationState?.key || skipGate) return;
     let alive = true;
     void AsyncStorage.getItem(ONBOARDING_KEY).then((done) => {
       if (!alive) return;
       if (done !== "1") router.replace("/onboarding");
-      setReady(true);
+      setBootstrapped(true);
     });
     return () => {
       alive = false;
     };
-  }, [navigationState?.key, router, segments]);
+  }, [navigationState?.key, router, skipGate]);
 
   return (
     <View style={{ flex: 1 }}>

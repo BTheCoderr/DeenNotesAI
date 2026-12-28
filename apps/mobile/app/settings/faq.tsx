@@ -1,78 +1,58 @@
-import { Linking, Pressable, StyleSheet, Text } from "react-native";
+import { Linking, View } from "react-native";
 
-import { P, Q, SettingsDocScreen } from "../../src/components/settings/SettingsDocScreen";
-
+import { Button } from "../../src/design-system/Button";
+import { Text } from "../../src/design-system/Text";
 import { LEGAL_CONTACT_URL } from "../../src/lib/legal-urls";
+import { SettingsPage } from "../../src/screens/mihrab/SettingsPage";
 
-import { emerald, fontSizes, spacing } from "../../src/theme";
+const ITEMS: { q: string; a: string }[] = [
+  {
+    q: "What is DeenNotes?",
+    a: "A private-first companion for Muslims: capture khutbahs and reminders, jot Quran reflections, see prayer times, and keep notes organized on mobile and web.",
+  },
+  {
+    q: "Is DeenNotes a fatwa app?",
+    a: "No. DeenNotes does not issue rulings or replace your imam, scholar, or local authority. Verify religious questions with trustworthy people.",
+  },
+  {
+    q: "How do Quran reflections work?",
+    a: "You choose verses, add notes beside Arabic and translation when available, and save privately. Nothing is posted publicly unless you share it yourself.",
+  },
+  {
+    q: "How do prayer reminders work?",
+    a: "If you allow notifications, local alerts use your saved calculation method and location. You can turn them off anytime. In-app times still update when you open Today or Prayer.",
+  },
+  {
+    q: "How does khutbah recording work?",
+    a: "Plus members can record on this device. Audio stays local. Crafting a reflection uses the written notes you approve.",
+  },
+  {
+    q: "Why do prayer times vary?",
+    a: "Regions use different calculation methods, Asr rules, and high-latitude adjustments. Small differences between apps and community timetables are normal.",
+  },
+  {
+    q: "What is DeenNotes Plus?",
+    a: "Plus adds optional tools such as khutbah recording, offline audio, advanced reminders, and advanced planning. Free paths still cover daily prayer, calendar browsing, Quran reading, personal notes, and the Ramadan companion. AI reflections are never unlimited.",
+  },
+  {
+    q: "How do I restore my subscription?",
+    a: "Open Settings, then DeenNotes Plus, then Restore purchases. You can also manage subscriptions in Apple ID subscriptions.",
+  },
+];
 
 export default function SettingsFaqScreen() {
   return (
-    <SettingsDocScreen title="FAQ">
-      <Q>What is DeenNotes?</Q>
-      <P>
-        A private-first companion for Muslims: capture khutbahs and reminders, jot Qur&apos;an reflections, see prayer
-        times, and keep notes organized — mobile and web share the same calm direction.
-      </P>
-
-      <Q>Is DeenNotes a fatwā app?</Q>
-      <P>
-        No. DeenNotes does not issue rulings or replace your imām, scholar, or local authority. It helps you remember,
-        organise, and learn — verify religious questions with trustworthy people offline or through proper channels.
-      </P>
-
-      <Q>How do Qur&apos;an reflections work?</Q>
-      <P>
-        You choose verses you are sitting with, add notes respectfully beside Arabic (and translation when available),
-        and save reflections privately. Anything you sync follows your account; nothing is posted publicly unless you
-        choose to share outside the app.
-      </P>
-
-      <Q>How do prayer reminders work?</Q>
-      <P>
-        If you allow notifications, we schedule quiet local alerts from your saved calculation method and location — no
-        ads, no marketing. You can turn them off anytime; in-app times still update when you open Today or Prayer.
-      </P>
-
-      <Q>How does khutbah recording work?</Q>
-      <P>
-        On supported builds, Plus members can record on device first. Audio stays local until you move through the flow
-        you approve; crafting text from audio follows the same privacy-minded pattern as other capture modes.
-      </P>
-
-      <Q>Why do prayer times vary?</Q>
-      <P>
-        Different regions use different calculation methods, madhhab rules for ʿAṣr, and high-latitude adjustments.
-        Pick what matches your community; small differences between apps and timetables are normal.
-      </P>
-
-      <Q>What is DeenNotes Plus?</Q>
-      <P>
-        Plus deepens listening, recording, and planner-style tools (where available) while keeping the same respectful
-        defaults. Free paths still cover daily prayer context and core reading — upgrade only if it helps your rhythm.
-      </P>
-
-      <Q>How do I restore my subscription?</Q>
-      <P>
-        On iPhone: inside DeenNotes, open Settings using the gear icon → Account → Restore purchases. You can also
-        manage subscriptions in Apple ID → Subscriptions. RevenueCat verifies your receipt so Plus restores on this
-        device.
-      </P>
-
-      <P>Still stuck? Use Feedback — we answer TestFlight mail with priority.</P>
-
-      <Pressable
-        style={styles.linkBtn}
-        onPress={() => void Linking.openURL(LEGAL_CONTACT_URL).catch(() => {})}
-        accessibilityRole="link"
-      >
-        <Text style={styles.linkTxt}>Open contact form</Text>
-      </Pressable>
-    </SettingsDocScreen>
+    <SettingsPage title="FAQ">
+      <View style={{ gap: 16 }}>
+        {ITEMS.map((item) => (
+          <View key={item.q} style={{ gap: 6 }}>
+            <Text variant="subheading">{item.q}</Text>
+            <Text variant="secondary">{item.a}</Text>
+          </View>
+        ))}
+        <Text variant="secondary">Still stuck? Send feedback and we will reply with care.</Text>
+        <Button kind="quiet" label="Open contact form" onPress={() => void Linking.openURL(LEGAL_CONTACT_URL).catch(() => {})} />
+      </View>
+    </SettingsPage>
   );
 }
-
-const styles = StyleSheet.create({
-  linkBtn: { alignSelf: "flex-start", marginTop: spacing.sm, paddingVertical: spacing.sm },
-  linkTxt: { fontSize: fontSizes.md, fontWeight: "800", color: emerald },
-});

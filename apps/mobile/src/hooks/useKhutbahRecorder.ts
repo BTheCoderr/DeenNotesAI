@@ -1,10 +1,3 @@
-import * as FileSystem from "expo-file-system/legacy";
-
-async function removeTemp(uri?: string | null) {
-  if (!uri) return;
-  try { await FileSystem.deleteAsync(uri, { idempotent: true }); }
-  catch { Alert.alert("Cleanup incomplete", "A temporary recording may remain on this device."); }
-}
 import { meterLevel } from "@shared/khutbah-session";
 import {
   AudioModule,
@@ -13,6 +6,7 @@ import {
   setAudioModeAsync,
   type AudioRecorder,
 } from "expo-audio";
+import * as FileSystem from "expo-file-system/legacy";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Alert, AppState, Platform } from "react-native";
 
@@ -21,6 +15,12 @@ import {
   pauseQuranForKhutbahRecording,
   setKhutbahRecordingActive,
 } from "../lib/mobile-audio-coordinator";
+
+async function removeTemp(uri?: string | null) {
+  if (!uri) return;
+  try { await FileSystem.deleteAsync(uri, { idempotent: true }); }
+  catch { Alert.alert("Cleanup incomplete", "A temporary recording may remain on this device."); }
+}
 
 async function restorePlaybackMode() {
   if (Platform.OS !== "ios") return;

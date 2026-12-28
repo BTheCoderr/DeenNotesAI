@@ -9,14 +9,10 @@ export type MobileSessionState =
 
 export function useMobileSession(): MobileSessionState {
   const [session, setSession] = useState<Session | null>(null);
-  const [ready, setReady] = useState(false);
+  const [ready, setReady] = useState(() => !supabase);
 
   useEffect(() => {
-    if (!supabase) {
-      setSession(null);
-      setReady(true);
-      return;
-    }
+    if (!supabase) return;
 
     let cancelled = false;
     let receivedEvent = false;

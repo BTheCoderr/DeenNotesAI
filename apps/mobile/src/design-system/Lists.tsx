@@ -18,7 +18,7 @@ export function SwipeRow({ onDelete, label, children }: { onDelete: () => void; 
     .onUpdate((event) => { x.value = Math.min(0, Math.max(-120, start.value + event.translationX)); })
     .onEnd(() => { x.value = withTiming(x.value < -50 ? -size.swipeAction : 0, { duration: ms, easing: Easing.bezier(...ease) }); });
   const slide = useAnimatedStyle(() => ({ transform: [{ translateX: x.value }] }), [x]);
-  const remove = useCallback(() => { x.value = 0; onDelete(); }, [onDelete, x]);
+  const remove = useCallback(() => { x.set(0); onDelete(); }, [onDelete, x]);
   return (
     <View style={{ overflow: "hidden", backgroundColor: fixed.destructive }} accessibilityActions={[{ name: "delete", label: `Delete ${label}` }]} onAccessibilityAction={(event) => { if (event.nativeEvent.actionName === "delete") remove(); }}>
       <Pressable onPress={remove} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ position: "absolute", right: 0, top: 0, bottom: 0, width: size.swipeAction, alignItems: "center", justifyContent: "center" }}>
