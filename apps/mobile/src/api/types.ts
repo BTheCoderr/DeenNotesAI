@@ -87,6 +87,8 @@ export type PrayerRamadanOk = {
   } | null;
   /** Validated Hijri month days with local prayer timestamps, when the calendar returned them. */
   days?: PrayerCalendarDayDto[];
+  /** The day before the first fast. Ramadan begins at its Maghrib. */
+  eve?: PrayerCalendarDayDto | null;
   fetchedAtEpochMs?: number;
   gregorianOverlap: {
     month?: number;

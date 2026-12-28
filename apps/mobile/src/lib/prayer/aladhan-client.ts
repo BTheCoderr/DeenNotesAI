@@ -8,7 +8,7 @@ import type {
 
 import { resolvePrayerTimeZone } from "./city-timezone";
 import { formatHijriLabel } from "./hijri-label";
-import { parseAladhanGregorianDate, toIsoDate, weekdayForYmd } from "./calendar-month";
+import { parseAladhanGregorianDate, parseIsoDate, toIsoDate, weekdayForYmd } from "./calendar-month";
 import { formatCityCountryLabel } from "./location-label";
 import { friendlyPrayerLocationLabel } from "./friendly-location";
 import {
@@ -544,11 +544,43 @@ type RamadanWindowBase = {
   adjustment?: number;
 };
 
+type RamadanWindowOpts = RamadanWindowBase &
+  ({ city: string; country: string } | { latitude: number; longitude: number });
+
+async function fetchDayBefore(
+  day: PrayerCalendarDayDto | undefined,
+  opts: RamadanWindowOpts,
+): Promise<PrayerCalendarDayDto | null> {
+  const ymd = parseIsoDate(day?.gregorianIso ?? "");
+  if (!ymd) return null;
+  const segment = gregorianDateSegmentDdMmYyyy(
+    "UTC",
+    new Date(Date.UTC(ymd.year, ymd.month - 1, ymd.day - 1, 12)),
+  );
+  const q = aladhanQueryBase(opts.method, opts.school);
+  if (opts.adjustment != null && Number.isFinite(opts.adjustment)) {
+    q.set("adjustment", String(opts.adjustment));
+  }
+  let raw: AladhanDay | null;
+  if ("latitude" in opts) {
+    q.set("latitude", String(opts.latitude));
+    q.set("longitude", String(opts.longitude));
+    raw = await fetchTimingsByCoordsDay(segment, q);
+  } else {
+    q.set("city", opts.city.trim());
+    q.set("country", opts.country.trim());
+    raw = await fetchTimingsByCityDay(segment, q);
+  }
+  return raw ? mapDayToDto(raw) : null;
+}
+
 export async function fetchRamadanGregorianWindow(
-  opts: RamadanWindowBase & ({ city: string; country: string } | { latitude: number; longitude: number }),
+  opts: RamadanWindowOpts,
 ): Promise<{
   calendar: PrayerCalendarPayload | null;
   hijriRamadan: PrayerHijriCalendarPayload | null;
+  /** The day before the first fast. Ramadan begins at its Maghrib. */
+  eve: PrayerCalendarDayDto | null;
 }> {
   const adj = opts.adjustment;
   const hijriRamadan =
@@ -572,14 +604,12 @@ export async function fetchRamadanGregorianWindow(
           adjustment: adj,
         });
   if (!hijriRamadan?.days.length) {
-    return { calendar: null, hijriRamadan };
+    return { calendar: null, hijriRamadan, eve: null };
   }
-  const mid = hijriRamadan.days[Math.floor(hijriRamadan.days.length / 2)];
-  const gReadable = mid.gregorianReadable;
-  const g = new Date(gReadable);
-  const year = Number.isFinite(g.getTime()) ? g.getFullYear() : new Date().getFullYear();
-  const month =
-    Number.isFinite(g.getTime()) ? g.getMonth() + 1 : new Date().getMonth() + 1;
+  const mid = parseIsoDate(hijriRamadan.days[Math.floor(hijriRamadan.days.length / 2)].gregorianIso ?? "");
+  const eve = await fetchDayBefore(hijriRamadan.days.find((d) => d.hijriDay === 1), opts).catch(() => null);
+  if (!mid) return { calendar: null, hijriRamadan, eve };
+  const { year, month } = mid;
   const calendar =
     "latitude" in opts
       ? await fetchGregorianCalendarByCoords({
@@ -600,5 +630,5 @@ export async function fetchRamadanGregorianWindow(
           school: opts.school,
           adjustment: adj,
         });
-  return { calendar, hijriRamadan };
+  return { calendar, hijriRamadan, eve };
 }

@@ -156,6 +156,8 @@ export async function getRamadanCalendar(
     const today = await loadTodayPayload(q);
     const y = Number(today?.hijriYear);
     hijriYear = Number.isFinite(y) ? y : new Date().getFullYear() - 622;
+    // From Dhu al-Qi'dah the screen looks toward the next Ramadan, which is in the next Hijri year.
+    if (Number.isFinite(y) && (today?.hijriMonthNum ?? 0) >= 11) hijriYear += 1;
   }
 
   const hasCoords =
@@ -202,6 +204,7 @@ export async function getRamadanCalendar(
     hijriRamadan: pack.hijriRamadan as unknown as PrayerRamadanOk["hijriRamadan"],
     gregorianOverlap: pack.calendar as PrayerRamadanOk["gregorianOverlap"],
     days: pack.hijriRamadan?.days,
+    eve: pack.eve,
     fetchedAtEpochMs: Date.now(),
   };
 }

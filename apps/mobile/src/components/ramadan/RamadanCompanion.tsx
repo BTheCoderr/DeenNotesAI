@@ -110,6 +110,7 @@ export function RamadanCompanion({
   }, []);
 
   const calendarDays = query.data && "ok" in query.data && query.data.ok ? query.data.days : undefined;
+  const eve = query.data && "ok" in query.data && query.data.ok ? query.data.eve : undefined;
   const preview = developmentDateOverride(
     __DEV__,
     DATE_PREVIEWS.find((item) => item.id === datePreview)?.month ?? null,
@@ -126,12 +127,13 @@ export function RamadanCompanion({
         hijriDay: Number.isFinite(hijriDay) ? hijriDay : null,
         hijriYear: Number.isFinite(hijriYear) ? hijriYear : null,
         ramadanDays: ramadanDaysFromCalendar(calendarDays),
+        ramadanStartMs: epochFromIso(eve?.timingsIso?.Maghrib),
         todayFajrMs: epochFromIso(today?.timingsIso?.Fajr),
         todayMaghribMs: epochFromIso(today?.timingsIso?.Maghrib),
         restMode: rest.paused,
         overrideSeason: null,
       }),
-    [calendarDays, hijriDay, hijriMonth, hijriYear, now, rest.paused, today],
+    [calendarDays, eve, hijriDay, hijriMonth, hijriYear, now, rest.paused, today],
   );
 
   async function save(next: RamadanCompanionState) {
