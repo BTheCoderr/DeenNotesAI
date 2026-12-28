@@ -5,8 +5,8 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import type { PrayerTodayPayload } from "../../api/types";
 import { AppScreenHeader } from "../../components/navigation/AppScreenHeader";
+import { SETTINGS_PROFILE_ROUTE } from "../../contracts/nav";
 import { AyahReflectionSheet } from "../../components/quran/AyahReflectionSheet";
-import { QuickSettingsSheet } from "../../components/settings/QuickSettingsSheet";
 import { Button } from "../../design-system/Button";
 import { Mark } from "../../design-system/Mark";
 import { PrayerLine } from "../../design-system/Prayer";
@@ -61,7 +61,6 @@ export function TodayTabScreen({ prayer, prayerLoading, noLocation, now, reading
   const owner = useMobileSession().session?.user.id ?? null;
   const daily = useDailyAyahGlance();
   const place = useAyah(reading?.surahId ?? null, reading?.ayah ?? null);
-  const [quickOpen, setQuickOpen] = useState(false);
   const [writing, setWriting] = useState(false);
   const [dashboard, setDashboard] = useState<TodayDashboardPrefs>(DEFAULT_TODAY_DASHBOARD);
   const [recent, setRecent] = useState<{ id: string; title: string }[]>([]);
@@ -286,8 +285,7 @@ export function TodayTabScreen({ prayer, prayerLoading, noLocation, now, reading
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }} edges={["top", "left", "right"]}>
-      <AppScreenHeader leading={<Mark height={38} />} onSettings={() => setQuickOpen(true)} />
-      <QuickSettingsSheet context="today" open={quickOpen} onClose={() => setQuickOpen(false)} />
+      <AppScreenHeader leading={<Mark height={38} />} onSettings={() => router.push(SETTINGS_PROFILE_ROUTE)} />
       <ScrollView
         contentContainerStyle={{ paddingHorizontal: gutter, paddingTop: 8, paddingBottom: 32 }}
         showsVerticalScrollIndicator={false}
@@ -298,6 +296,7 @@ export function TodayTabScreen({ prayer, prayerLoading, noLocation, now, reading
             {renderSection(id)}
           </View>
         ))}
+        <Button kind="text" label="Arrange this page" onPress={() => router.push("/settings/customize-today")} style={{ marginTop: 24 }} />
       </ScrollView>
       {writing && reading && place.verse ? (
         <AyahReflectionSheet

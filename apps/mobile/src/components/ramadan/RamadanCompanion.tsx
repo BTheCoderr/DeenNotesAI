@@ -26,7 +26,7 @@ import {
   type RamadanSeason,
 } from "../../lib/ramadan/season-engine";
 import { readReflectionLibrary } from "../../lib/reflection-library";
-import { formatPrayerClock } from "../../lib/prayer/prayer-display";
+import { formatPrayerClock, formatPrayerClockLabel } from "../../lib/prayer/prayer-display";
 import { useTheme } from "../../theme/ThemeProvider";
 
 const PREP_CHECKS = [
@@ -43,15 +43,6 @@ const DATE_PREVIEWS: { id: string; label: string; month: number; day: number }[]
   { id: "post", label: "After Ramadan · 12 Shawwal", month: 10, day: 12 },
   { id: "prepareNext", label: "Toward the next Ramadan · Dhu al-Qi’dah", month: 11, day: 5 },
 ];
-
-function freshness(fetchedAt: number | undefined, now: number): string {
-  if (!fetchedAt) return "Schedule freshness is unknown.";
-  const mins = Math.max(0, Math.round((now - fetchedAt) / 60000));
-  if (mins < 2) return "Schedule updated just now.";
-  if (mins < 60) return `Schedule updated ${mins} minutes ago.`;
-  const hours = Math.round(mins / 60);
-  return `Schedule updated ${hours} hour${hours === 1 ? "" : "s"} ago. Cached times stay available offline.`;
-}
 
 function pad(value: number): string {
   return String(value).padStart(2, "0");
@@ -150,7 +141,7 @@ export function RamadanCompanion({
     <View style={{ gap: 16 }}>
       <FadeInView>
         <View style={{ paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: c.line, gap: 8, alignItems: "center" }}>
-          <Mark height={56} label="Mihrab bookmark" />
+          <Mark height={56}  />
           <Text variant="small" tone="goldText">
             {season.certain ? seasonTitle(season.season) : "Calendar needs a clearer reading"}
           </Text>
@@ -175,16 +166,12 @@ export function RamadanCompanion({
           )}
           {clock ? (
             <Text variant="secondary">
-              {countdown?.label} · {clock.time} {clock.period}
+              {countdown?.label}, {clock.time} {clock.period}
             </Text>
           ) : null}
-          {season.hijriYear ? <Text variant="secondary">Hijri year {season.hijriYear}</Text> : null}
-          {season.startDate ? <Text variant="secondary">Estimated start {season.startDate}</Text> : null}
+          {season.startDate ? <Text variant="secondary">Expected to begin around {season.startDate}</Text> : null}
           <Text variant="small" center>
             {season.moonSightingNote}
-          </Text>
-          <Text variant="small" center>
-            {freshness(query.data && "ok" in query.data && query.data.ok ? query.data.fetchedAtEpochMs : undefined, now)}
           </Text>
         </View>
       </FadeInView>
@@ -216,8 +203,9 @@ export function RamadanCompanion({
             />
           ))}
           <NoteInput
+            minHeight={52}
             label="Quran completion goal in ayahs"
-            placeholder="Optional ayah goal"
+            placeholder="How many ayahs you hope to read"
             keyboardType="number-pad"
             value={companion.quranGoalAyahs ? String(companion.quranGoalAyahs) : ""}
             onChangeText={(value) => {
@@ -226,15 +214,17 @@ export function RamadanCompanion({
             }}
           />
           <NoteInput
+            minHeight={52}
             label="Optional charity goal"
-            placeholder="A private intention, not a score"
+            placeholder="A charity intention, if you like"
             value={companion.charityGoal}
             onChangeText={(charityGoal) => setCompanion({ ...companion, charityGoal })}
             onBlur={() => void save(companion)}
           />
           <NoteInput
+            minHeight={52}
             label="Optional charity note"
-            placeholder="Stays on this device"
+            placeholder="A note on charity"
             value={companion.charityNote}
             onChangeText={(charityNote) => setCompanion({ ...companion, charityNote })}
             onBlur={() => void save(companion)}
@@ -259,11 +249,11 @@ export function RamadanCompanion({
           ) : null}
           {today ? (
             <Text variant="secondary">
-              Fajr {today.timings.Fajr} · Maghrib {today.timings.Maghrib}
+              Fajr {formatPrayerClockLabel(today.timings.Fajr, today.timingsIso?.Fajr, today.timezone)}, Maghrib {formatPrayerClockLabel(today.timings.Maghrib, today.timingsIso?.Maghrib, today.timezone)}
             </Text>
           ) : null}
           <Text variant="secondary">
-            {continueLabel ? `Quran progress: last reading ${continueLabel}.` : "Quran progress appears after you open a surah."}
+            {continueLabel ? `Quran progress: last read ${continueLabel}.` : "Quran progress appears after you open a surah."}
             {companion.quranGoalAyahs ? ` Your optional goal is ${companion.quranGoalAyahs} ayahs.` : ""}
           </Text>
           {companion.charityGoal ? <Text variant="secondary">Charity goal: {companion.charityGoal}</Text> : null}
@@ -278,6 +268,7 @@ export function RamadanCompanion({
             />
           ) : null}
           <NoteInput
+            minHeight={52}
             label="Taraweeh notes"
             placeholder="Optional"
             value={companion.taraweehNotes}
@@ -285,7 +276,7 @@ export function RamadanCompanion({
             onBlur={() => void save(companion)}
           />
           {season.season === "lastTen" ? (
-            <Row title="Optional reminders" sub="Review prayer reminders if you want them" onPress={() => router.push("/settings/notifications")} />
+            <Row title="Reminders" sub="Suhoor, iftar and the five prayers" onPress={() => router.push("/settings/prayer")} />
           ) : null}
         </Section>
       ) : null}
@@ -316,6 +307,7 @@ export function RamadanCompanion({
             <Text variant="secondary">Saved reflections stay in Reflect.</Text>
           )}
           <NoteInput
+            minHeight={52}
             label="Carry-forward goal"
             placeholder="Optional"
             value={companion.carryForwardGoal}
@@ -323,6 +315,7 @@ export function RamadanCompanion({
             onBlur={() => void save(companion)}
           />
           <NoteInput
+            minHeight={52}
             label="Optional Shawwal planner"
             placeholder="A plan you choose"
             value={companion.shawwalPlan}
@@ -355,7 +348,7 @@ export function RamadanCompanion({
             {item}
           </Text>
         ))}
-        <NoteInput label="Add a dua" value={dua} onChangeText={setDua} placeholder="Stays on this device" />
+        <NoteInput label="Add a dua" value={dua} onChangeText={setDua} placeholder="A note on charity" />
         <Button
           kind="quiet"
           label="Save dua"

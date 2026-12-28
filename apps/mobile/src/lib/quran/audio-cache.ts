@@ -268,3 +268,21 @@ export async function prefetchAyahWindow(
     await new Promise((r) => setTimeout(r, 40));
   }
 }
+
+export type SavedRecitation = { ayahs: number; surahs: number; bytes: number };
+
+/** What is kept on this phone, for every reciter together. */
+export async function savedRecitation(): Promise<SavedRecitation> {
+  const ready = Object.entries((await readIndex()).entries).filter(([, row]) => row.status === "ready");
+  return {
+    ayahs: ready.length,
+    surahs: new Set(ready.map(([key]) => key.split(":").at(-2))).size,
+    bytes: ready.reduce((sum, [, row]) => sum + (row.bytes ?? 0), 0),
+  };
+}
+
+export async function clearSavedRecitation(): Promise<void> {
+  const base = FileSystem.documentDirectory;
+  if (!base) return;
+  await FileSystem.deleteAsync(`${base}quran_audio`, { idempotent: true });
+}

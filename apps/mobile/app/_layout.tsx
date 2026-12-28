@@ -83,7 +83,7 @@ function RootLayoutInner() {
                   name="settings"
                   options={{
                     headerShown: false,
-                    presentation: "fullScreenModal",
+                    presentation: "modal",
                   }}
                 />
                 <Stack.Screen

@@ -5,8 +5,8 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import { useDeenNotesList } from "../../src/api/hooks/useDeenNotes";
 import { AppScreenHeader } from "../../src/components/navigation/AppScreenHeader";
+import { SETTINGS_PROFILE_ROUTE } from "../../src/contracts/nav";
 import { ScreenErrorBoundary } from "../../src/components/ScreenErrorBoundary";
-import { QuickSettingsSheet } from "../../src/components/settings/QuickSettingsSheet";
 import { labelForNoteType } from "../../src/contracts/note-types";
 import { Segmented, SearchField } from "../../src/design-system/Fields";
 import { Icon } from "../../src/design-system/Icon";
@@ -52,7 +52,6 @@ function ReflectScreenInner() {
 
   const [local, setLocal] = useState<NoteEntry[] | null>(null);
   const [refreshing, setRefreshing] = useState(false);
-  const [quickOpen, setQuickOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<NoteFilter>("all");
 
@@ -172,8 +171,7 @@ function ReflectScreenInner() {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }} edges={["top", "left", "right"]}>
-      <AppScreenHeader leading={<Text variant="title">Reflections</Text>} onSettings={() => setQuickOpen(true)} />
-      <QuickSettingsSheet context="reflect" open={quickOpen} onClose={() => setQuickOpen(false)} />
+      <AppScreenHeader leading={<Text variant="title">Reflections</Text>} onSettings={() => router.push(SETTINGS_PROFILE_ROUTE)} />
       <FlatList
         style={{ flex: 1 }}
         data={shown}

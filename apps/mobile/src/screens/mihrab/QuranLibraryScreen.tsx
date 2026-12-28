@@ -7,7 +7,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import type { Chapter } from "../../api/types";
 import { Segmented, SearchField } from "../../design-system/Fields";
 import { AppScreenHeader } from "../../components/navigation/AppScreenHeader";
-import { QuickSettingsSheet } from "../../components/settings/QuickSettingsSheet";
+import { SETTINGS_PROFILE_ROUTE } from "../../contracts/nav";
 import { Row } from "../../design-system/Row";
 import { RibbonTick, StateMessage } from "../../design-system/Status";
 import { ayahReference } from "../../lib/quran/surah-names";
@@ -51,7 +51,6 @@ export function QuranLibraryScreen({
     void readStoredSegment("quran", ["surah", "juz", "marks"] as const, "surah").then(setSegment);
   }, []);
   const [query, setQuery] = useState("");
-  const [quickOpen, setQuickOpen] = useState(false);
 
   const ayahJump = matchAyahQuery(query);
   const filteredSurahs = useMemo(() => {
@@ -103,8 +102,7 @@ export function QuranLibraryScreen({
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }} edges={["top", "left", "right"]}>
-      <AppScreenHeader leading={<Text variant="title">Quran</Text>} onSettings={() => setQuickOpen(true)} />
-      <QuickSettingsSheet context="quran" open={quickOpen} onClose={() => setQuickOpen(false)} />
+      <AppScreenHeader leading={<Text variant="title">Quran</Text>} onSettings={() => router.push(SETTINGS_PROFILE_ROUTE)} />
       <View style={{ paddingHorizontal: gutter, paddingTop: 8, gap: 10 }}>
 
         {continueReading ? (

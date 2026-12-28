@@ -8,7 +8,7 @@ import { Row, Section } from "../src/design-system/Row";
 import { Text } from "../src/design-system/Text";
 import { useMobileSession } from "../src/hooks/useMobileSession";
 import { clearRamadanPreparation, readRamadanPreparation, writeRamadanPreparation } from "../src/lib/ramadan-preparation-storage";
-import { SettingsPage } from "../src/screens/mihrab/SettingsPage";
+import { PushedPage } from "../src/screens/mihrab/PushedPage";
 import { useTheme } from "../src/theme/ThemeProvider";
 
 const WINDOW_LABELS = { morning: "Morning", evening: "Evening", flexible: "Flexible" } as const;
@@ -67,7 +67,7 @@ export default function RamadanPreparationScreen() {
   }
   if (!plan) {
     return (
-      <SettingsPage title="Ramadan preparation">
+      <PushedPage title="Ramadan plan" fallback="/ramadan">
         {error ? (
           <>
             <Text variant="secondary">Your plan could not be loaded.</Text>
@@ -76,11 +76,11 @@ export default function RamadanPreparationScreen() {
         ) : (
           <ActivityIndicator color={c.fill} accessibilityLabel="Loading preparation plan" />
         )}
-      </SettingsPage>
+      </PushedPage>
     );
   }
   return (
-    <SettingsPage title="Ramadan preparation">
+    <PushedPage title="Ramadan plan" fallback="/ramadan">
       <Text variant="heading">Prepare at your own pace</Text>
       <Text variant="secondary">Choose what you want to make room for before Ramadan. Your plan stays on this device, and you can change it anytime.</Text>
       <Section title="Focus" top={16}>
@@ -142,6 +142,6 @@ export default function RamadanPreparationScreen() {
       </Section>
       {error ? <Text variant="secondary" accessibilityRole="alert">Could not save changes. Your previous plan is kept. Try again.</Text> : null}
       <Button kind="text" label="Clear saved plan" onPress={resetPlan} disabled={busy} />
-    </SettingsPage>
+    </PushedPage>
   );
 }

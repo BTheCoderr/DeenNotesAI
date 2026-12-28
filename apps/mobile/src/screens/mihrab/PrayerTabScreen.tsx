@@ -7,10 +7,8 @@ import { usePrayerMonth } from "../../api/hooks/usePrayerMonth";
 import { usePrayerToday } from "../../api/hooks/usePrayerToday";
 import type { PrayerName } from "../../api/types";
 import { CityPicker } from "../../components/prayer/CityPicker";
-import { LiveActivityControls } from "../../components/prayer/LiveActivityControls";
-import { PrayerOptions } from "../../components/prayer/PrayerOptions";
 import { setRestPaused, useRestMode } from "../../components/RestMode";
-import { PRAYER_CALENDAR_ROUTE, QIBLA_ROUTE, RAMADAN_ROUTE, SALAH_PLANNER_ROUTE } from "../../contracts/nav";
+import { PRAYER_CALENDAR_ROUTE, QIBLA_ROUTE, RAMADAN_ROUTE, SALAH_PLANNER_ROUTE, SETTINGS_PROFILE_ROUTE } from "../../contracts/nav";
 import { Button, IconButton } from "../../design-system/Button";
 import { Icon } from "../../design-system/Icon";
 import { PrayerArch, PrayerRow } from "../../design-system/Prayer";
@@ -45,7 +43,7 @@ export function PrayerTabScreen() {
   const { reload: reloadReminders } = reminders;
   const [now, setNow] = useState(Date.now);
   const [offset, setOffset] = useState(0);
-  const [sheet, setSheet] = useState<"city" | "options" | null>(null);
+  const [cityOpen, setCityOpen] = useState(false);
   const [hour12, setHour12] = useState<boolean | undefined>();
   const [school, setSchool] = useState<0 | 1>(0);
   const [bearing, setBearing] = useState<number | null>(null);
@@ -99,27 +97,24 @@ export function PrayerTabScreen() {
   }
 
   const cityChosen = () => {
-    setSheet(null);
+    setCityOpen(false);
     changed();
   };
 
-  const sheets = (
-    <>
-      <Sheet open={sheet === "city"} title="Your city" onClose={() => setSheet(null)}>
+  const citySheet = (
+    <Sheet open={cityOpen} title="Your city" onClose={() => setCityOpen(false)}>
         <CityPicker onChosen={cityChosen} />
       </Sheet>
-      <Sheet open={sheet === "options"} title="Times and reminders" onClose={() => setSheet(null)}>
-        <PrayerOptions reminders={reminders} beforePlus={() => setSheet(null)} onChanged={loadPrefs} />
-        <LiveActivityControls prayer={today} now={now} hour12={hour12} />
-      </Sheet>
-    </>
   );
 
   if (data && !data.ok && data.code === "NO_LOCATION") {
     return (
       <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }} edges={["top", "left", "right"]}>
         <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: gutter, paddingTop: 8, paddingBottom: 40 }}>
-          <Text variant="title">Prayer</Text>
+          <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginRight: -10 }}>
+            <Text variant="title">Prayer</Text>
+            <IconButton icon="gear" label="Settings" onPress={() => router.push(SETTINGS_PROFILE_ROUTE)} />
+          </View>
           <Text variant="secondary" style={{ marginTop: 12, marginBottom: 20 }}>
             Choose a city first. We never guess where you are.
           </Text>
@@ -146,7 +141,7 @@ export function PrayerTabScreen() {
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={today ? `${today.locationLabel}. Change city` : "Change city"}
-            onPress={() => setSheet("city")}
+            onPress={() => setCityOpen(true)}
             style={{ flexDirection: "row", alignItems: "center", gap: 6, minHeight: 44, flexShrink: 1 }}
           >
             <Icon name="pin" size={19} color={c.emerald} />
@@ -154,7 +149,7 @@ export function PrayerTabScreen() {
               {today?.locationLabel.split(",")[0] ?? "Your city"}
             </Text>
           </Pressable>
-          <IconButton icon="gear" label="Times and reminders" onPress={() => setSheet("options")} />
+          <IconButton icon="gear" label="Settings" onPress={() => router.push(SETTINGS_PROFILE_ROUTE)} />
         </View>
 
         {!today ? (
@@ -237,7 +232,7 @@ export function PrayerTabScreen() {
           </>
         )}
       </ScrollView>
-      {sheets}
+      {citySheet}
     </SafeAreaView>
   );
 }

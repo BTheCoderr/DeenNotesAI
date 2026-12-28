@@ -1,143 +1,107 @@
-import { useFocusEffect, useNavigation, useRouter } from "expo-router";
-import { useCallback, useMemo, useState } from "react";
-import { ScrollView, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { useFocusEffect, useRouter } from "expo-router";
+import { useCallback, useState } from "react";
+import { View } from "react-native";
 
-import { Button } from "../../src/design-system/Button";
-import { SearchField } from "../../src/design-system/Fields";
+import { Segmented } from "../../src/design-system/Fields";
+import { Icon } from "../../src/design-system/Icon";
+import { Mark } from "../../src/design-system/Mark";
 import { Row, Section } from "../../src/design-system/Row";
 import { Text } from "../../src/design-system/Text";
+import { useMobileAppearanceControl } from "../../src/hooks/useMobileAppearance";
 import { useMobileSession } from "../../src/hooks/useMobileSession";
 import { usePremium } from "../../src/hooks/usePremium";
-import { safeBack } from "../../src/lib/navigation/safe-back";
-import { readPersonalization, recordSettingVisit } from "../../src/lib/personalization/personalization-storage";
-import { SETTINGS_CATALOG, searchSettings } from "../../src/lib/settings-catalog";
+import { hasAiReflectionConsent } from "../../src/lib/ai-consent";
+import { readMobilePrayerLocationPrefs } from "../../src/lib/mobile-prayer-prefs";
+import { readMobileQuranPrefs } from "../../src/lib/mobile-quran-prefs";
+import { CALCULATION_METHOD_OPTIONS } from "../../src/lib/prayer/prayer-methods";
+import { readMobileReminderPrefs } from "../../src/lib/prayer-reminder-storage";
+import { plusPaywallHref } from "../../src/lib/purchases/paywall-route";
+import { readRecitersSnapshot } from "../../src/lib/reciters-snapshot-storage";
+import { SettingsPage } from "../../src/screens/mihrab/SettingsPage";
 import { useTheme } from "../../src/theme/ThemeProvider";
 
-const SECTIONS = [
-  "Profile",
-  "Membership",
-  "Personalization",
-  "Worship",
-  "Quran",
-  "Reflections",
-  "Notifications",
-  "Privacy",
-  "Support",
-] as const;
+type Summary = { place: string; times: string; reciter: string; ai: boolean };
+
+async function readSummary(): Promise<Summary> {
+  const [place, reminders, quran, reciters, ai] = await Promise.all([
+    readMobilePrayerLocationPrefs(),
+    readMobileReminderPrefs(),
+    readMobileQuranPrefs(),
+    readRecitersSnapshot(),
+    hasAiReflectionConsent(),
+  ]);
+  const on = Object.values(reminders.prayers).filter(Boolean).length;
+  const method = CALCULATION_METHOD_OPTIONS.find((row) => row.id === (place?.method ?? 2))?.label.split(" (")[0]?.split(",")[0];
+  const reciter = reciters?.items.find((row) => String(row.id) === quran.reciterId);
+  return {
+    place: place?.locationMode === "device" ? "Your current location" : place?.city.trim() || "Not chosen",
+    times: `${method}, ${on ? `${on} ${on === 1 ? "reminder" : "reminders"} on` : "no reminders"}`,
+    reciter: reciter?.reciterName ?? reciter?.translatedName ?? "Reciter and saved audio",
+    ai,
+  };
+}
 
 export default function SettingsIndexScreen() {
-  const { c, gutter } = useTheme();
   const router = useRouter();
-  const navigation = useNavigation();
+  const { c } = useTheme();
   const auth = useMobileSession();
-  const { isPremium, purchasesAvailable, entitlement } = usePremium();
-  const [query, setQuery] = useState("");
-  const [recent, setRecent] = useState<string[]>([]);
-  const owner = auth.session?.user.id ?? null;
+  const { isPremium } = usePremium();
+  const { appearance, setAppearance } = useMobileAppearanceControl();
+  const [summary, setSummary] = useState<Summary | null>(null);
 
   useFocusEffect(
     useCallback(() => {
-      void readPersonalization(owner).then((state) => setRecent(state.recentSettings));
-    }, [owner]),
+      let active = true;
+      void readSummary().then((next) => {
+        if (active) setSummary(next);
+      });
+      return () => {
+        active = false;
+      };
+    }, []),
   );
 
-  const results = useMemo(() => searchSettings(query), [query]);
-  const email = auth.ready ? auth.session?.user?.email : null;
-  const membership =
-    entitlement === "unknown"
-      ? "Membership status is not confirmed yet"
-      : isPremium
-        ? "Plus is active"
-        : purchasesAvailable
-          ? "Free membership"
-          : "Purchases are unavailable in this preview";
-
-  function open(id: string, href: string) {
-    void recordSettingVisit(owner, id);
-    router.push(href as never);
-  }
-
+  const signedIn = Boolean(auth.session);
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }} edges={["top", "bottom", "left", "right"]}>
-      <View style={{ paddingHorizontal: gutter, paddingTop: 8, paddingBottom: 8, gap: 10 }}>
-        <Text variant="title">Settings</Text>
-        <SearchField label="Search settings" placeholder="Search settings" value={query} onChangeText={setQuery} />
-      </View>
-      <ScrollView
-        contentContainerStyle={{ paddingHorizontal: gutter, paddingBottom: 16 }}
-        keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}
-      >
-        {query.trim() ? (
-          <Section title="Results" top={8}>
-            {results.length ? (
-              results.map((item, index) => (
-                <Row key={item.id} first={index === 0} title={item.title} sub={item.subtitle} onPress={() => open(item.id, item.href)} />
-              ))
-            ) : (
-              <Text variant="secondary">No settings match that search.</Text>
-            )}
-          </Section>
-        ) : (
-          <>
-            {recent.length ? (
-              <Section title="Recent" top={8}>
-                {recent.map((id, index) => {
-                  const item = SETTINGS_CATALOG.find((row) => row.id === id);
-                  if (!item) return null;
-                  return <Row key={id} first={index === 0} title={item.title} sub={item.subtitle} onPress={() => open(item.id, item.href)} />;
-                })}
-              </Section>
-            ) : null}
-
-            <Section title="Profile" top={recent.length ? 26 : 8}>
-              <Row
-                first
-                title={email ?? "Guest"}
-                sub={email ? "Signed in on this device" : "Sign in to sync reflections"}
-                onPress={() => open("account", "/settings/account")}
-              />
-            </Section>
-
-            <Section title="Membership">
-              <View style={{ paddingVertical: 12, gap: 4 }}>
-                <Text variant="rowTitle">DeenNotes Plus</Text>
-                <Text variant="rowSub">{membership}</Text>
-              </View>
-              <Row first title="Membership" sub="Plans, restore, and status" onPress={() => open("membership", "/settings/membership")} />
-            </Section>
-
-            {SECTIONS.filter((section) => section !== "Profile" && section !== "Membership").map((section) => (
-              <Section key={section} title={section === "Notifications" ? "Notifications and Live Activities" : section === "Privacy" ? "Privacy and Security" : section}>
-                {SETTINGS_CATALOG.filter((item) => item.section === section).map((item, index) => (
-                  <Row key={item.id} first={index === 0} title={item.title} sub={item.subtitle} onPress={() => open(item.id, item.href)} />
-                ))}
-              </Section>
-            ))}
-
-            <SetupChecklist />
-            {__DEV__ ? (
-              <Button kind="text" label="Development tools" onPress={() => router.push("/internal/qa")} style={{ marginTop: 12 }} />
-            ) : null}
-          </>
-        )}
-      </ScrollView>
-      <View style={{ paddingHorizontal: gutter, paddingTop: 8, paddingBottom: 8, borderTopWidth: 1, borderTopColor: c.line }}>
-        <Button label="Done" onPress={() => safeBack(router, navigation, "/(tabs)")} />
-      </View>
-    </SafeAreaView>
-  );
-}
-
-function SetupChecklist() {
-  const router = useRouter();
-  return (
-    <Section title="Optional setup">
-      <Text variant="secondary">These stay optional. Skip anything that does not help today.</Text>
-      <Row first title="Choose a prayer city" onPress={() => router.push("/settings/location")} />
-      <Row title="Review appearance" onPress={() => router.push("/settings/appearance")} />
-      <Row title="Review reminders" onPress={() => router.push("/settings/notifications")} />
-    </Section>
+    <SettingsPage title="Settings" root>
+      <Row first leading={<Icon name="person" color={c.goldText} />} title={signedIn ? "Your account" : "Sign in"} sub={signedIn ? (auth.session?.user.email ?? "Signed in") : "Optional"} onPress={() => router.push("/settings/account")} />
+      <Row
+        leading={
+          <View style={{ width: 24, alignItems: "center" }}>
+            <Mark height={27} />
+          </View>
+        }
+        title="DeenNotes Plus"
+        sub={isPremium ? "Active" : "Offline recitation and more"}
+        onPress={() => router.push(plusPaywallHref("general"))}
+      />
+      <Section title="Prayer" top={22}>
+        <Row first leading={<Icon name="pin" color={c.goldText} />} title="Location" sub={summary?.place ?? " "} onPress={() => router.push("/settings/location")} />
+        <Row leading={<Icon name="bell" color={c.goldText} />} title="Times and reminders" sub={summary?.times ?? " "} onPress={() => router.push("/settings/prayer")} />
+      </Section>
+      <Section title="Reading" top={22}>
+        <Row first leading={<Icon name="book" color={c.goldText} />} title="Text and translation" sub="Size, translation and focus" onPress={() => router.push("/settings/quran")} />
+        <Row leading={<Icon name="sound" color={c.goldText} />} title="Recitation and downloads" sub={summary?.reciter ?? " "} onPress={() => router.push("/settings/recitation")} />
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 14, paddingVertical: 10, borderTopWidth: 1, borderTopColor: c.line }}>
+          <Text variant="rowTitle">Appearance</Text>
+          <View style={{ flex: 1 }}>
+            <Segmented
+              label="Appearance"
+              value={appearance}
+              onChange={setAppearance}
+              options={[
+                { id: "light", label: "Light" },
+                { id: "dark", label: "Dark" },
+                { id: "auto", label: "iPhone" },
+              ]}
+            />
+          </View>
+        </View>
+      </Section>
+      <Section title="DeenNotes" top={22}>
+        <Row first leading={<Icon name="lock" color={c.goldText} />} title="Privacy and AI" sub={summary ? (summary.ai ? "AI help is on" : "AI help is off") : " "} onPress={() => router.push("/settings/privacy")} />
+        <Row leading={<Icon name="help" color={c.goldText} />} title="Help and about" onPress={() => router.push("/settings/help")} />
+      </Section>
+    </SettingsPage>
   );
 }

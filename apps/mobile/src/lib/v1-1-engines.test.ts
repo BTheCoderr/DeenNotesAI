@@ -2,11 +2,9 @@ import { describe, expect, it } from "vitest";
 
 import { liveActivityEligibility, reconcileLiveActivity } from "./live-activity/eligibility";
 import { ownerScope, scopedStorageKey } from "./owner-scope";
-import { normalizePersonalization, personalizationShortcuts, rememberSetting } from "./personalization/personalization";
 import { decideSubscriptionPresentation, recordDismissal } from "./purchases/presentation-policy";
 import { developmentDateOverride, developmentSeasonOverride, resolveRamadanSeason } from "./ramadan/season-engine";
 import { noteAppOpen, EMPTY_SESSION_MEMORY } from "./retention/sessions";
-import { searchSettings } from "./settings-catalog";
 import { moveTodaySection, normalizeTodayDashboard, setTodaySectionHidden, visibleTodaySections } from "./today-dashboard/dashboard";
 import { toProductMetric, validateProductMetric } from "../../../../src/shared/product-analytics";
 
@@ -23,28 +21,6 @@ describe("owner scope", () => {
     expect(scopedStorageKey("deennotes.mobile.today-dashboard.v1", "user-a")).not.toBe(
       scopedStorageKey("deennotes.mobile.today-dashboard.v1", "user-b"),
     );
-  });
-});
-
-describe("personalization", () => {
-  it("keeps at most three recent settings and ignores unknown touches", () => {
-    let state = normalizePersonalization(null);
-    state = rememberSetting(state, "a");
-    state = rememberSetting(state, "b");
-    state = rememberSetting(state, "c");
-    state = rememberSetting(state, "d");
-    expect(state.recentSettings).toEqual(["d", "c", "b"]);
-    expect(normalizePersonalization({ version: 1, preferenceTouches: { worshipScore: 9 } }).preferenceTouches).toEqual({});
-  });
-
-  it("explains shortcuts without scoring worship", () => {
-    const shortcuts = personalizationShortcuts({
-      state: { version: 1, enabled: true, recentSettings: [], preferenceTouches: { reciter: 2 } },
-      continueReading: { surahId: 2, ayah: 5 },
-      unfinishedDraft: false,
-    });
-    expect(shortcuts[0]?.reason).toContain("reading place");
-    expect(shortcuts.some((item) => item.id === "reciter")).toBe(true);
   });
 });
 
@@ -192,12 +168,7 @@ describe("subscription presentation", () => {
   });
 });
 
-describe("settings search and analytics", () => {
-  it("finds destinations by alias", () => {
-    expect(searchSettings("reciter").some((item) => item.href === "/settings/quran")).toBe(true);
-    expect(searchSettings("lock screen").some((item) => item.href === "/settings/notifications")).toBe(true);
-  });
-
+describe("analytics", () => {
   it("accepts generic subscription events and drops private attributes", () => {
     expect(toProductMetric("paywall_viewed", { surah: 2 })).toEqual({ metric: "paywall_viewed" });
     expect(toProductMetric("paywall_trigger", { category: "feature", note: "private" })).toEqual({ metric: "paywall_trigger", dimension: "feature" });

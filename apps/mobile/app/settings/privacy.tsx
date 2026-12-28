@@ -1,71 +1,90 @@
+import * as Clipboard from "expo-clipboard";
 import { useEffect, useState } from "react";
-import { Linking, View } from "react-native";
+import { Linking } from "react-native";
 
-import { Button } from "../../src/design-system/Button";
-import { Row } from "../../src/design-system/Row";
+import { Row, Section } from "../../src/design-system/Row";
+import { ErrorNote } from "../../src/design-system/Status";
 import { Text } from "../../src/design-system/Text";
-import { CANONICAL_SITE_ORIGIN, LEGAL_PRIVACY_URL } from "../../src/lib/legal-urls";
+import { useMobileSession } from "../../src/hooks/useMobileSession";
+import { grantAiReflectionConsent, hasAiReflectionConsent, revokeAiReflectionConsent } from "../../src/lib/ai-consent";
 import { hasAnalyticsConsent, setAnalyticsConsent } from "../../src/lib/analytics/analytics-consent";
 import { maybeLogRetentionDailyOpen } from "../../src/lib/analytics/retention-daily";
+import { LEGAL_PRIVACY_URL } from "../../src/lib/legal-urls";
+import { allNotesAsText } from "../../src/lib/notes/export";
 import { isProductAnalyticsConfigured } from "../../src/lib/sentry/mobile";
+import { showToast } from "../../src/lib/toast";
 import { SettingsPage } from "../../src/screens/mihrab/SettingsPage";
 
-export default function SettingsPrivacyScreen() {
-  const [allowed, setAllowed] = useState(false);
+export default function PrivacySettingsScreen() {
+  const auth = useMobileSession();
+  const [ai, setAi] = useState(false);
+  const [counts, setCounts] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState(false);
+  const [error, setError] = useState("");
+
   useEffect(() => {
-    void hasAnalyticsConsent().then(setAllowed);
+    void hasAiReflectionConsent().then(setAi);
+    void hasAnalyticsConsent().then(setCounts);
   }, []);
-  async function toggle(value: boolean) {
+
+  async function change(next: boolean, save: () => Promise<void>, show: (value: boolean) => void) {
     setBusy(true);
-    setError(false);
+    setError("");
     try {
-      await setAnalyticsConsent(value);
-      setAllowed(value);
-      if (value) void maybeLogRetentionDailyOpen();
+      await save();
+      show(next);
     } catch {
-      setAllowed(false);
-      setError(true);
+      setError("That choice did not save. Please try again.");
     } finally {
       setBusy(false);
     }
   }
+
+  async function copyNotes() {
+    try {
+      const { text, count } = await allNotesAsText(auth.session?.user.id ?? null);
+      if (!count) return showToast("There are no notes on this phone yet");
+      await Clipboard.setStringAsync(text);
+      showToast(`${count} ${count === 1 ? "note" : "notes"} copied`);
+    } catch {
+      showToast("Your notes were not copied. Please try again.");
+    }
+  }
+
   return (
-    <SettingsPage title="Privacy">
-      <View style={{ gap: 12 }}>
-        <Text variant="secondary">In short, DeenNotes is built to respect your worship and your data:</Text>
-        <Text variant="secondary">Account details if you sign in, for example email via our auth provider.</Text>
-        <Text variant="secondary">Reflections and notes you create or sync.</Text>
-        <Text variant="secondary">Prayer preferences and the location choice you save for timings.</Text>
-        <Text variant="secondary">Purchase status through Apple. We do not receive your full card number.</Text>
-        <Text variant="secondary">We do not sell personal data or use it for ad profiles.</Text>
-        {isProductAnalyticsConfigured() ? (
-          <View style={{ gap: 8 }}>
-            <Text variant="secondary">
-              Optional usage counts are off by default. They help us understand onboarding, general app use and purchase
-              flows. We do not include account IDs, note contents, precise location or religious activity details.
-              Turning this off stops future product reports, not previously sent counts.
-            </Text>
-            <Row
-              first
-              kind="switch"
-              title="Share optional usage counts"
-              value={allowed}
-              disabled={busy}
-              onPress={() => void toggle(!allowed)}
-            />
-            {error ? <Text variant="small" tone="red">Could not save preference. Sharing is off for now.</Text> : null}
-          </View>
-        ) : null}
-        <Text variant="secondary">
-          Qur&apos;ān passages, reflections, and reminders should be treated as private — share them only in ways you
-          intend.
-        </Text>
-        <Text variant="secondary">The privacy policy on our site has the full detail. The lines above are the summary we stand behind.</Text>
-        <Button kind="quiet" label="Privacy policy on the web" onPress={() => void Linking.openURL(LEGAL_PRIVACY_URL).catch(() => {})} />
-        <Button kind="quiet" label="Open DeenNotes home" onPress={() => void Linking.openURL(CANONICAL_SITE_ORIGIN).catch(() => {})} />
-      </View>
+    <SettingsPage title="Privacy and AI">
+      <Text variant="note" style={{ marginBottom: 12 }}>
+        Ayah notes, personal notes and recordings stay on this phone. AI sees your words only when you ask it to.
+      </Text>
+      <Row
+        first
+        kind="switch"
+        title="AI help"
+        sub="When you ask, your words go to Groq, the AI service we use. It does not give rulings."
+        value={ai}
+        disabled={busy}
+        onPress={() => void change(!ai, ai ? revokeAiReflectionConsent : grantAiReflectionConsent, setAi)}
+      />
+      {isProductAnalyticsConfigured() ? (
+        <Row
+          kind="switch"
+          title="Share usage counts"
+          sub="Helps us see what works. Never your notes, account, location or worship."
+          value={counts}
+          disabled={busy}
+          onPress={() =>
+            void change(!counts, () => setAnalyticsConsent(!counts), (next) => {
+              setCounts(next);
+              if (next) void maybeLogRetentionDailyOpen();
+            })
+          }
+        />
+      ) : null}
+      {error ? <ErrorNote>{error}</ErrorNote> : null}
+      <Section top={14}>
+        <Row title="Copy all my notes" sub={auth.session ? "The ones on this phone. Reflections in your account are separate." : "Paste them anywhere you like"} trailing={null} onPress={() => void copyNotes()} />
+        <Row title="Privacy policy" onPress={() => void Linking.openURL(LEGAL_PRIVACY_URL).catch(() => showToast("The page did not open"))} />
+      </Section>
     </SettingsPage>
   );
 }

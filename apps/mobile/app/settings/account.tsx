@@ -1,13 +1,13 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
 import { useState } from "react";
-import { Alert, View } from "react-native";
+import { Alert } from "react-native";
 
+import { SignInForm } from "../../src/components/account/SignInForm";
 import { deleteAccountOnServer } from "../../src/api/deleteAccount";
 import { COPY_ACCOUNT_DELETE_UNAVAILABLE } from "../../src/contracts/review-user-copy";
 import { Button } from "../../src/design-system/Button";
-import { NoteInput } from "../../src/design-system/Fields";
-import { Row, Section } from "../../src/design-system/Row";
+import { SearchField } from "../../src/design-system/Fields";
 import { Sheet } from "../../src/design-system/Sheet";
 import { Text } from "../../src/design-system/Text";
 import { useMobileSession } from "../../src/hooks/useMobileSession";
@@ -16,6 +16,7 @@ import { clearAllLocalPersistedAppData } from "../../src/lib/account/clear-local
 import { logoutRevenueCatIfConfigured } from "../../src/lib/purchases/revenuecat-bootstrap";
 import { supabase } from "../../src/lib/supabase";
 import { clearWidgetSnapshot } from "../../src/lib/widget-snapshot";
+import { showToast } from "../../src/lib/toast";
 import { SettingsPage } from "../../src/screens/mihrab/SettingsPage";
 
 export default function AccountSettingsScreen() {
@@ -60,7 +61,7 @@ export default function AccountSettingsScreen() {
       try { await clearWidgetSnapshot(); } catch { incomplete = true; }
       setDeleteOpen(false);
       Alert.alert("Account deleted", incomplete ? "The account was removed. Some device cleanup may need a restart." : "Your account and this account’s local data were removed.");
-      router.replace("/login");
+      router.replace("/settings/account");
     } catch {
       Alert.alert("Could not delete account", COPY_ACCOUNT_DELETE_UNAVAILABLE);
     } finally {
@@ -70,22 +71,26 @@ export default function AccountSettingsScreen() {
 
   return (
     <SettingsPage title="Account">
-      <Section title="Profile" top={8}>
-        <Text variant="secondary">{email ?? "You are using DeenNotes as a guest."}</Text>
-        <Text variant="small">{email ? "Reflections sync with your account." : "Sign in to sync reflections."}</Text>
-      </Section>
-      {!email ? <Button label="Sign in" onPress={() => router.push("/login")} /> : null}
       {email ? (
-        <View style={{ gap: 10, marginTop: 16 }}>
+        <>
+          <Text variant="note">{email}</Text>
+          <Text variant="secondary" style={{ marginTop: 6, marginBottom: 18 }}>
+            Signed in on this phone. Your AI reflections are kept in this account. Notes and recordings stay on the phone.
+          </Text>
           <Button kind="quiet" label={busy ? "Signing out…" : "Sign out"} onPress={() => void signOut()} disabled={busy} />
-          <Button kind="destructive" label="Delete account" onPress={() => setDeleteOpen(true)} />
-        </View>
+          <Button kind="destructive" label="Delete account" onPress={() => setDeleteOpen(true)} style={{ marginTop: 8 }} />
+        </>
+      ) : auth.ready ? (
+        <SignInForm onSignedIn={() => showToast("You are signed in")} />
       ) : null}
-      <Row title="Privacy" sub="What stays on this device" onPress={() => router.push("/settings/privacy")} />
-      <Sheet open={deleteOpen} title="Delete your account?" canClose={() => !deleting} onClose={() => { setDeleteOpen(false); setDeleteTyping(""); }}>
-        <Text variant="secondary">This removes the signed-in account and this account’s local recordings, notes, and drafts. Type DELETE to confirm.</Text>
-        <NoteInput label="Type DELETE to confirm" value={deleteTyping} onChangeText={setDeleteTyping} autoCapitalize="characters" />
-        <Button kind="destructive" label={deleting ? "Deleting…" : "Delete permanently"} onPress={() => void runDelete()} disabled={deleting || deleteTyping.trim() !== "DELETE"} />
+      <Sheet open={deleteOpen} title="Delete account" canClose={() => !deleting} onClose={() => { setDeleteOpen(false); setDeleteTyping(""); }}>
+        <Text variant="note">This removes your account, and the recordings, notes and drafts kept with it on this phone. It cannot be undone.</Text>
+        <Text variant="secondary" style={{ marginTop: 10, marginBottom: 14 }}>
+          An App Store subscription is separate. Cancel it in your iPhone settings. Type DELETE to confirm.
+        </Text>
+        <SearchField icon={false} label="Type DELETE to confirm" placeholder="DELETE" value={deleteTyping} onChangeText={setDeleteTyping} autoCapitalize="characters" autoCorrect={false} />
+        <Button label="Keep my account" onPress={() => setDeleteOpen(false)} disabled={deleting} style={{ marginTop: 14 }} />
+        <Button kind="destructive" label={deleting ? "Deleting…" : "Delete account"} onPress={() => void runDelete()} disabled={deleting || deleteTyping.trim() !== "DELETE"} />
       </Sheet>
     </SettingsPage>
   );
