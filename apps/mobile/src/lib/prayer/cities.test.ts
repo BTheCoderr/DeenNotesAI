@@ -33,7 +33,9 @@ test("a new city drops the old place's coordinates and zone", async () => {
   await savePrayerCity(PRAYER_CITIES[8]!);
   const p = await readMobilePrayerLocationPrefs();
   expect(p).toMatchObject({ locationMode: "manual", city: "London", timeZone: "Europe/London", region: "" });
-  expect(p?.latitude).toBeUndefined();
+  expect(p?.latitude).toBeCloseTo(51.5, 1);
+  await savePrayerCity({ city: "Denver", country: "United States" });
+  expect((await readMobilePrayerLocationPrefs())?.latitude).toBeUndefined();
   expect(sameCity(p, PRAYER_CITIES[8]!)).toBe(true);
 });
 

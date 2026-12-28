@@ -2,6 +2,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 
 import { scopedStorageKey } from "./owner-scope";
 import { supabase } from "./supabase";
+import { markTodayRhythm } from "./today-rhythm-storage";
 
 /**
  * Client-side reflection rows; replace with Supabase list when session + RLS land.
@@ -97,7 +98,26 @@ export async function appendLocalReflection(
     source: "local",
   };
   await writeReflectionLibrary([row, ...list.filter((x) => x.id !== row.id)].sort(sortByDateDesc));
+  void markTodayRhythm("reflection");
   return row;
+}
+
+/** A plain note's text. Older notes kept it in the summary field. */
+export function localNoteText(item: ReflectionLibraryItem): string {
+  return (item.main_reminder ?? item.short_summary ?? "").trim();
+}
+
+let edits: Promise<unknown> = Promise.resolve();
+/** Rewrites the text of a note kept on this phone. Edits run one after another so none is lost. */
+export function updateLocalReflectionText(id: string, text: string): Promise<void> {
+  const next = edits.then(async () => {
+    const list = await readReflectionLibrary();
+    await writeReflectionLibrary(
+      list.map((row) => (row.id !== id ? row : row.main_reminder !== null ? { ...row, main_reminder: text } : { ...row, short_summary: text })),
+    );
+  });
+  edits = next.catch(() => {});
+  return next;
 }
 
 export async function removeLocalReflection(id: string): Promise<void> {

@@ -1,300 +1,214 @@
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
-import {
-  Alert,
-  FlatList,
-  Pressable,
-  RefreshControl,
-  View,
-} from "react-native";
+import { FlatList, RefreshControl, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { useDeenNotesList } from "../../src/api/hooks/useDeenNotes";
-import { ScreenErrorBoundary } from "../../src/components/ScreenErrorBoundary";
-import { SkeletonReflectList } from "../../src/components/skeleton/CalmSkeleton";
 import { AppScreenHeader } from "../../src/components/navigation/AppScreenHeader";
+import { ScreenErrorBoundary } from "../../src/components/ScreenErrorBoundary";
 import { QuickSettingsSheet } from "../../src/components/settings/QuickSettingsSheet";
-import { Segmented, SearchField } from "../../src/design-system/Fields";
-import { NoteRow, SwipeRow } from "../../src/design-system/Lists";
-import { Mark } from "../../src/design-system/Mark";
-import { Text } from "../../src/design-system/Text";
 import { labelForNoteType } from "../../src/contracts/note-types";
+import { Segmented, SearchField } from "../../src/design-system/Fields";
+import { Icon } from "../../src/design-system/Icon";
+import { NoteRow, SwipeRow } from "../../src/design-system/Lists";
+import { Row } from "../../src/design-system/Row";
+import { Skeleton, StateMessage } from "../../src/design-system/Status";
+import { Text } from "../../src/design-system/Text";
 import { useMobileSession } from "../../src/hooks/useMobileSession";
 import { usePremium } from "../../src/hooks/usePremium";
 import { usePremiumFeatureFlags } from "../../src/hooks/usePremiumFeatureFlags";
-import {
-  readReflectionLibrary,
-  removeLocalReflection,
-  type ReflectionLibraryItem,
-} from "../../src/lib/reflection-library";
+import { formatDurationShort } from "../../src/lib/khutbah-compose";
+import { listKhutbahRecordings } from "../../src/lib/khutbah-recordings-storage";
+import { deleteAyahNote, listAyahNotes } from "../../src/lib/notes/ayah-notes";
+import { dayLabel } from "../../src/lib/notes/day-label";
+import { filterEntries, type NoteEntry, type NoteFilter } from "../../src/lib/notes/entries";
+import { ayahReference } from "../../src/lib/quran/surah-names";
+import { appendLocalReflection, localNoteText, readReflectionLibrary, removeLocalReflection } from "../../src/lib/reflection-library";
+import { showToast } from "../../src/lib/toast";
 import { useTheme } from "../../src/theme/ThemeProvider";
-import { emerald, spacing } from "../../src/theme";
 
-function formatDate(iso: string): string {
-  try {
-    const d = new Date(iso);
-    return d.toLocaleDateString(undefined, {
-      month: "short",
-      day: "numeric",
-      year: "numeric",
-    });
-  } catch {
-    return iso;
-  }
-}
+const FILTERS: { id: NoteFilter; label: string }[] = [
+  { id: "all", label: "All" },
+  { id: "ayah", label: "Ayah" },
+  { id: "khutbah", label: "Khutbah" },
+  { id: "notes", label: "Notes" },
+];
 
-function mapCloudToLibrary(
-  rows: {
-    id: string;
-    title: string;
-    note_type: string;
-    created_at: string;
-    short_summary?: string | null;
-    main_reminder?: string | null;
-  }[],
-): ReflectionLibraryItem[] {
-  return rows.map((row) => ({
-    id: row.id,
-    title: row.title,
-    short_summary: row.short_summary && row.short_summary.trim() ? row.short_summary : null,
-    main_reminder: row.main_reminder && row.main_reminder.trim() ? row.main_reminder : null,
-    note_type: row.note_type ?? null,
-    created_at: row.created_at,
-    source: "supabase" as const,
-  }));
+function kindOf(noteType: string | null): NoteEntry["kind"] {
+  if (noteType === "quran_reflection") return "ayah";
+  if (noteType === "khutbah" || noteType === "lecture") return "khutbah";
+  return "notes";
 }
 
 function ReflectScreenInner() {
   const router = useRouter();
   const auth = useMobileSession();
-  const { isHydrated, openPaywall, purchasesAvailable, assertPremiumOrPaywall } = usePremium();
+  const { c, gutter } = useTheme();
+  const { isHydrated, openPaywall, purchasesAvailable } = usePremium();
   const { canUseReflectionMemory } = usePremiumFeatureFlags();
-  const hasSignedIn = Boolean(auth.ready && auth.accessToken);
-  const cloudLibraryUnlocked = canUseReflectionMemory;
+  const owner = auth.session?.user.id ?? null;
+  const signedIn = Boolean(auth.ready && auth.accessToken);
+  const cloud = useDeenNotesList(signedIn && canUseReflectionMemory);
 
-  const listQuery = useDeenNotesList(hasSignedIn && cloudLibraryUnlocked);
-  const [localRows, setLocalRows] = useState<ReflectionLibraryItem[]>([]);
+  const [local, setLocal] = useState<NoteEntry[] | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [quickOpen, setQuickOpen] = useState(false);
+  const [search, setSearch] = useState("");
+  const [filter, setFilter] = useState<NoteFilter>("all");
 
-  const reloadLocal = useCallback(() => {
-    void readReflectionLibrary().then(setLocalRows);
-  }, []);
+  const reload = useCallback(async () => {
+    if (!auth.ready) return;
+    const [ayahs, notes, recordings] = await Promise.all([
+      listAyahNotes(owner).catch(() => []),
+      readReflectionLibrary(),
+      listKhutbahRecordings(owner).catch(() => []),
+    ]);
+    setLocal([
+      ...ayahs.map<NoteEntry>((row) => ({
+        id: `ayah-${row.chapter}-${row.verse}`,
+        kind: "ayah",
+        heading: ayahReference(row.chapter, row.verse),
+        body: row.body,
+        at: row.updatedAt,
+        href: `/notes/ayah-${row.chapter}-${row.verse}`,
+        remove: () => deleteAyahNote(owner, row.chapter, row.verse),
+      })),
+      ...notes.map<NoteEntry>((row) => ({
+        id: row.id,
+        kind: kindOf(row.note_type),
+        heading: row.title && row.title !== "Personal note" ? row.title : labelForNoteType(row.note_type ?? "plain"),
+        body: localNoteText(row) || row.title,
+        at: Date.parse(row.created_at),
+        href: `/notes/${row.id}`,
+        remove: async () => {
+          await removeLocalReflection(row.id);
+          return async () => {
+            await appendLocalReflection(row);
+          };
+        },
+      })),
+      ...recordings.map<NoteEntry>((row) => {
+        const markers = row.markersMs?.length ?? 0;
+        const named = Object.values(row.markerNotes ?? {}).filter(Boolean);
+        return {
+          id: row.id,
+          kind: "khutbah",
+          heading: row.title?.trim() || "Untitled recording",
+          body: row.note?.trim() || named.join(", ") || [formatDurationShort(row.durationMillis), markers ? `${markers} ${markers === 1 ? "marker" : "markers"}` : ""].filter(Boolean).join(", "),
+          at: Date.parse(row.createdAt),
+          href: `/recordings/${row.id}`,
+        };
+      }),
+    ]);
+  }, [auth.ready, owner]);
 
   useFocusEffect(
     useCallback(() => {
-      reloadLocal();
-    }, [reloadLocal]),
+      void reload();
+    }, [reload]),
   );
 
-  const cloudRows = useMemo(() => {
-    if (!listQuery.data) return [];
-    return mapCloudToLibrary(listQuery.data);
-  }, [listQuery.data]);
+  const entries = useMemo(() => {
+    const online = (canUseReflectionMemory ? cloud.data ?? [] : []).map<NoteEntry>((row) => ({
+      id: row.id,
+      kind: kindOf(row.note_type),
+      heading: row.title,
+      body: (row.main_reminder?.trim() || row.short_summary?.trim() || row.title) ?? "",
+      at: Date.parse(row.created_at),
+      href: `/notes/${row.id}`,
+    }));
+    const seen = new Set(online.map((row) => row.id));
+    return [...online, ...(local ?? []).filter((row) => !seen.has(row.id))].sort((a, b) => b.at - a.at);
+  }, [canUseReflectionMemory, cloud.data, local]);
 
-  const [search, setSearch] = useState("");
-  const [filter, setFilter] = useState<"all" | "ayah" | "khutbah" | "notes">("all");
+  const shown = useMemo(() => filterEntries(entries, filter, search), [entries, filter, search]);
+  const waiting = local === null || (signedIn && canUseReflectionMemory && cloud.isPending && !entries.length);
 
-  const merged = useMemo((): ReflectionLibraryItem[] => {
-    if (!hasSignedIn) return localRows;
-    if (cloudLibraryUnlocked && !listQuery.isError && listQuery.data !== undefined) {
-      const cloudIds = new Set(cloudRows.map((r) => r.id));
-      const localsOnly = localRows.filter((r) => !cloudIds.has(r.id));
-      return [...cloudRows, ...localsOnly].sort(
-        (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime(),
-      );
-    }
-    return localRows;
-  }, [hasSignedIn, cloudLibraryUnlocked, listQuery.isError, listQuery.data, cloudRows, localRows]);
-
-  const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return merged.filter((item) => {
-      if (filter === "ayah" && item.note_type !== "quran_reflection") return false;
-      if (filter === "khutbah" && item.note_type !== "khutbah") return false;
-      if (filter === "notes" && item.note_type !== "plain" && item.note_type !== "personal_reminder") {
-        return false;
-      }
-      if (!q) return true;
-      const hay = `${item.title} ${item.short_summary ?? ""} ${item.main_reminder ?? ""}`.toLowerCase();
-      return hay.includes(q);
-    });
-  }, [filter, merged, search]);
-
-  const onRefresh = useCallback(async () => {
+  async function onRefresh() {
     setRefreshing(true);
     try {
-      reloadLocal();
-      if (hasSignedIn && cloudLibraryUnlocked) await listQuery.refetch();
+      await reload();
+      if (signedIn && canUseReflectionMemory) await cloud.refetch();
     } finally {
       setRefreshing(false);
     }
-  }, [hasSignedIn, cloudLibraryUnlocked, listQuery, reloadLocal]);
-
-  const showInitialCloudLoad =
-    hasSignedIn &&
-    cloudLibraryUnlocked &&
-    listQuery.isPending &&
-    localRows.length === 0 &&
-    !listQuery.isError;
-
-  function onRecordKhutbah() {
-    if (!isHydrated) return;
-    if (!assertPremiumOrPaywall("khutbah_recording")) return;
-    router.push("/recording/session");
   }
 
-  const showPlusLibraryBanner =
-    hasSignedIn && purchasesAvailable && isHydrated && !canUseReflectionMemory;
-
-  const { c, gutter } = useTheme();
-
-  function referenceLabel(item: ReflectionLibraryItem): string {
-    return item.note_type ? labelForNoteType(item.note_type) : "Reflection";
+  async function onDelete(entry: NoteEntry) {
+    if (!entry.remove) return;
+    try {
+      const undo = await entry.remove();
+      await reload();
+      showToast("Note deleted", () => void undo().then(reload));
+    } catch {
+      showToast("The note was not deleted. Please try again.");
+    }
   }
 
-  function bodyPreview(item: ReflectionLibraryItem): string {
-    return (item.main_reminder ?? item.short_summary ?? item.title).trim();
-  }
+  const header = (
+    <View style={{ paddingHorizontal: gutter, paddingBottom: 6 }}>
+      <Text variant="secondary" style={{ marginBottom: 14 }}>
+        {signedIn && canUseReflectionMemory ? "Your thoughts, in one place. Always yours to read." : "Kept on this phone. Always yours to read."}
+      </Text>
+      <SearchField label="Search notes" placeholder="Search your words" value={search} onChangeText={setSearch} />
+      <View style={{ height: 12 }} />
+      <Segmented label="Kind of note" value={filter} onChange={setFilter} options={FILTERS} />
+      {signedIn && cloud.isError ? (
+        <Text variant="small" style={{ marginTop: 10 }}>
+          Your account’s reflections could not be reached. Notes on this phone are all here.
+        </Text>
+      ) : null}
+    </View>
+  );
 
-  const onDeleteLocal = useCallback(
-    (item: ReflectionLibraryItem) => {
-      Alert.alert("Delete this note?", "This removes it from this device only.", [
-        { text: "Cancel", style: "cancel" },
-        {
-          text: "Delete",
-          style: "destructive",
-          onPress: () => void removeLocalReflection(item.id).then(reloadLocal),
-        },
-      ]);
-    },
-    [reloadLocal],
+  const footer = (
+    <View style={{ paddingHorizontal: gutter, borderTopWidth: shown.length ? 1 : 0, borderTopColor: c.line }}>
+      <Row first title="Khutbah Studio" sub="Record, mark and listen back" leading={<Icon name="mic" color={c.goldText} />} onPress={() => router.push("/recordings")} />
+      {signedIn && purchasesAvailable && isHydrated && !canUseReflectionMemory ? (
+        <Row title="See your account’s reflections here" sub="Part of Plus" onPress={() => openPaywall("reflect_cloud_sync")} />
+      ) : null}
+    </View>
   );
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }} edges={["top", "left", "right"]}>
-      <AppScreenHeader leading={<Mark height={34} />} onSettings={() => setQuickOpen(true)} />
+      <AppScreenHeader leading={<Text variant="title">Reflections</Text>} onSettings={() => setQuickOpen(true)} />
       <QuickSettingsSheet context="reflect" open={quickOpen} onClose={() => setQuickOpen(false)} />
-      <View style={{ paddingHorizontal: gutter, paddingTop: 12, gap: 6 }}>
-        <Text variant="title">Reflect</Text>
-        <Text variant="secondary">
-          {hasSignedIn && cloudLibraryUnlocked
-            ? "Search everything you have saved."
-            : "Notes stay on this device until you sign in with Plus sync."}
-        </Text>
-      </View>
-
-      <View style={{ paddingHorizontal: gutter, gap: spacing.sm, marginTop: spacing.md }}>
-        <SearchField
-          label="Search reflections"
-          placeholder="Title or words you remember"
-          value={search}
-          onChangeText={setSearch}
-        />
-        <Segmented
-          label="Reflection filters"
-          value={filter}
-          onChange={setFilter}
-          options={[
-            { id: "all", label: "All" },
-            { id: "ayah", label: "Ayah" },
-            { id: "khutbah", label: "Khutbah" },
-            { id: "notes", label: "Notes" },
-          ]}
-        />
-      </View>
-
-      {showPlusLibraryBanner ? (
-        <Pressable
-          onPress={() => openPaywall("reflect_cloud_sync")}
-          style={{ marginHorizontal: gutter, marginTop: spacing.sm, padding: 14, borderRadius: 12, backgroundColor: c.mint }}
-          accessibilityRole="button"
-        >
-          <Text variant="rowTitle">Sync your full library with Plus</Text>
-          <Text variant="small">Tap to see what is included — no pressure.</Text>
-        </Pressable>
-      ) : null}
-
-      <View style={{ flexDirection: "row", gap: 10, paddingHorizontal: gutter, marginTop: spacing.md }}>
-        <Pressable
-          onPress={() => router.push("/new-sheet")}
-          accessibilityRole="button"
-          style={{ flex: 1, backgroundColor: c.emerald, borderRadius: 12, minHeight: 48, justifyContent: "center", alignItems: "center" }}
-        >
-          <Text style={{ color: "#fff", fontWeight: "700" }}>New</Text>
-        </Pressable>
-        <Pressable
-          onPress={onRecordKhutbah}
-          accessibilityRole="button"
-          style={{ flex: 1, borderWidth: 1, borderColor: c.line, borderRadius: 12, minHeight: 48, justifyContent: "center", alignItems: "center" }}
-        >
-          <Text variant="rowTitle">Record khutbah</Text>
-        </Pressable>
-      </View>
-
-      {showInitialCloudLoad ? (
-        <View style={{ flex: 1, paddingHorizontal: gutter, paddingTop: spacing.md }} accessibilityRole="progressbar">
-          <SkeletonReflectList />
-          <Text variant="secondary" style={{ marginTop: spacing.sm }}>
-            Gathering reflections…
-          </Text>
-        </View>
-      ) : (
-        <FlatList
-          style={{ flex: 1 }}
-          data={filtered}
-          keyExtractor={(item) => item.id}
-          accessibilityLabel="Reflection list"
-          refreshControl={
-            <RefreshControl
-              refreshing={refreshing || (hasSignedIn && cloudLibraryUnlocked && listQuery.isFetching)}
-              onRefresh={() => void onRefresh()}
-              tintColor={emerald}
-            />
-          }
-          contentContainerStyle={{ paddingBottom: 48, paddingTop: spacing.sm }}
-          ListEmptyComponent={
-            <View style={{ paddingHorizontal: gutter, paddingTop: spacing.xl, gap: 10 }}>
-              <Text variant="heading">Nothing here yet</Text>
-              <Text variant="secondary">Write a note, reflect on an ayah, or record a khutbah when you are ready.</Text>
-              <Pressable
-                onPress={() => router.push("/new-sheet")}
-                accessibilityRole="button"
-                style={{ alignSelf: "flex-start", marginTop: 8 }}
-              >
-                <Text tone="emerald" style={{ fontWeight: "600" }}>
-                  Start something new
-                </Text>
-              </Pressable>
+      <FlatList
+        style={{ flex: 1 }}
+        data={shown}
+        keyExtractor={(item) => item.id}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void onRefresh()} tintColor={c.emerald} />}
+        contentContainerStyle={{ paddingBottom: 48 }}
+        ListHeaderComponent={header}
+        ListFooterComponent={footer}
+        ListEmptyComponent={
+          waiting ? (
+            <View accessible accessibilityRole="progressbar" accessibilityLabel="Opening your notes" style={{ paddingHorizontal: gutter, gap: 14, paddingVertical: 20 }}>
+              <Skeleton height={16} width="45%" />
+              <Skeleton height={22} />
+              <Skeleton height={16} width="45%" />
+              <Skeleton height={22} />
             </View>
-          }
-          renderItem={({ item, index }) => {
-            const row = (
-              <NoteRow
-                first={index === 0}
-                reference={referenceLabel(item)}
-                when={formatDate(item.created_at)}
-                body={bodyPreview(item)}
-                onPress={() => router.push(`/notes/${item.id}`)}
-              />
-            );
-            if (item.source === "local") {
-              return (
-                <SwipeRow label={item.title} onDelete={() => onDeleteLocal(item)}>
-                  {row}
-                </SwipeRow>
-              );
-            }
-            return row;
-          }}
-        />
-      )}
-
-      {hasSignedIn && listQuery.isError ? (
-        <Text variant="small" style={{ paddingHorizontal: gutter, paddingVertical: 8 }}>
-          Cloud sync paused — showing on-device notes. Pull to retry.
-        </Text>
-      ) : null}
+          ) : entries.length ? (
+            <StateMessage title="Nothing matches" body="Try another word or filter." />
+          ) : (
+            <StateMessage title="Your first thought goes here" body="Reflect on an ayah, or just write." />
+          )
+        }
+        renderItem={({ item, index }) => {
+          const row = <NoteRow first={index === 0} reference={item.heading} when={dayLabel(item.at)} body={item.body} onPress={() => router.push(item.href)} />;
+          return item.remove ? (
+            <SwipeRow label={item.heading} onDelete={() => void onDelete(item)}>
+              {row}
+            </SwipeRow>
+          ) : (
+            row
+          );
+        }}
+      />
     </SafeAreaView>
   );
 }

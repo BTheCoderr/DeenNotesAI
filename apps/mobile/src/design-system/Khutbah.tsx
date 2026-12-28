@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Pressable, View, type LayoutChangeEvent } from "react-native";
+import { Pressable, TextInput, View, type LayoutChangeEvent } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import Animated, { useAnimatedStyle, withTiming } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
@@ -52,7 +52,13 @@ export function RecordingControls({ paused, onPause, onStop, onDiscard, busy }: 
   );
 }
 
-/** Position control. Reports only when the finger lifts, so the sound object is asked to seek once. */
+function spoken(ms: number): string {
+  const total = Math.max(0, Math.round(ms / 1000));
+  const minutes = Math.floor(total / 60);
+  return `${minutes ? `${minutes} ${minutes === 1 ? "minute" : "minutes"} ` : ""}${total % 60} seconds`;
+}
+
+/** Position control, in milliseconds. Reports only when the finger lifts, so the sound object is asked to seek once. */
 export function Scrubber({ position, duration, onSeek, label = "Position" }: { position: number; duration: number; onSeek: (position: number) => void; label?: string }) {
   const { c } = useTheme();
   const [width, setWidth] = useState(1);
@@ -66,8 +72,8 @@ export function Scrubber({ position, duration, onSeek, label = "Position" }: { p
   const step = (by: number) => onSeek(Math.min(duration, Math.max(0, position + by)));
   return (
     <GestureDetector gesture={Gesture.Exclusive(pan, tap)}>
-      <View accessible accessibilityRole="adjustable" accessibilityLabel={label} accessibilityValue={{ min: 0, max: Math.round(duration), now: Math.round(position) }}
-        accessibilityActions={[{ name: "increment" }, { name: "decrement" }]} onAccessibilityAction={(event) => step(event.nativeEvent.actionName === "increment" ? 15 : -15)}
+      <View accessible accessibilityRole="adjustable" accessibilityLabel={label} accessibilityValue={{ min: 0, max: Math.round(duration / 1000), now: Math.round(position / 1000), text: spoken(position) }}
+        accessibilityActions={[{ name: "increment" }, { name: "decrement" }]} onAccessibilityAction={(event) => step(event.nativeEvent.actionName === "increment" ? 15_000 : -15_000)}
         onLayout={(event: LayoutChangeEvent) => setWidth(Math.max(1, event.nativeEvent.layout.width))} style={{ height: size.touch, justifyContent: "center" }}>
         <View style={{ height: 5, borderRadius: 3, backgroundColor: c.line, overflow: "hidden" }}><View style={{ width: `${fraction * 100}%`, height: 5, backgroundColor: c.fill }} /></View>
         <View style={{ position: "absolute", left: `${fraction * 100}%`, marginLeft: -12, width: 24, height: 24, borderRadius: 12, backgroundColor: c.fill, borderWidth: 3, borderColor: c.bg }} />
@@ -96,6 +102,22 @@ export function PlayerControls({ playing, disabled, onToggle, onSkip, rate, onRa
       <PlayButton large playing={playing} disabled={disabled} onPress={onToggle} />
       <Skip icon="fwd15" label="Forward 15 seconds" onPress={() => onSkip(15)} />
       {onMark ? <IconButton icon="flag" iconSize={23} label="Add a marker here" onPress={onMark} /> : gap}
+    </View>
+  );
+}
+
+/** A marked moment: its time, a name the person can give it, and a way back to it. */
+export function MarkerRow({ time, name, onName, onPlay, onRemove, maxLength, first }: { time: string; name: string; onName: (text: string) => void; onPlay?: () => void; onRemove?: () => void; maxLength: number; first?: boolean }) {
+  const { c } = useTheme();
+  return (
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 6, minHeight: size.row, borderTopWidth: first ? 0 : 1, borderTopColor: c.line }}>
+      <Pressable accessibilityRole={onPlay ? "button" : "text"} accessibilityLabel={onPlay ? `Play from ${time}` : `Marked at ${time}`} disabled={!onPlay} onPress={onPlay} style={{ minWidth: 56, minHeight: size.touch, justifyContent: "center" }}>
+        <Text variant="markerTime" tone="goldText">{time}</Text>
+      </Pressable>
+      <TextInput accessibilityLabel={`Name for the marker at ${time}`} value={name} onChangeText={onName} placeholder="Name it, or leave it" placeholderTextColor={c.muted} selectionColor={c.emerald} maxLength={maxLength} multiline scrollEnabled={false}
+        submitBehavior="blurAndSubmit" returnKeyType="done" style={{ flex: 1, minHeight: size.touch, paddingVertical: 11, fontSize: 16, lineHeight: 22, color: c.ink }} />
+      {onRemove ? <IconButton icon="close" iconSize={18} color={c.muted} label={`Remove the marker at ${time}`} onPress={onRemove} /> : null}
+      {onPlay ? <IconButton icon="play" iconSize={18} color={c.emerald} label={`Play from ${time}`} onPress={onPlay} /> : null}
     </View>
   );
 }

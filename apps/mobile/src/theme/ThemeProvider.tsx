@@ -14,6 +14,7 @@ type ThemeValue = {
   gutter: number;
   compact: boolean;
   /** True when animation must be skipped. */ still: boolean;
+  /** Inside a scene, the ordinary theme around it. Sheets use it, since they rise above the scene. */ page?: ThemeValue;
 };
 
 const ThemeContext = createContext<ThemeValue | null>(null);
@@ -48,8 +49,14 @@ export function ThemeProvider({ appearance = "light", readingSize = "normal", re
 /** Recolours everything inside it, for the Qibla-aligned and recording screens. */
 export function SceneTheme({ scene, children }: { scene: Scene | null; children: ReactNode }) {
   const parent = useTheme();
-  const value = useMemo(() => (scene ? { ...parent, c: scenes[scene], isDark: true } : parent), [parent, scene]);
+  const value = useMemo(() => (scene ? { ...parent, c: scenes[scene], isDark: true, page: parent.page ?? parent } : parent), [parent, scene]);
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
+}
+
+/** Puts sheets back on the ordinary page colours when they open over a scene. */
+export function PageTheme({ children }: { children: ReactNode }) {
+  const here = useTheme();
+  return <ThemeContext.Provider value={here.page ?? here}>{children}</ThemeContext.Provider>;
 }
 
 export function useTheme(): ThemeValue {

@@ -1,222 +1,117 @@
-import { useFocusEffect, useRouter } from "expo-router";
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { Pressable, ScrollView, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { useFocusEffect, useNavigation, useRouter } from "expo-router";
+import { StatusBar } from "expo-status-bar";
+import { useCallback, useEffect, useState } from "react";
+import { ScrollView, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { QiblaDial } from "../src/design-system/Prayer";
-import { Button } from "../src/design-system/Button";
-import { Icon } from "../src/design-system/Icon";
-import { ErrorNote, Skeleton, StateMessage } from "../src/design-system/Status";
-import { Text } from "../src/design-system/Text";
-import { SceneTheme, useTheme } from "../src/theme/ThemeProvider";
+import { CityPicker } from "../src/components/prayer/CityPicker";
 import { ScreenErrorBoundary } from "../src/components/ScreenErrorBoundary";
+import { HeaderBar } from "../src/design-system/Chrome";
+import { QiblaDial } from "../src/design-system/Prayer";
+import { ErrorNote, Skeleton } from "../src/design-system/Status";
+import { Text } from "../src/design-system/Text";
 import { useDeviceHeading } from "../src/hooks/useDeviceHeading";
-import { readMobilePrayerLocationPrefs } from "../src/lib/mobile-prayer-prefs";
-import { refreshStoredDeviceLocation } from "../src/lib/prayer-location";
-import { bearingToKaaba, formatBearing } from "../src/lib/qibla";
+import { safeBack } from "../src/lib/navigation/safe-back";
 import { setActivityFlag } from "../src/lib/purchases/activity-flags";
-
-type Coords = {
-  latitude: number;
-  longitude: number;
-  label: string;
-  approximate: boolean;
-};
+import { bearingToKaaba, distanceToKaabaKm, qiblaTurn } from "../src/lib/qibla";
+import { readQiblaPlace, type QiblaPlace, type QiblaPlaceResult } from "../src/lib/qibla-place";
+import { haptic } from "../src/theme/haptics";
+import { SceneTheme, useTheme } from "../src/theme/ThemeProvider";
 
 export default function QiblaScreen() {
   return (
     <ScreenErrorBoundary scope="qibla">
-      <QiblaScreenInner />
+      <Qibla />
     </ScreenErrorBoundary>
   );
 }
 
-function QiblaScreenInner() {
-  const router = useRouter();
-  const { c, gutter } = useTheme();
-  const { heading, available, error: sensorError, disclosure, usesTrueNorth } = useDeviceHeading(true);
-  const [coords, setCoords] = useState<Coords | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
+function Qibla() {
+  const [found, setFound] = useState<QiblaPlaceResult | undefined>(undefined);
+  const { heading, disclosure, error } = useDeviceHeading(true);
+
   useEffect(() => {
     setActivityFlag("prayerOrQibla", true);
     return () => setActivityFlag("prayerOrQibla", false);
   }, []);
 
-  const loadCoords = useCallback(async () => {
-    setRefreshing(true);
-    try {
-      let prefs = await readMobilePrayerLocationPrefs();
-      if (
-        prefs?.latitude != null &&
-        prefs.longitude != null &&
-        Number.isFinite(prefs.latitude) &&
-        Number.isFinite(prefs.longitude)
-      ) {
-        setCoords({
-          latitude: prefs.latitude,
-          longitude: prefs.longitude,
-          label: `${prefs.city}, ${prefs.country}`,
-          approximate: prefs.locationMode !== "device",
-        });
-        return;
-      }
-      const refreshed = await refreshStoredDeviceLocation();
-      prefs = refreshed.prefs;
-      if (
-        prefs.latitude != null &&
-        prefs.longitude != null &&
-        Number.isFinite(prefs.latitude) &&
-        Number.isFinite(prefs.longitude)
-      ) {
-        setCoords({
-          latitude: prefs.latitude,
-          longitude: prefs.longitude,
-          label: `${prefs.city}, ${prefs.country}`,
-          approximate: refreshed.permission !== "granted",
-        });
-        return;
-      }
-      setCoords(null);
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
-    }
+  const load = useCallback(() => {
+    void readQiblaPlace()
+      .then(setFound)
+      .catch(() => setFound({ place: null, unresolved: null }));
   }, []);
 
   useFocusEffect(
     useCallback(() => {
-      setLoading(true);
-      void loadCoords();
-    }, [loadCoords]),
+      load();
+    }, [load]),
   );
 
-  const qiblaBearing = useMemo(() => {
-    if (!coords) return null;
-    return bearingToKaaba(coords.latitude, coords.longitude);
-  }, [coords]);
+  const place = found?.place;
+  const bearing = place ? bearingToKaaba(place.latitude, place.longitude) : null;
+  const turn = bearing != null && heading != null ? qiblaTurn(bearing, heading) : null;
+  const facing = Boolean(turn?.facing);
 
-  const aligned =
-    heading != null &&
-    qiblaBearing != null &&
-    (() => {
-      const diff = Math.abs(((heading - qiblaBearing + 540) % 360) - 180);
-      return diff <= 8;
-    })();
+  useEffect(() => {
+    if (facing) haptic("success");
+  }, [facing]);
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }} edges={["bottom", "left", "right"]}>
-      <ScrollView
-        contentContainerStyle={{ paddingHorizontal: gutter, paddingBottom: 40, gap: 18 }}
-        showsVerticalScrollIndicator={false}
-      >
-        <Text variant="secondary">
-          Hold your phone flat and turn slowly until the mark points up — that is the direction of the Kaaba from where
-          you are.
-        </Text>
+    <SceneTheme scene={facing ? "facing" : null}>
+      <QiblaPage place={place} unresolved={found && !found.place ? found.unresolved : null} bearing={bearing} heading={heading} title={turn?.label ?? null} facing={facing} problem={error ?? disclosure} onPlace={load} />
+    </SceneTheme>
+  );
+}
 
-        {loading ? (
-          <View accessibilityRole="progressbar" style={{ alignItems: "center", paddingVertical: 40, gap: 12 }}>
-            <Skeleton height={280} width={280} />
-            <Text variant="secondary">Finding your location…</Text>
+function QiblaPage({ place, unresolved, bearing, heading, title, facing, problem, onPlace }: { place: QiblaPlace | null | undefined; unresolved: string | null; bearing: number | null; heading: number | null; title: string | null; facing: boolean; problem: string | null; onPlace: () => void }) {
+  const router = useRouter();
+  const navigation = useNavigation();
+  const insets = useSafeAreaInsets();
+  const { c, gutter } = useTheme();
+  return (
+    <View style={{ flex: 1, backgroundColor: c.bg }}>
+      {facing ? <StatusBar style="light" /> : null}
+      <HeaderBar title="Qibla" onBack={() => safeBack(router, navigation, "/(tabs)/prayer")} />
+      <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: gutter, paddingBottom: insets.bottom + 32 }}>
+        {place === undefined ? (
+          <View accessible accessibilityRole="progressbar" accessibilityLabel="Finding the direction" style={{ alignItems: "center", gap: 18, paddingTop: 14 }}>
+            <Skeleton height={36} width="60%" />
+            <Skeleton height={300} />
           </View>
-        ) : !coords ? (
-          <StateMessage
-            title="Which city are you in?"
-            body="No direction is shown until we know. Set a city on Prayer or allow location."
-            action="Open Prayer location"
-            onAction={() => router.push("/(tabs)/prayer")}
-          />
-        ) : (
+        ) : !place || bearing == null ? (
           <>
-            <Text variant="title" center accessibilityRole="header">
-              {aligned ? "Facing Qibla" : "Turn toward Qibla"}
+            <Text variant="heading" accessibilityRole="header" style={{ paddingTop: 20 }}>
+              Which city are you in?
             </Text>
-            {qiblaBearing != null && heading != null ? (
-              <Text variant="secondary" center>
-                {Math.round(qiblaBearing)}° from true north · heading {formatBearing(heading)}
-              </Text>
-            ) : null}
-
-            <SceneTheme scene={aligned ? "facing" : null}>
-              <View style={{ alignItems: "center", gap: 12 }}>
-                {heading != null && qiblaBearing != null ? (
-                  <QiblaDial heading={heading} bearing={qiblaBearing} aligned={aligned} />
-                ) : (
-                  <Icon name="compass" size={48} color={c.muted} />
-                )}
-                {aligned ? (
-                  <Text variant="subheading" tone="emerald">
-                    Facing Qibla
-                  </Text>
-                ) : null}
-              </View>
-            </SceneTheme>
-
-            <View>
-              {(
-                [
-                  ["Qibla bearing", qiblaBearing != null ? formatBearing(qiblaBearing) : "—"],
-                  ["Device heading", heading != null ? formatBearing(heading) : "—"],
-                  ["From", coords.label],
-                ] as const
-              ).map(([label, value], i) => (
-                <View
-                  key={label}
-                  style={{
-                    flexDirection: "row",
-                    justifyContent: "space-between",
-                    gap: 12,
-                    paddingVertical: 12,
-                    borderTopWidth: i ? 1 : 0,
-                    borderTopColor: c.line,
-                  }}
-                >
-                  <Text variant="secondary">{label}</Text>
-                  <Text variant="rowTitle" style={{ flexShrink: 1, textAlign: "right" }} numberOfLines={2}>
-                    {value}
-                    {label === "From" && coords.approximate ? " (approx.)" : ""}
-                  </Text>
-                </View>
-              ))}
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => router.push("/settings/location")}
-                style={{ minHeight: 44, justifyContent: "center", marginTop: 4 }}
-              >
-                <Text tone="emerald" style={{ fontWeight: "600" }}>
-                  Refine location in Settings
-                </Text>
-              </Pressable>
-            </View>
-
-            {disclosure ? <ErrorNote>{disclosure}</ErrorNote> : null}
-            {usesTrueNorth && !disclosure ? (
-              <Text variant="small" center>
-                Heading uses true north from your iPhone compass.
-              </Text>
-            ) : null}
-            {!available || sensorError ? (
-              <ErrorNote>
-                {sensorError ?? "Compass sensors need a physical iPhone — simulators cannot show live heading."}
-              </ErrorNote>
-            ) : null}
-
-            <Button
-              kind="quiet"
-              label={refreshing ? "Refreshing…" : "Refresh location"}
-              icon="pin"
-              disabled={refreshing}
-              onPress={() => void loadCoords()}
-            />
-
-            <Text variant="small">
-              Magnetic interference from cases or metal can shift the needle. Step outside or move the phone in a
-              figure-eight if readings drift.
+            <Text variant="secondary" style={{ marginTop: 6, marginBottom: 16 }}>
+              {unresolved ? `${unresolved} could not be placed on the map. Search for it, or use your location.` : "No direction is shown until we know."}
             </Text>
+            <CityPicker onChosen={onPlace} />
           </>
+        ) : (
+          <View style={{ alignItems: "center" }}>
+            <Text variant="title" center accessibilityLiveRegion="polite" style={{ paddingTop: 10 }}>
+              {title ?? `${Math.round(bearing)}°`}
+            </Text>
+            <Text variant="secondary" center style={{ marginTop: 6 }}>
+              {title ? `${Math.round(bearing)}° from true north` : "from true north, clockwise"}
+            </Text>
+            <QiblaDial heading={heading ?? 0} bearing={bearing} aligned={facing} />
+            <Text variant="secondary" center style={{ marginTop: 12 }}>
+              {distanceToKaabaKm(place.latitude, place.longitude).toLocaleString("en-US")} km to Makkah from {place.label}
+            </Text>
+            {heading == null ? (
+              <View style={{ alignSelf: "stretch" }}>
+                <ErrorNote>{problem ?? "The compass is not answering yet. The dial shows north at the top until it does."}</ErrorNote>
+              </View>
+            ) : (
+              <Text variant="small" center style={{ marginTop: 14 }}>
+                {problem ?? "Hold the phone flat. Uses true north. Move away from metal if the dial drifts."}
+              </Text>
+            )}
+          </View>
         )}
       </ScrollView>
-    </SafeAreaView>
+    </View>
   );
 }

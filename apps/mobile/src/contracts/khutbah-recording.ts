@@ -15,6 +15,8 @@ export type KhutbahRecordingMeta = {
   durationMillis: number;
   markersMs?: number[];
   markerNotes?: Record<string, string>;
+  /** What the person wrote about the whole recording. */
+  note?: string;
   createdAt: string;
   /** User-editable later from detail screen */
   title?: string;

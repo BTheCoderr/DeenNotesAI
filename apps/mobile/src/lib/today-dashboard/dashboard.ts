@@ -3,6 +3,7 @@ export const TODAY_SECTION_IDS = [
   "prayer",
   "dailyAyah",
   "continueReading",
+  "forToday",
   "unfinishedReflection",
   "quickNote",
   "recentReflections",
@@ -21,10 +22,22 @@ export type TodayDashboardPrefs = {
   focus: "quran" | "salah" | "reflection" | null;
 };
 
+/** The approved Today page is the greeting, the next prayer, the reader's place and three small things. The rest is optional. */
+const DEFAULT_HIDDEN: TodaySectionId[] = [
+  "dailyAyah",
+  "unfinishedReflection",
+  "quickNote",
+  "recentReflections",
+  "salahPlanner",
+  "ramadan",
+  "intentions",
+  "weeklyRecap",
+];
+
 export const DEFAULT_TODAY_DASHBOARD: TodayDashboardPrefs = {
   version: 1,
   order: [...TODAY_SECTION_IDS],
-  hidden: ["weeklyRecap"],
+  hidden: [...DEFAULT_HIDDEN],
   focus: null,
 };
 
@@ -32,7 +45,8 @@ export const TODAY_SECTION_LABELS: Record<TodaySectionId, string> = {
   greeting: "Greeting and dates",
   prayer: "Next prayer",
   dailyAyah: "Daily ayah",
-  continueReading: "Continue reading",
+  continueReading: "Where you stopped",
+  forToday: "For today",
   unfinishedReflection: "Unfinished reflection",
   quickNote: "Quick note",
   recentReflections: "Recent reflections",
@@ -47,7 +61,7 @@ function isSection(value: unknown): value is TodaySectionId {
 }
 
 export function normalizeTodayDashboard(input: unknown): TodayDashboardPrefs {
-  if (!input || typeof input !== "object") return { ...DEFAULT_TODAY_DASHBOARD, order: [...TODAY_SECTION_IDS], hidden: ["weeklyRecap"] };
+  if (!input || typeof input !== "object") return { ...DEFAULT_TODAY_DASHBOARD, order: [...TODAY_SECTION_IDS], hidden: [...DEFAULT_HIDDEN] };
   const row = input as Record<string, unknown>;
   if (row.version !== 1) return normalizeTodayDashboard(null);
   const seen = new Set<TodaySectionId>();
@@ -63,7 +77,7 @@ export function normalizeTodayDashboard(input: unknown): TodayDashboardPrefs {
   for (const id of TODAY_SECTION_IDS) {
     if (!seen.has(id)) order.push(id);
   }
-  const hidden = Array.isArray(row.hidden) ? row.hidden.filter(isSection) : (["weeklyRecap"] as TodaySectionId[]);
+  const hidden = Array.isArray(row.hidden) ? row.hidden.filter(isSection) : [...DEFAULT_HIDDEN];
   const focus = row.focus === "quran" || row.focus === "salah" || row.focus === "reflection" ? row.focus : null;
   return { version: 1, order, hidden: [...new Set(hidden)], focus };
 }

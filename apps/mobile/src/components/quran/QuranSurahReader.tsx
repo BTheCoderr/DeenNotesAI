@@ -13,12 +13,11 @@ import {
 } from "react";
 import {
   Alert,
-  NativeScrollEvent,
-  NativeSyntheticEvent,
   Pressable,
   FlatList,
   Share,
   View,
+  type ListViewToken,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { shareableAyah } from "@shared/ayah-share";
@@ -37,9 +36,11 @@ import { ArabicText, Text } from "../../design-system/Text";
 import { useTheme } from "../../theme/ThemeProvider";
 import { apiUrl } from "../../lib/apiBase";
 import { useQuranPlayback } from "../../context/QuranPlaybackContext";
+import { surahName } from "../../lib/quran/surah-names";
 import { estimateJuz } from "../../lib/quran/juz-meta";
 import { cacheVerseAudioIfNeeded, prefetchAyahWindow } from "../../lib/quran/audio-cache";
 import type { QuranPreferenceContract } from "../../contracts/quran-preferences";
+import { markTodayRhythm } from "../../lib/today-rhythm-storage";
 import { writeContinueReading } from "../../lib/quran-continue-reading";
 import { readMobileQuranPrefs } from "../../lib/mobile-quran-prefs";
 import { safeBack } from "../../lib/navigation/safe-back";
@@ -61,6 +62,8 @@ type Props = {
   versesHadError: boolean;
   hadCachedVersesFile: boolean;
   initialResumeAyah: number | null;
+  /** Opens the writing sheet for the resumed ayah once its text is here. */
+  openReflection?: boolean;
   showOfflineRibbon: boolean;
   /** Surah prefetch + explicit save bundles (RevenueCat). */
   offlineAudioUnlocked: boolean;
@@ -72,6 +75,14 @@ type Props = {
   readingModeLabel?: string | null;
 };
 
+/** The source sends "makkah" or "madinah". */
+function placeName(raw?: string | null): string {
+  const place = raw?.trim() ?? "";
+  if (/^mak+ah$|^mecca/i.test(place)) return "Makkah";
+  if (/^mad[ie]nah?$|^medina/i.test(place)) return "Madinah";
+  return place;
+}
+
 /** Scroll + verse UI for one surah. Immersion, prefetch, playback controls. Restores the saved verse after native layout. */
 export function QuranSurahReader({
   chapterId,
@@ -81,6 +92,7 @@ export function QuranSurahReader({
   versesHadError,
   hadCachedVersesFile,
   initialResumeAyah,
+  openReflection = false,
   showOfflineRibbon,
   offlineAudioUnlocked,
   onRequestOfflineAudioPremium,
@@ -201,6 +213,12 @@ export function QuranSurahReader({
     return versesView.find((v) => v.verseNumber >= raw)?.verseNumber ?? versesView[versesView.length - 1].verseNumber;
   }, [versesView, initialResumeAyah, ayahRange]);
 
+  const [reflectionOffered, setReflectionOffered] = useState(!openReflection);
+  if (!reflectionOffered && resumeAyah != null) {
+    setReflectionOffered(true);
+    setSelectedVerse(versesView.find((v) => v.verseNumber === resumeAyah) ?? null);
+  }
+
   const cancelJump = useCallback(() => {
     if (retryTimer.current != null) clearTimeout(retryTimer.current);
     retryTimer.current = null;
@@ -254,7 +272,6 @@ export function QuranSurahReader({
 
   const verseCount = verseCountFull;
 
-  const onScroll = useCallback((_e: NativeSyntheticEvent<NativeScrollEvent>) => {}, []);
 
   useEffect(() => {
     if (!offlineAudioUnlocked || !chapterId || !effectivePayload?.verses?.length || !prefs) return;
@@ -323,8 +340,36 @@ export function QuranSurahReader({
     (ayah: number) => {
       void writeContinueReading({ surahId: chapterId, ayah });
       void recordReadingPosition(chapterId, ayah, estimateJuz(chapterId, ayah));
+      void markTodayRhythm("quran");
     },
     [chapterId],
+  );
+
+  const topAyah = useRef<number | null>(null);
+  const spotTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [viewability] = useState({ itemVisiblePercentThreshold: 35, minimumViewTime: 250 });
+  const spotRef = useRef(persistReadingSpot);
+  useEffect(() => {
+    spotRef.current = persistReadingSpot;
+  }, [persistReadingSpot]);
+  /** Keeps the place as the person reads. Only their own scrolling moves it, never a jump or the recitation. */
+  const onViewableItemsChanged = useCallback(({ viewableItems }: { viewableItems: ListViewToken[] }) => {
+    const first = viewableItems.find((row) => row.isViewable)?.item.verseNumber as number | undefined;
+    if (!first || !userScrolled.current || topAyah.current === first) return;
+    topAyah.current = first;
+    if (spotTimer.current) clearTimeout(spotTimer.current);
+    spotTimer.current = setTimeout(() => {
+      spotTimer.current = null;
+      spotRef.current(first);
+    }, 600);
+  }, []);
+  useEffect(
+    () => () => {
+      if (!spotTimer.current) return;
+      clearTimeout(spotTimer.current);
+      if (topAyah.current) spotRef.current(topAyah.current);
+    },
+    [],
   );
 
   const toggleBookmark = useCallback(
@@ -406,11 +451,11 @@ export function QuranSurahReader({
                 .join("\n\n");
             setSharePreview({
               ayah: content,
-              surahName: chapterMeta?.nameSimple ?? `Surah ${chapterId}`,
+              surahName: chapterMeta?.nameSimple ?? surahName(chapterId),
               message,
             });
           } catch {
-            Alert.alert("Could not share", "Try again when you have a calm connection.");
+            Alert.alert("Could not share", "Check your connection and try again.");
           }
         })();
       }
@@ -489,7 +534,7 @@ export function QuranSurahReader({
   );
 
   const edges = ["left", "right"] as const;
-  const surahTitle = chapterMeta?.nameSimple ?? `Surah ${chapterId}`;
+  const surahTitle = chapterMeta?.nameSimple ?? surahName(chapterId);
 
   if (!effectivePayload?.verses?.length) {
     if (versesPending) {
@@ -502,7 +547,7 @@ export function QuranSurahReader({
               <Skeleton height={72} />
               <Skeleton height={14} width="52%" />
             </View>
-            <Text variant="secondary" style={{ marginTop: 16 }}>Unfolding verses thoughtfully…</Text>
+            <Text variant="secondary" style={{ marginTop: 16 }}>Opening the surah…</Text>
           </View>
         </SafeAreaView>
       );
@@ -515,11 +560,11 @@ export function QuranSurahReader({
         <HeaderBar title={surahTitle} onBack={() => safeBack(router, navigation, "/(tabs)/quran")} />
         <View style={{ paddingHorizontal: gutter }}>
           <StateMessage
-            title={calmOffline ? "Not saved offline yet" : "No verses yet"}
+            title={calmOffline ? "You are offline" : "This surah did not load"}
             body={
               calmOffline
-                ? "Open once when you have a calm connection — we keep a reverent copy on this device."
-                : "This surah has nothing to show right now."
+                ? `${surahTitle} is not saved on this phone yet. Open it once with a connection and it stays here.`
+                : "Nothing was lost. Check your connection and try again."
             }
             action="Back to list"
             onAction={() => safeBack(router, navigation, "/(tabs)/quran")}
@@ -535,8 +580,8 @@ export function QuranSurahReader({
         <HeaderBar title={surahTitle} onBack={() => safeBack(router, navigation, "/(tabs)/quran")} />
         <View style={{ paddingHorizontal: gutter }}>
           <StateMessage
-            title="Empty reading window"
-            body="Widen your ayah range or pick another chapter."
+            title="No ayahs in this range"
+            body="Choose a wider range or another surah."
             action="Back to list"
             onAction={() => safeBack(router, navigation, "/(tabs)/quran")}
           />
@@ -555,7 +600,7 @@ export function QuranSurahReader({
         right={
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Reading appearance"
+            accessibilityLabel="Text and listening"
             style={{ minWidth: 44, minHeight: 44, alignItems: "center", justifyContent: "center" }}
             onPress={() => setAppearanceOpen(true)}
           >
@@ -585,8 +630,8 @@ export function QuranSurahReader({
           paddingBottom: hasActiveMiniStrip ? 220 : 160,
         }}
         showsVerticalScrollIndicator={false}
-        onScroll={onScroll}
-        scrollEventThrottle={32}
+        viewabilityConfig={viewability}
+        onViewableItemsChanged={onViewableItemsChanged}
         ListHeaderComponent={(
           <View style={{ gap: 14, marginBottom: 8 }}>
             {chapterMeta?.nameArabic ? (
@@ -597,10 +642,10 @@ export function QuranSurahReader({
             <Text variant="subheading" center>
               {chapterMeta?.translatedName ?? surahTitle}
             </Text>
-            <Text variant="small" center>
-              {chapterMeta?.revelationPlace ? `${chapterMeta.revelationPlace}, ` : ""}
-              {verseCount} ayahs
-              {approxJuz != null ? ` · approx. Juz ${approxJuz}` : ""}
+            <Text variant="secondary" center>
+              {[placeName(chapterMeta?.revelationPlace), `${verseCount} ${verseCount === 1 ? "ayah" : "ayahs"}`, approxJuz != null ? `Juz ${approxJuz}` : ""]
+                .filter(Boolean)
+                .join(", ")}
             </Text>
             {translationSource ? (
               <Text variant="small" center>
@@ -633,35 +678,11 @@ export function QuranSurahReader({
                 }}
               />
             ) : null}
-            {hasAnyImlaei ? (
-              <Button
-                kind="text"
-                label={showImlaei ? "Hide simple Arabic" : "Show simple Arabic"}
-                onPress={() => setShowImlaei((x) => !x)}
-              />
-            ) : null}
-            <Button
-              kind="quiet"
-              busy={downloadBusy}
-              label={
-                offlineAudioUnlocked
-                  ? downloadBusy
-                    ? "Preparing audio…"
-                    : "Save surah audio"
-                  : "Save surah audio (Plus)"
-              }
-              onPress={() => void onDownloadSurahAudio()}
-            />
-            {!offlineAudioUnlocked ? (
-              <Text variant="small" center>
-                Offline surah audio bundles are part of DeenNotes Plus. Streaming stays free.
-              </Text>
-            ) : null}
             {showOfflineRibbon ? (
               <ErrorNote>
                 {versesHadError
-                  ? "Showing an offline copy from this device — change translation when you are back online."
-                  : "Updating… meanwhile here is what we kept on this phone."}
+                  ? "You are offline. This is the copy saved on this phone."
+                  : "Checking for updates. This is the copy saved on this phone."}
               </ErrorNote>
             ) : null}
           </View>
@@ -670,33 +691,18 @@ export function QuranSurahReader({
           <View style={{ marginTop: 20, marginBottom: 12, gap: 8 }}>
             {chapterId < 114 ? (
               <Button
-                label="Continue to next surah"
+                kind="quiet"
+                label={`Next, ${surahName(chapterId + 1)}`}
                 onPress={() => router.push(`/quran/${chapterId + 1}`)}
               />
             ) : (
               <Text variant="secondary" center>You have reached the end of the Quran.</Text>
             )}
-            <Button
-              kind="quiet"
-              label="Return to Quran library"
-              onPress={() => safeBack(router, navigation, "/(tabs)/quran")}
-            />
-            <Button
-              kind="text"
-              label="Write a reflection"
-              onPress={() => {
-                const ayah = versesView[versesView.length - 1]?.verseNumber ?? 1;
-                router.push({
-                  pathname: "/compose/quran_reflection",
-                  params: { surah: String(chapterId), ayah: String(ayah) },
-                });
-              }}
-            />
           </View>
         }
       />
-      <Sheet open={appearanceOpen} title="Reading appearance" onClose={() => setAppearanceOpen(false)}>
-        <Section title="Arabic font size" top={4}>
+      <Sheet open={appearanceOpen} title="Text and listening" onClose={() => setAppearanceOpen(false)}>
+        <Section title="Text size" top={4}>
           {READING_SIZE_OPTIONS.map((opt, index) => (
             <Row
               key={opt.id}
@@ -708,6 +714,19 @@ export function QuranSurahReader({
             />
           ))}
         </Section>
+        <Section title="Listen offline" top={22}>
+          <Row
+            first
+            title={downloadBusy ? "Saving the recitation…" : "Save this surah’s recitation"}
+            sub={offlineAudioUnlocked ? "Kept on this phone" : "Part of Plus. Listening online stays free."}
+            onPress={() => void onDownloadSurahAudio()}
+          />
+        </Section>
+        {hasAnyImlaei ? (
+          <Section title="Arabic script" top={22}>
+            <Row first kind="switch" title="Show simple Arabic" value={showImlaei} onPress={() => setShowImlaei((x) => !x)} />
+          </Section>
+        ) : null}
       </Sheet>
       {sharePreview ? (
         <AyahShareSheet
@@ -717,7 +736,7 @@ export function QuranSurahReader({
           onClose={() => setSharePreview(null)}
           onShareText={() => {
             void Share.share({ message: sharePreview.message })
-              .catch(() => Alert.alert("Could not share", "Try again when you have a calm connection."))
+              .catch(() => Alert.alert("Could not share", "Check your connection and try again."))
               .finally(() => setSharePreview(null));
           }}
         />
@@ -727,6 +746,7 @@ export function QuranSurahReader({
           chapter={chapterId}
           verse={selectedVerse}
           initialStudy={sheetStudy}
+          onReader
           close={() => {
             setSelectedVerse(null);
             setSheetStudy(false);

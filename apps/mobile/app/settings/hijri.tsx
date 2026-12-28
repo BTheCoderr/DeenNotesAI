@@ -8,7 +8,6 @@ import { Row, Section } from "../../src/design-system/Row";
 import { Text } from "../../src/design-system/Text";
 import { readMobilePrayerLocationPrefs, writeMobilePrayerLocationPrefs } from "../../src/lib/mobile-prayer-prefs";
 import { bumpPrayerNotificationSchedule } from "../../src/lib/notifications/prayer-schedule-signal";
-import { writeStoredSegment } from "../../src/lib/tab-segment-storage";
 import { SettingsPage } from "../../src/screens/mihrab/SettingsPage";
 
 const ADJUSTMENTS = [-2, -1, 0, 1, 2] as const;
@@ -51,7 +50,7 @@ export default function HijriRamadanSettingsScreen() {
           kind="quiet"
           label="Open Ramadan companion"
           onPress={() => {
-            void writeStoredSegment("prayer", "ramadan").then(() => router.dismissTo("/(tabs)/prayer"));
+            void router.push("/ramadan");
           }}
         />
       </View>

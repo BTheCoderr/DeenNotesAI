@@ -15,6 +15,7 @@ async function activeIndex(expected?: string | null) {
   return recordingIndex(owner);
 }
 
+export const RECORDING_NOTE_LIMIT = 6000;
 export const RECORDINGS_KEY = "deennotes.mobile.khutbahRecordings.v1";
 
 export function recordingsDir(): string {
@@ -66,6 +67,7 @@ async function readRawList(index: string, strict = false): Promise<KhutbahRecord
           durationMillis: Math.max(0, Math.floor(o.durationMillis)),
           createdAt: o.createdAt,
           title: typeof o.title === "string" ? o.title : undefined,
+          note: typeof o.note === "string" && o.note.trim() ? o.note.slice(0, RECORDING_NOTE_LIMIT) : undefined,
           linkedReflectionId:
             o.linkedReflectionId === null || o.linkedReflectionId === undefined
               ? o.linkedReflectionId
@@ -108,6 +110,7 @@ export async function commitKhutbahRecording(input: {
   owner: string | null;
   tempFileUri: string;
   markersMs?: number[];
+  markerNotes?: Record<string, string>;
   durationMillis: number;
   title?: string;
 }): Promise<KhutbahRecordingMeta> {
@@ -116,11 +119,13 @@ export async function commitKhutbahRecording(input: {
   const id = newKhutbahRecordingId();
   const dest = permanentRecordingUri(id);
   await FileSystem.copyAsync({ from: input.tempFileUri, to: dest });
+  const markersMs = recordingMarkers(input.markersMs, input.durationMillis);
   const meta: KhutbahRecordingMeta = {
     schemaVersion: 1,
     id,
     fileUri: dest,
-    markersMs: recordingMarkers(input.markersMs, input.durationMillis),
+    markersMs,
+    markerNotes: markerNotes(input.markerNotes, markersMs),
     durationMillis: Math.max(0, Math.floor(input.durationMillis)),
     createdAt: new Date().toISOString(),
     title: input.title?.trim() || undefined,
@@ -191,16 +196,29 @@ export async function deleteKhutbahRecording(id: string, expected: string | null
   await writeRawList(index, rest);
 }
 
-// An edit reads the latest metadata and only replaces the editable fields.
-export async function saveRecordingDetails(id: string, title: string, notes: Record<string, string>, expected: string | null) {
-  const index = await activeIndex(expected);
-  const rows = await readRawList(index, true);
-  const current = rows.find(row => row.id === id);
-  if (!current) throw new Error("Recording unavailable");
-  const updated = { ...current, title: title.trim() || undefined,
-    markerNotes: markerNotes(notes, current.markersMs ?? []) };
-  await writeRawList(index, rows.map(row => row.id === id ? updated : row));
-  return updated;
+export type RecordingEdit = { title?: string; note?: string; markersMs?: number[]; markerNotes?: Record<string, string> };
+
+let edits: Promise<unknown> = Promise.resolve();
+/** Reads the latest metadata and replaces only the fields given. Edits run one after another so none is lost. */
+export function saveRecordingDetails(id: string, edit: RecordingEdit, expected: string | null): Promise<KhutbahRecordingMeta> {
+  const next = edits.then(async () => {
+    const index = await activeIndex(expected);
+    const rows = await readRawList(index, true);
+    const current = rows.find((row) => row.id === id);
+    if (!current) throw new Error("Recording unavailable");
+    const markersMs = edit.markersMs ? recordingMarkers(edit.markersMs, current.durationMillis) : current.markersMs ?? [];
+    const updated: KhutbahRecordingMeta = {
+      ...current,
+      title: edit.title === undefined ? current.title : edit.title.trim() || undefined,
+      note: edit.note === undefined ? current.note : edit.note.trim() ? edit.note.slice(0, RECORDING_NOTE_LIMIT) : undefined,
+      markersMs,
+      markerNotes: markerNotes(edit.markerNotes ?? current.markerNotes, markersMs),
+    };
+    await writeRawList(index, rows.map((row) => (row.id === id ? updated : row)));
+    return updated;
+  });
+  edits = next.catch(() => {});
+  return next;
 }
 
 export async function removeOwnedRecordings(owner: string) {

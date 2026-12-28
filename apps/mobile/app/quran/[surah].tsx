@@ -22,12 +22,12 @@ import { resolveAyahRangeForReader } from "../../src/lib/quran-reader-range";
 import type { QuranReadingModeId } from "../../src/types/quran-reading";
 
 const READER_MODE_LABELS: Record<QuranReadingModeId, string> = {
-  singleAyah: "Guided • single ayah",
-  ayahRange: "Guided • ayah range",
-  fullSurah: "Full surah pace",
-  juz: "Juz-guided window",
-  continueReading: "Continuing where you softened your pace",
-  fullQuran: "Whole Qur’an • one surah after another",
+  singleAyah: "One ayah",
+  ayahRange: "A range of ayahs",
+  fullSurah: "",
+  juz: "Reading by juz",
+  continueReading: "",
+  fullQuran: "The whole Quran, one surah after another",
 };
 
 const MODE_IDS = new Set<string>([
@@ -50,12 +50,13 @@ function parseReadingMode(raw: string | string[] | undefined): QuranReadingModeI
 }
 
 function QuranReaderRouteInner() {
-  const { surah: surahRaw, ayahStart: ayahStartRawQ, ayahEnd: ayahEndRawQ, mode: modeRaw } =
+  const { surah: surahRaw, ayahStart: ayahStartRawQ, ayahEnd: ayahEndRawQ, mode: modeRaw, reflect: reflectRaw } =
     useLocalSearchParams<{
       surah: string | string[];
       ayahStart?: string | string[];
       ayahEnd?: string | string[];
       mode?: string | string[];
+      reflect?: string | string[];
     }>();
   const router = useRouter();
   const navigation = useNavigation();
@@ -104,7 +105,7 @@ function QuranReaderRouteInner() {
 
   const readingModeLabel = useMemo(() => {
     if (readingModeParsed) return READER_MODE_LABELS[readingModeParsed];
-    if (ayahRange) return "Guided verses";
+    if (ayahRange) return "Selected ayahs";
     return null;
   }, [readingModeParsed, ayahRange]);
 
@@ -179,6 +180,7 @@ function QuranReaderRouteInner() {
       versesHadError={versesQ.isError}
       hadCachedVersesFile={Boolean(cachedPayload?.verses?.length)}
       initialResumeAyah={resumeAyah}
+      openReflection={coerceParam(reflectRaw) === "1"}
       showOfflineRibbon={showOfflineRibbon}
       offlineAudioUnlocked={offlineAudioUnlocked}
       onRequestOfflineAudioPremium={() => openPaywall("offline_quran_audio")}

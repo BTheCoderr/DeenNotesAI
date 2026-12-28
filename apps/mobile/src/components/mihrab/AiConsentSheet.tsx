@@ -1,5 +1,7 @@
-import { Sheet } from "../../design-system/Sheet";
+import { View } from "react-native";
+
 import { Button } from "../../design-system/Button";
+import { Sheet } from "../../design-system/Sheet";
 import { Text } from "../../design-system/Text";
 
 type Props = {
@@ -8,16 +10,26 @@ type Props = {
   onAccept: () => void;
 };
 
-/** Shown before the first AI reflection request in a session. */
+const POINTS = [
+  "It helps shape what you wrote. It does not give rulings or explain the ayah.",
+  "Nothing is sent until you ask, each time. Recordings are never sent.",
+  "You can turn this off in Settings.",
+];
+
+/** Shown once, before the first AI request. Names the service that receives the words. */
 export function AiConsentSheet({ open, onDecline, onAccept }: Props) {
   return (
-    <Sheet open={open} title="AI reflection" onClose={onDecline}>
-      <Text variant="secondary" style={{ marginBottom: 14 }}>
-        Your words are sent to our server for this one request. They are not used to train public models.
-        Shared daily limits still apply — you can always write notes yourself without AI.
-      </Text>
-      <Button label="Continue with AI" onPress={onAccept} />
-      <Button label="Write without AI" kind="quiet" onPress={onDecline} style={{ marginTop: 10 }} />
+    <Sheet open={open} title="Before AI helps" onClose={onDecline}>
+      <Text variant="lead">To shape a reflection, DeenNotes sends what you have typed to Groq, the AI service we use.</Text>
+      <View style={{ marginVertical: 16, gap: 10 }}>
+        {POINTS.map((line) => (
+          <Text key={line} variant="secondary">
+            {line}
+          </Text>
+        ))}
+      </View>
+      <Button label="Allow and continue" onPress={onAccept} />
+      <Button kind="text" label="Not now" onPress={onDecline} />
     </Sheet>
   );
 }

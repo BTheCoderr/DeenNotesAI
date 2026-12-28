@@ -4,7 +4,7 @@ import { Gesture, GestureDetector, GestureHandlerRootView } from "react-native-g
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useTheme } from "../theme/ThemeProvider";
+import { PageTheme, useTheme } from "../theme/ThemeProvider";
 import { haptic } from "../theme/haptics";
 import { duration, ease, fixed, radius, size } from "../theme/tokens";
 import { IconButton } from "./Button";
@@ -20,7 +20,15 @@ type Props = {
 };
 
 /** Bottom sheet: sized by its content, up to 44 pt below the top. Drag the header down to close. */
-export function Sheet({ open, title, onClose, canClose, children }: Props) {
+export function Sheet(props: Props) {
+  return (
+    <PageTheme>
+      <SheetPanel {...props} />
+    </PageTheme>
+  );
+}
+
+function SheetPanel({ open, title, onClose, canClose, children }: Props) {
   const { c, still, gutter } = useTheme();
   const { height } = useWindowDimensions();
   const { bottom } = useSafeAreaInsets();

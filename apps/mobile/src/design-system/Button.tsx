@@ -25,13 +25,13 @@ export function Button({ label, onPress, kind = "primary", icon, disabled, busy,
   );
 }
 
-type IconButtonProps = { icon: IconName; label: string; onPress: () => void; color?: string; iconSize?: number; stroke?: number; expanded?: boolean };
+type IconButtonProps = { icon: IconName; label: string; onPress: () => void; color?: string; iconSize?: number; stroke?: number; expanded?: boolean; disabled?: boolean };
 /** 44 x 44, no visible box until pressed. */
-export function IconButton({ icon, label, onPress, color, iconSize, stroke, expanded }: IconButtonProps) {
+export function IconButton({ icon, label, onPress, color, iconSize, stroke, expanded, disabled }: IconButtonProps) {
   const { c } = useTheme();
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={expanded === undefined ? undefined : { expanded }} onPress={onPress}
-      style={({ pressed }) => ({ width: size.touch, height: size.touch, borderRadius: size.touch / 2, alignItems: "center", justifyContent: "center", backgroundColor: pressed ? c.mint : "transparent" })}>
+    <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={expanded === undefined && !disabled ? undefined : { expanded, disabled }} disabled={disabled} onPress={onPress}
+      style={({ pressed }) => ({ width: size.touch, height: size.touch, borderRadius: size.touch / 2, alignItems: "center", justifyContent: "center", backgroundColor: pressed ? c.mint : "transparent", opacity: disabled ? 0.35 : 1 })}>
       <Icon name={icon} size={iconSize} stroke={stroke} color={color ?? c.emerald} />
     </Pressable>
   );

@@ -143,6 +143,22 @@ export async function removeSalahPlannerTask(
   return day;
 }
 
+/** Puts a task under another prayer, or back where it was before it was removed. */
+export async function placeSalahPlannerTask(
+  slot: SalahSlotId,
+  task: SalahPlannerTask,
+  index?: number,
+  dateKey = localCalendarDayKey(),
+): Promise<SalahPlannerDay> {
+  const day = await readSalahPlannerDay(dateKey);
+  for (const id of SALAH_SLOT_ORDER) day.slots[id] = day.slots[id].filter((t) => t.id !== task.id);
+  const list = [...day.slots[slot]];
+  list.splice(index ?? list.length, 0, task);
+  day.slots[slot] = list;
+  await writeSalahPlannerDay(day);
+  return day;
+}
+
 export async function updateSalahPlannerReflection(
   reflection: string,
   dateKey = localCalendarDayKey(),

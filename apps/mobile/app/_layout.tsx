@@ -9,9 +9,8 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { useFonts } from "expo-font";
 
 import { MihrabLaunchGate } from "../src/components/MihrabLaunchGate";
+import { ToastHost } from "../src/components/ToastHost";
 import { OfflineRibbon } from "../src/components/OfflineRibbon";
-import { AppBackHeaderButton } from "../src/components/stack/AppBackHeaderButton";
-import { ComposeBackHeaderButton } from "../src/components/stack/ComposeBackHeaderButton";
 import { MobileMonitoringBootstrap } from "../src/components/MobileMonitoringBootstrap";
 import { PrayerEngineEffects } from "../src/components/PrayerEngineEffects";
 import { ProductLifecycleAnalytics } from "../src/components/ProductLifecycleAnalytics";
@@ -28,9 +27,6 @@ import {
 } from "../src/hooks/useMobileAppearance";
 import { ReadingSizeProvider, useReadingSize } from "../src/hooks/useReadingSize";
 import { ThemeProvider } from "../src/theme/ThemeProvider";
-import { emerald, stone } from "../src/theme";
-
-const headerSurface = stone;
 
 if (Platform.OS === "web") {
   enableLayoutAnimations(false);
@@ -82,16 +78,6 @@ function RootLayoutInner() {
               <Stack screenOptions={{ headerShown: false }}>
                 <Stack.Screen name="internal" options={{ headerShown: false }} />
                 <Stack.Screen name="onboarding" />
-                <Stack.Screen
-                  name="ramadan-prep"
-                  options={{
-                    headerShown: true,
-                    title: "Ramadan preparation",
-                    headerStyle: { backgroundColor: headerSurface },
-                    headerTintColor: emerald,
-                    headerLeft: () => <AppBackHeaderButton fallback="/(tabs)" />,
-                  }}
-                />
                 <Stack.Screen name="(tabs)" />
                 <Stack.Screen
                   name="settings"
@@ -109,68 +95,6 @@ function RootLayoutInner() {
                     contentStyle: { backgroundColor: "transparent" },
                   }}
                 />
-                <Stack.Screen
-                  name="login"
-                  options={{
-                    headerShown: true,
-                    title: "Sign in",
-                    headerStyle: { backgroundColor: headerSurface },
-                    headerTintColor: emerald,
-                    headerLeft: () => <AppBackHeaderButton fallback="/(tabs)" />,
-                  }}
-                />
-                <Stack.Screen
-                  name="compose/[mode]"
-                  options={{
-                    headerShown: true,
-                    title: "Compose",
-                    headerStyle: { backgroundColor: headerSurface },
-                    headerTintColor: emerald,
-                    headerLeft: () => <ComposeBackHeaderButton fallback="/new-sheet" />,
-                  }}
-                />
-                <Stack.Screen
-                  name="recording/session"
-                  options={{
-                    headerShown: true,
-                    title: "Khutbah",
-                    headerStyle: { backgroundColor: headerSurface },
-                    headerTintColor: emerald,
-                    headerLeft: () => (
-                      <AppBackHeaderButton fallback="/new-sheet" accessibilityLabel="Leave recording" />
-                    ),
-                  }}
-                />
-                <Stack.Screen
-                  name="recordings/index"
-                  options={{
-                    headerShown: true,
-                    title: "Recordings",
-                    headerStyle: { backgroundColor: headerSurface },
-                    headerTintColor: emerald,
-                    headerLeft: () => <AppBackHeaderButton fallback="/(tabs)/reflect" />,
-                  }}
-                />
-                <Stack.Screen
-                  name="recordings/[id]"
-                  options={{
-                    headerShown: true,
-                    title: "Recording",
-                    headerStyle: { backgroundColor: headerSurface },
-                    headerTintColor: emerald,
-                    headerLeft: () => <AppBackHeaderButton fallback="/recordings" />,
-                  }}
-                />
-                <Stack.Screen
-                  name="notes/[id]"
-                  options={{
-                    headerShown: true,
-                    title: "Reflection",
-                    headerStyle: { backgroundColor: headerSurface },
-                    headerTintColor: emerald,
-                    headerLeft: () => <AppBackHeaderButton fallback="/(tabs)/reflect" />,
-                  }}
-                />
                 <Stack.Screen name="quran" options={{ headerShown: false }} />
                 <Stack.Screen
                   name="plus"
@@ -179,27 +103,8 @@ function RootLayoutInner() {
                     presentation: "fullScreenModal",
                   }}
                 />
-                <Stack.Screen
-                  name="salah-planner"
-                  options={{
-                    headerShown: true,
-                    title: "Salah Planner",
-                    headerStyle: { backgroundColor: headerSurface },
-                    headerTintColor: emerald,
-                    headerLeft: () => <AppBackHeaderButton fallback="/(tabs)" />,
-                  }}
-                />
-                <Stack.Screen
-                  name="qibla"
-                  options={{
-                    headerShown: true,
-                    title: "Qibla compass",
-                    headerStyle: { backgroundColor: headerSurface },
-                    headerTintColor: emerald,
-                    headerLeft: () => <AppBackHeaderButton fallback="/(tabs)/prayer" />,
-                  }}
-                />
               </Stack>
+              <ToastHost />
               </MihrabLaunchGate>
             </QuranPlaybackProvider>
           </View>

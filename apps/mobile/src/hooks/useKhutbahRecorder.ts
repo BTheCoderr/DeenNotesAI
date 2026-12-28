@@ -64,6 +64,8 @@ export function useKhutbahRecorder(): {
   elapsedMs: number;
   level: number | null;
   permissionDenied: boolean;
+  /** The microphone was allowed but recording could not begin. */
+  startFailed: boolean;
   start: (background?: boolean) => Promise<void>;
   pause: () => Promise<void>;
   resume: () => Promise<void>;
@@ -79,6 +81,7 @@ export function useKhutbahRecorder(): {
   const [level, setLevel] = useState<number | null>(null);
   const [elapsedMs, setElapsedMs] = useState(0);
   const [permissionDenied, setPermissionDenied] = useState(false);
+  const [startFailed, setStartFailed] = useState(false);
 
   const supportsPauseResume = Platform.OS === "android";
 
@@ -143,6 +146,7 @@ export function useKhutbahRecorder(): {
     let attemptedAudioMode = false;
     let pending: AudioRecorder | null = null;
     setPermissionDenied(false);
+    setStartFailed(false);
     try {
       const perm = await requestRecordingPermissionsAsync();
       if (!mountedRef.current) return;
@@ -173,7 +177,7 @@ export function useKhutbahRecorder(): {
     } catch (err) {
       if (!mountedRef.current) return;
       captureAppIssue("khutbah_record_start", err);
-      Alert.alert("Could not start", "Microphone recording failed to start. Try again briefly.");
+      setStartFailed(true);
       await discard();
     } finally {
       if (pending) {
@@ -231,7 +235,7 @@ export function useKhutbahRecorder(): {
       captureAppIssue("khutbah_record_stop", err);
       Alert.alert(
         "Recording interrupted",
-        "The file could not be finalized. Keep this screen open and try a shorter capture.",
+        "The phone could not finish the file, so this recording was not kept.",
       );
       setPhase("idle");
       setElapsedMs(0);
@@ -248,6 +252,7 @@ export function useKhutbahRecorder(): {
     elapsedMs,
     level,
     permissionDenied,
+    startFailed,
     start,
     pause,
     resume,

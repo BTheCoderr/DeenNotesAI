@@ -1,6 +1,6 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { View } from "react-native";
 
 import { FALLBACK_MOBILE_RECITER_ID, fetchRecitations } from "../../api/quran";
@@ -13,24 +13,15 @@ import { Row, Section } from "../../design-system/Row";
 import { Sheet } from "../../design-system/Sheet";
 import { Text } from "../../design-system/Text";
 import { useMobileAppearanceControl } from "../../hooks/useMobileAppearance";
-import { usePremium } from "../../hooks/usePremium";
-import { usePremiumFeatureFlags } from "../../hooks/usePremiumFeatureFlags";
 import { useReadingSize } from "../../hooks/useReadingSize";
 import { hasAnalyticsConsent, setAnalyticsConsent } from "../../lib/analytics/analytics-consent";
 import { maybeLogRetentionDailyOpen } from "../../lib/analytics/retention-daily";
 import { readLearningMode, writeLearningMode } from "../../lib/learning-mode-storage";
-import {
-  readMobilePrayerLocationPrefs,
-  writeMobilePrayerLocationPrefs,
-} from "../../lib/mobile-prayer-prefs";
+import { usePrayerReminders } from "../../hooks/usePrayerReminders";
+import { PrayerOptions } from "../prayer/PrayerOptions";
 import { readMobileQuranPrefs, writeMobileQuranPrefs } from "../../lib/mobile-quran-prefs";
-import { bumpPrayerNotificationSchedule } from "../../lib/notifications/prayer-schedule-signal";
-import { isPrayerLocationConfigured } from "../../contracts/prayer-location";
-import { refreshStoredDeviceLocation } from "../../lib/prayer-location";
-import { CALCULATION_METHOD_OPTIONS } from "../../lib/prayer/prayer-methods";
 import { READING_SIZE_OPTIONS } from "../../lib/reading-size-storage";
 import { QURAN_PLAYBACK_RATES, formatPlaybackRate, type QuranPlaybackRate } from "../../lib/quran/quran-playback-policy";
-import { liveActivitySupport } from "../../lib/live-activity/runtime";
 import { readRecitersSnapshot, writeRecitersSnapshot } from "../../lib/reciters-snapshot-storage";
 import { isProductAnalyticsConfigured } from "../../lib/sentry/mobile";
 import { fetchMobileTranslations } from "../../lib/quran/translations";
@@ -322,110 +313,9 @@ function QuranQuickSettings() {
 }
 
 function PrayerQuickSettings({ onClose }: { onClose: () => void }) {
-  const router = useRouter();
-  const queryClient = useQueryClient();
-  const [method, setMethod] = useState(2);
-  const [useDevice, setUseDevice] = useState(false);
-  const [label, setLabel] = useState("No city saved yet");
-  const [busy, setBusy] = useState(false);
-
-  const reload = useCallback(() => {
-    void readMobilePrayerLocationPrefs().then((p) => {
-      if (!p) return;
-      setMethod(p.method);
-      setUseDevice(p.locationMode === "device");
-      setLabel(
-        [p.city, p.country].filter(Boolean).join(", ") ||
-          (isPrayerLocationConfigured(p) ? "Using your precise location" : "No city saved yet"),
-      );
-    });
-  }, []);
-
-  useEffect(() => {
-    reload();
-  }, [reload]);
-
-  async function refresh() {
-    await queryClient.invalidateQueries({ queryKey: ["prayer"] });
-    bumpPrayerNotificationSchedule();
-    reload();
-  }
-
-  return (
-    <View>
-      <Section title="Location" top={4}>
-        <Text variant="secondary">{label}</Text>
-        <Row
-          first
-          title="Choose a city"
-          sub="Prayer times use this saved place"
-          onPress={() => {
-            onClose();
-            router.push("/settings/location");
-          }}
-        />
-        <Row
-          kind="switch"
-          title="Use precise location"
-          value={useDevice}
-          disabled={busy}
-          onPress={() => {
-            setBusy(true);
-            void (async () => {
-              try {
-                if (!useDevice) await refreshStoredDeviceLocation();
-                else {
-                  await writeMobilePrayerLocationPrefs({
-                    locationMode: "manual",
-                    latitude: undefined,
-                    longitude: undefined,
-                  });
-                }
-                await refresh();
-              } finally {
-                setBusy(false);
-              }
-            })();
-          }}
-        />
-      </Section>
-      <Section title="Calculation method">
-        {CALCULATION_METHOD_OPTIONS.map((opt, index) => (
-          <Row
-            key={opt.id}
-            first={index === 0}
-            kind="choice"
-            title={opt.label}
-            selected={method === opt.id}
-            onPress={() => {
-              setMethod(opt.id);
-              void writeMobilePrayerLocationPrefs({ method: opt.id }).then(refresh);
-            }}
-          />
-        ))}
-      </Section>
-      <Section title="Prayer reminders">
-        <PrayerReminderToggles />
-      </Section>
-      <Section title="Hijri and Live Activities">
-        <Row first title="Hijri adjustments" sub="Calendar offset and Ramadan" onPress={() => { onClose(); router.push("/settings/hijri"); }} />
-        <Row title="Live Activities" sub={liveActivitySupport().explanation} onPress={() => { onClose(); router.push("/settings/notifications"); }} />
-      </Section>
-    </View>
-  );
+  return <PrayerOptions reminders={usePrayerReminders()} beforePlus={onClose} />;
 }
 
 function PrayerReminderToggles() {
-  const { openPaywall } = usePremium();
-  const { canUseAdvancedPrayerReminders } = usePremiumFeatureFlags();
-  const queryClient = useQueryClient();
-  return (
-    <PrayerReminderPrefs
-      advancedUnlocked={canUseAdvancedPrayerReminders}
-      onRequestAdvanced={() => openPaywall("advanced_prayer_reminders")}
-      onAfterChange={() => {
-        void queryClient.invalidateQueries({ queryKey: ["prayer"] });
-      }}
-    />
-  );
+  return <PrayerReminderPrefs reminders={usePrayerReminders()} />;
 }

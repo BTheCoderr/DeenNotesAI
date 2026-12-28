@@ -11,7 +11,7 @@ export async function searchCity(query: string): Promise<PrayerCity[]> {
     const city = address?.city ?? address?.subregion ?? address?.name;
     if (!address || !city || !address.country) continue;
     if (out.some((row) => row.city === city && row.country === address.country)) continue;
-    out.push({ city, country: address.country, region: address.region ?? undefined, timeZone: address.timezone ?? undefined });
+    out.push({ city, country: address.country, region: address.region ?? undefined, timeZone: address.timezone ?? undefined, latitude: place.latitude, longitude: place.longitude });
   }
   return out;
 }
