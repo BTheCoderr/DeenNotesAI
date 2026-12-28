@@ -1,5 +1,7 @@
 # DeenNotes mobile — screen audit (Mihrab v1.1)
 
+> Superseded on 2026-12-28 by `mihrab-v1.1-completion-matrix.md`. Kept as the record of the earlier pass.
+
 Branch: `redesign/deennotes-v1.1`. Audited: 2025-12-28 (final consistency pass).
 
 Legend:

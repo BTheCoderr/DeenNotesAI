@@ -4,6 +4,8 @@ Branch: `redesign/deennotes-v1.1`
 Updated: 2026-12-28  
 Status key: `[ ]` Pending · `[~]` In progress · `[x]` Implemented and verified · `[P]` Partially implemented · `[N]` Requires native verification · `[B]` Blocked
 
+> Update, 2026-12-28: the quick settings sheets, settings search and shortcuts, the setup checklist and adaptive personalization (phases 2 to 4) were removed for the simpler eight-row Settings. Current state: `mihrab-v1.1-completion-matrix.md`.
+
 This tracker inventories the V1.1 master task and the later stabilization audit. Earlier navigation and settings work on the same branch was preserved.
 
 ## Inspection notes

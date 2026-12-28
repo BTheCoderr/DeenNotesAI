@@ -15,23 +15,21 @@ Do not treat a simulator or Expo Go pass as production evidence.
 
 - [ ] Reflect, Today, Create, Quran, and Prayer are the only bottom items.
 - [ ] Create opens the creation sheet and does not become a selected tab.
-- [ ] The settings gear on Reflect, Today, Quran, and Prayer opens the matching quick settings sheet.
-- [ ] Settings shows the title and a persistent Done action.
-- [ ] Done returns to the originating screen.
+- [ ] The settings gear on Reflect, Today, Quran, and Prayer opens Settings.
+- [ ] Settings shows the title and a Close button.
+- [ ] Close returns to the originating screen.
 - [ ] A settings deep link with no history returns to Today.
 - [ ] Prayer and Quran keep the last selected segment after leaving the tab.
 - [ ] Unsaved compose text is still present after leaving and returning.
 - [ ] Every secondary screen has Back, Close, or Done.
 - [ ] The floating blue gear, if visible, is Expo Go tooling rather than a second app settings control.
 
-## Quick settings and Settings
+## Settings
 
-- [ ] Today, Reflect, Quran, and Prayer sheets show the requested groups.
-- [ ] Changing reciter, appearance, or calculation method updates the rest of the app immediately.
-- [ ] Search finds aliases such as “reciter”, “lock screen”, and “reset”.
-- [ ] Recent shortcuts show at most three items.
-- [ ] Reset personalization restores Today defaults for the current account only.
-- [ ] Guest and signed-in accounts do not share new personalization or dashboard keys.
+- [ ] The gear on all four tabs opens Settings over the page you were on.
+- [ ] Close returns to that page from any depth. Swiping down does the same.
+- [ ] Changing reciter, appearance or calculation method updates the rest of the app immediately.
+- [ ] After signing in, Account offers to bring in earlier notes and recordings, and none are lost.
 
 ## Today and Ramadan
 
@@ -48,7 +46,7 @@ Do not treat a simulator or Expo Go pass as production evidence.
 ## Live Activities
 
 - [ ] Expo Go explains that Lock Screen countdowns need the iPhone app.
-- [ ] On a development build, Settings → Notifications and Live Activities defaults all countdowns off.
+- [ ] On a development build, Settings, Times and reminders, defaults all countdowns off.
 - [ ] Start is refused when the target is more than eight hours away or already passed.
 - [ ] A second start does not create a duplicate activity.
 - [ ] Lock Screen and Dynamic Island show the Mihrab mark, native countdown, and local time.
@@ -90,10 +88,10 @@ Test 375×667, 390×844, 393×852, and 430×932.
 
 - [ ] Light and dark mode.
 - [ ] Dynamic Type.
-- [ ] VoiceOver labels on gear, Done, Back, and countdown actions.
+- [ ] VoiceOver labels on gear, Close, Back, and countdown actions.
 - [ ] Reduce Motion.
 - [ ] Arabic diacritics are not clipped.
-- [ ] Safe areas and keyboard avoidance on compose and settings search.
+- [ ] Safe areas and keyboard avoidance on compose and city search.
 - [ ] Content is not hidden under the tab bar.
 
 ## Analytics
