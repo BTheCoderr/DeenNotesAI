@@ -38,7 +38,7 @@ export async function postGenerateNote(
         ? data.error
         : "Could not generate your reflection.";
     if (data && typeof data === "object" && "code" in data &&
-        typeof data.code === "string" && ["AI_QUOTA","AI_BUDGET","AI_BUSY","AI_UNAVAILABLE","SAVE_UNCONFIRMED","AI_INPUT"].includes(data.code)) {
+        typeof data.code === "string" && ["AI_QUOTA","AI_BUDGET","AI_BUSY","AI_UNAVAILABLE","AI_SUBSCRIPTION_VERIFY","SAVE_UNCONFIRMED","AI_INPUT"].includes(data.code)) {
       throw new GenerationError(data.code, msg);
     }
     throw new Error(msg);

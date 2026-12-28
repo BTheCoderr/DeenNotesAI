@@ -1,7 +1,7 @@
 import "server-only";
 import { createClient } from "@supabase/supabase-js";
 import { getSupabaseBrowserConfig, getSupabaseServiceRoleKey } from "@/lib/supabase/env";
-import { dailyCap, subscriptionAccess } from "./usage-policy";
+import { dailyCap, subscriptionAccessDetail } from "./usage-policy";
 
 export async function reserveGeneration(userId: string) {
   const cap = dailyCap(process.env.AI_DAILY_REQUEST_CAP);
@@ -13,10 +13,18 @@ export async function reserveGeneration(userId: string) {
     redirect: "error", cache: "no-store", signal: AbortSignal.timeout(6000),
   });
   if (!response.ok) throw new Error("Subscription unavailable");
-  const access = subscriptionAccess(await response.json(),
+  const detail = subscriptionAccessDetail(
+    await response.json(),
     process.env.REVENUECAT_PREMIUM_ENTITLEMENT?.trim() || "DeenNotes AI Pro",
-    Date.now(), process.env.REVENUECAT_ALLOW_SANDBOX === "true" && ["deploy-preview", "branch-deploy", "dev"].includes(process.env.CONTEXT ?? ""));
-  if (access === "unknown") throw new Error("Subscription unavailable");
+    Date.now(),
+    process.env.REVENUECAT_ALLOW_SANDBOX === "true" &&
+      ["deploy-preview", "branch-deploy", "dev"].includes(process.env.CONTEXT ?? ""),
+  );
+  if (detail.access === "unknown") {
+    if (detail.reason === "sandbox") throw new Error("Subscription sandbox");
+    throw new Error("Subscription unavailable");
+  }
+  const access = detail.access;
   const admin = createClient(getSupabaseBrowserConfig().url, role, {
     auth: { persistSession: false, autoRefreshToken: false },
   });

@@ -81,3 +81,8 @@ export async function appendLocalReflection(
   await writeReflectionLibrary([row, ...list.filter((x) => x.id !== row.id)].sort(sortByDateDesc));
   return row;
 }
+
+export async function removeLocalReflection(id: string): Promise<void> {
+  const list = await readReflectionLibrary();
+  await writeReflectionLibrary(list.filter((row) => row.id !== id));
+}

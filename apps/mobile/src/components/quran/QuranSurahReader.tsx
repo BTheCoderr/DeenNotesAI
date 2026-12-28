@@ -3,6 +3,7 @@ import { localVerseKey } from "@shared/ayah-note";
 import { useMobileSession } from "../../hooks/useMobileSession";
 import { useFocusEffect } from "expo-router";
 import { isLoaded } from "expo-font";
+import { AyahShareSheet } from "../mihrab/AyahShareSheet";
 import { AyahReflectionSheet } from "./AyahReflectionSheet";
 import { useNavigation, useRouter } from "expo-router";
 import {
@@ -14,18 +15,25 @@ import {
   useState,
 } from "react";
 import {
-  Animated,
+  Alert,
   NativeScrollEvent,
   NativeSyntheticEvent,
   Pressable,
   FlatList,
-  StyleSheet,
-  Text,
+  Share,
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { shareableAyah } from "@shared/ayah-share";
 
 import type { Chapter, ChapterVersesResponse, VerseDto } from "../../api/types";
+import { Button } from "../../design-system/Button";
+import { HeaderBar } from "../../design-system/Chrome";
+import { AyahBlock, type AyahAction, type AyahContent } from "../../design-system/Quran";
+import { ErrorNote, Skeleton, StateMessage } from "../../design-system/Status";
+import { ArabicText, Text } from "../../design-system/Text";
+import { useTheme } from "../../theme/ThemeProvider";
+import { apiUrl } from "../../lib/apiBase";
 import { useQuranPlayback } from "../../context/QuranPlaybackContext";
 import { estimateJuz } from "../../lib/quran/juz-meta";
 import { cacheVerseAudioIfNeeded, prefetchAyahWindow } from "../../lib/quran/audio-cache";
@@ -42,20 +50,6 @@ import {
   removeQuranBookmarkForAyah,
 } from "../../services/quranReadingService";
 import type { QuranReadingModeId } from "../../types/quran-reading";
-import { CalmPulseBlock } from "../skeleton/CalmSkeleton";
-import {
-  border,
-  bronze,
-  cardBg,
-  emerald,
-  fontSerifHeading,
-  fontSizes,
-  ink,
-  muted,
-  radii,
-  spacing,
-  stone,
-} from "../../theme";
 
 type Props = {
   chapterId: number;
@@ -101,6 +95,14 @@ export function QuranSurahReader({
   const userScrolled = useRef(false);
   const restored = useRef(false);
   const [selectedVerse, setSelectedVerse] = useState<VerseDto | null>(null);
+  const [sharePreview, setSharePreview] = useState<null | {
+    ayah: AyahContent;
+    surahName: string;
+    message: string;
+  }>(null);
+  const [sheetStudy, setSheetStudy] = useState(false);
+  const [expandedVerseKey, setExpandedVerseKey] = useState<string | null>(null);
+  const { c, gutter } = useTheme();
   const session = useMobileSession();
   const owner = session.session?.user.id ?? null;
   const [noted, setNoted] = useState<{ owner: string | null; verses: Set<number> } | null>(null);
@@ -118,15 +120,22 @@ export function QuranSurahReader({
     }).catch(() => { if (active) setNoted(null); });
     return () => { active = false; };
   }, [session.ready, owner, chapterId, selectedVerse]));
-  const hideTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const headerOpacity = useRef(new Animated.Value(1)).current;
-
   const [prefs, setPrefs] = useState<QuranPreferenceContract | null>(null);
   const [translationsRevealed, setTranslationsRevealed] = useState(true);
   const [downloadBusy, setDownloadBusy] = useState(false);
   const [showImlaei, setShowImlaei] = useState(false);
   const [bookmarkKeys, setBookmarkKeys] = useState<ReadonlySet<string>>(() => new Set());
-  const { playVerse, reciterIdEffective } = useQuranPlayback();
+  const {
+    playVerse,
+    pause,
+    resume,
+    playing,
+    busy: playbackBusy,
+    current,
+    reciterIdEffective,
+    hasActiveMiniStrip,
+  } = useQuranPlayback();
+  const lastScrolledPlaybackAyah = useRef<number | null>(null);
 
   useEffect(() => {
     void readMobileQuranPrefs().then(setPrefs);
@@ -200,7 +209,7 @@ export function QuranSurahReader({
   const positionTarget = useCallback(() => {
     const index = target.current;
     if (index === null || !scrollRef.current) return;
-    scrollRef.current.scrollToIndex({ index, animated: false, viewOffset: spacing.sm });
+    scrollRef.current.scrollToIndex({ index, animated: false, viewOffset: 8 });
   }, []);
 
   const jumpToSaved = useCallback((explicit = false) => {
@@ -214,6 +223,25 @@ export function QuranSurahReader({
     positionTarget();
   }, [initialResumeAyah, resumeAyah, versesView, cancelJump, positionTarget]);
 
+  useEffect(() => {
+    if (!current || current.surahId !== chapterId) return;
+    const ayah = current.ayah;
+    if (lastScrolledPlaybackAyah.current === ayah) return;
+    lastScrolledPlaybackAyah.current = ayah;
+    const index = versesView.findIndex((v) => v.verseNumber === ayah);
+    if (index < 0 || !scrollRef.current) return;
+    cancelJump();
+    target.current = index;
+    requestAnimationFrame(() => {
+      scrollRef.current?.scrollToIndex({
+        index,
+        animated: true,
+        viewPosition: 0.25,
+      });
+    });
+    setExpandedVerseKey(`${chapterId}:${ayah}`);
+  }, [cancelJump, chapterId, current, versesView]);
+
   useEffect(() => () => cancelJump(), [cancelJump]);
   useEffect(() => {
     const frame = requestAnimationFrame(() => jumpToSaved());
@@ -222,32 +250,7 @@ export function QuranSurahReader({
 
   const verseCount = verseCountFull;
 
-  const resetHeaderHide = useCallback(() => {
-    headerOpacity.setValue(1);
-    if (hideTimerRef.current) clearTimeout(hideTimerRef.current);
-    if (!immersive) return;
-    hideTimerRef.current = setTimeout(() => {
-      Animated.timing(headerOpacity, {
-        toValue: 0.2,
-        duration: 400,
-        useNativeDriver: true,
-      }).start();
-    }, 2600);
-  }, [headerOpacity, immersive]);
-
-  useEffect(() => {
-    resetHeaderHide();
-    return () => {
-      if (hideTimerRef.current) clearTimeout(hideTimerRef.current);
-    };
-  }, [resetHeaderHide]);
-
-  const onScroll = useCallback(
-    (_e: NativeSyntheticEvent<NativeScrollEvent>) => {
-      resetHeaderHide();
-    },
-    [resetHeaderHide],
-  );
+  const onScroll = useCallback((_e: NativeSyntheticEvent<NativeScrollEvent>) => {}, []);
 
   useEffect(() => {
     if (!offlineAudioUnlocked || !chapterId || !effectivePayload?.verses?.length || !prefs) return;
@@ -301,15 +304,197 @@ export function QuranSurahReader({
     [versesView],
   );
 
+  const verseToContent = useCallback((v: VerseDto): AyahContent => {
+    const tr = v.translations[0];
+    return {
+      verseKey: `${chapterId}:${v.verseNumber}`,
+      arabic: v.textUthmani,
+      translation: tr?.text?.trim() ?? "",
+      source: tr?.resourceName?.trim() || "Translation",
+      transliteration: v.textImlaei ?? undefined,
+    };
+  }, [chapterId]);
+
+  const persistReadingSpot = useCallback(
+    (ayah: number) => {
+      void writeContinueReading({ surahId: chapterId, ayah });
+      void recordReadingPosition(chapterId, ayah, estimateJuz(chapterId, ayah));
+    },
+    [chapterId],
+  );
+
+  const toggleBookmark = useCallback(
+    async (ayah: number) => {
+      const k = ayahKey(chapterId, ayah);
+      if (bookmarkKeys.has(k)) {
+        await removeQuranBookmarkForAyah(chapterId, ayah);
+        setBookmarkKeys((prev) => {
+          const n = new Set(prev);
+          n.delete(k);
+          return n;
+        });
+        return;
+      }
+      await addQuranBookmark(chapterId, ayah);
+      setBookmarkKeys((prev) => new Set(prev).add(k));
+    },
+    [bookmarkKeys, chapterId],
+  );
+
+  const onAyahAction = useCallback(
+    (verseKey: string, action: AyahAction) => {
+      const ayah = Number(verseKey.split(":")[1]);
+      const v = versesView.find((row) => row.verseNumber === ayah);
+      if (!v) return;
+      persistReadingSpot(ayah);
+      if (action === "reflect") {
+        setSheetStudy(false);
+        setSelectedVerse(v);
+        return;
+      }
+      if (action === "tafsir") {
+        setSheetStudy(true);
+        setSelectedVerse(v);
+        return;
+      }
+      if (action === "bookmark") {
+        void toggleBookmark(ayah);
+        return;
+      }
+      if (action === "listen") {
+        const active =
+          current?.surahId === chapterId && current.ayah === ayah;
+        if (active && playing) void pause();
+        else if (active) void resume();
+        else if (!playbackBusy) {
+          lastScrolledPlaybackAyah.current = null;
+          void playVerse({
+            surahId: chapterId,
+            ayah,
+            verseCount,
+            reciterId: reciter,
+            chapterTitle: chapterMeta?.nameSimple,
+          });
+        }
+        return;
+      }
+      if (action === "share") {
+        void (async () => {
+          try {
+            const response = await fetch(
+              apiUrl(
+                "/api/quran/verse/" +
+                  encodeURIComponent(`${chapterId}:${ayah}`) +
+                  "?translations=20",
+              ),
+            );
+            if (!response.ok) throw new Error("unavailable");
+            const card = shareableAyah(chapterId, ayah, await response.json());
+            const content = verseToContent(v);
+            const message =
+              card?.message ??
+              [content.arabic, content.translation, `Quran ${verseKey} · ${content.source}`]
+                .filter(Boolean)
+                .join("\n\n");
+            setSharePreview({
+              ayah: content,
+              surahName: chapterMeta?.nameSimple ?? `Surah ${chapterId}`,
+              message,
+            });
+          } catch {
+            Alert.alert("Could not share", "Try again when you have a calm connection.");
+          }
+        })();
+      }
+    },
+    [
+      chapterId,
+      chapterMeta?.nameSimple,
+      current,
+      pause,
+      playbackBusy,
+      persistReadingSpot,
+      playVerse,
+      playing,
+      reciter,
+      resume,
+      toggleBookmark,
+      verseCount,
+      verseToContent,
+      versesView,
+    ],
+  );
+
+  const renderVerseRow = useCallback(
+    ({ item: v, index }: { item: VerseDto; index: number }) => {
+      const key = `${chapterId}:${v.verseNumber}`;
+      const bookmarked = bookmarkKeys.has(ayahKey(chapterId, v.verseNumber));
+      const hasNote = Boolean(noted && noted.owner === owner && noted.verses.has(v.verseNumber));
+      const isActive =
+        current?.surahId === chapterId && current.ayah === v.verseNumber;
+      const isPlaying = isActive && playing;
+      return (
+        <View>
+          <AyahBlock
+            ayah={verseToContent(v)}
+            selected={expandedVerseKey === key}
+            active={isActive}
+            playing={isPlaying}
+            bookmarked={bookmarked}
+            hasNote={hasNote}
+            showTransliteration={showImlaei}
+            showTranslation={!immersive || translationsRevealed}
+            onToggle={(verseKey) => {
+              const ayah = Number(verseKey.split(":")[1]);
+              persistReadingSpot(ayah);
+              setExpandedVerseKey((prev) => (prev === verseKey ? null : verseKey));
+            }}
+            onAction={onAyahAction}
+            onOpenNote={(verseKey) => {
+              const ayah = Number(verseKey.split(":")[1]);
+              const row = versesView.find((x) => x.verseNumber === ayah);
+              if (!row) return;
+              setSheetStudy(false);
+              setSelectedVerse(row);
+            }}
+          />
+          {index < versesView.length - 1 && immersive ? <View style={{ height: 16 }} /> : null}
+        </View>
+      );
+    },
+    [
+      bookmarkKeys,
+      chapterId,
+      current,
+      expandedVerseKey,
+      immersive,
+      noted,
+      onAyahAction,
+      owner,
+      persistReadingSpot,
+      playing,
+      showImlaei,
+      translationsRevealed,
+      verseToContent,
+      versesView.length,
+    ],
+  );
+
+  const edges = immersive ? (["top", "left", "right"] as const) : (["bottom", "left", "right"] as const);
+  const surahTitle = chapterMeta?.nameSimple ?? `Surah ${chapterId}`;
+
   if (!effectivePayload?.verses?.length) {
     if (versesPending) {
       return (
-        <SafeAreaView style={styles.safe} edges={immersive ? ["top", "left", "right"] : ["bottom", "left", "right"]}>
-          <View style={styles.pad}>
-            <Text style={styles.h1}>{chapterMeta?.nameSimple ?? `Surah ${chapterId}`}</Text>
-            <CalmPulseBlock height={72} accessibilityLabel="Verses assembling" style={{ marginTop: spacing.xl }} />
-            <CalmPulseBlock height={14} style={{ width: "52%", marginTop: spacing.sm }} />
-            <Text style={[styles.bodyMuted, { marginTop: spacing.md }]}>Unfolding verses thoughtfully…</Text>
+        <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }} edges={edges}>
+          <View style={{ paddingHorizontal: gutter, paddingTop: 12 }}>
+            {immersive ? <HeaderBar title={surahTitle} onBack={() => safeBack(router, navigation, "/(tabs)/quran")} /> : null}
+            <Text variant="title">{surahTitle}</Text>
+            <View style={{ marginTop: 24, gap: 10 }}>
+              <Skeleton height={72} />
+              <Skeleton height={14} width="52%" />
+            </View>
+            <Text variant="secondary" style={{ marginTop: 16 }}>Unfolding verses thoughtfully…</Text>
           </View>
         </SafeAreaView>
       );
@@ -318,17 +503,19 @@ export function QuranSurahReader({
     const calmOffline = versesHadError && !hadCachedVersesFile;
 
     return (
-      <SafeAreaView style={styles.safe} edges={immersive ? ["top", "left", "right"] : ["bottom", "left", "right"]}>
-        <View style={styles.pad}>
-          <Text style={styles.h1}>{chapterMeta?.nameSimple ?? `Surah ${chapterId}`}</Text>
-          <Text style={styles.bodyMuted}>
-            {calmOffline
-              ? "This surah isn’t saved on your phone yet — open once when you have calm connection, and we will keep a reverent offline copy nearby."
-              : "No verses to show yet."}
-          </Text>
-          <Pressable accessibilityRole="button" onPress={() => safeBack(router, navigation, "/(tabs)/quran")} style={styles.back}>
-            <Text style={styles.backTxt}>Back to list</Text>
-          </Pressable>
+      <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }} edges={edges}>
+        <View style={{ paddingHorizontal: gutter }}>
+          {immersive ? <HeaderBar title={surahTitle} onBack={() => safeBack(router, navigation, "/(tabs)/quran")} /> : null}
+          <StateMessage
+            title={calmOffline ? "Not saved offline yet" : "No verses yet"}
+            body={
+              calmOffline
+                ? "Open once when you have a calm connection — we keep a reverent copy on this device."
+                : "This surah has nothing to show right now."
+            }
+            action="Back to list"
+            onAction={() => safeBack(router, navigation, "/(tabs)/quran")}
+          />
         </View>
       </SafeAreaView>
     );
@@ -336,124 +523,28 @@ export function QuranSurahReader({
 
   if (!versesView.length) {
     return (
-      <SafeAreaView style={styles.safe} edges={immersive ? ["top", "left", "right"] : ["bottom", "left", "right"]}>
-        <View style={styles.pad}>
-          <Text style={styles.h1}>{chapterMeta?.nameSimple ?? `Surah ${chapterId}`}</Text>
-          <Text style={styles.bodyMuted}>
-            Nothing in this reading window overlaps this surah — widen your ayah range or pick another chapter.
-          </Text>
-          <Pressable accessibilityRole="button" onPress={() => safeBack(router, navigation, "/quran/reading")} style={styles.back}>
-            <Text style={styles.backTxt}>Reading hub</Text>
-          </Pressable>
+      <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }} edges={edges}>
+        <View style={{ paddingHorizontal: gutter }}>
+          <StateMessage
+            title="Empty reading window"
+            body="Widen your ayah range or pick another chapter."
+            action="Reading hub"
+            onAction={() => safeBack(router, navigation, "/quran/reading")}
+          />
         </View>
       </SafeAreaView>
     );
   }
 
-  const renderVerse = (v: VerseDto, index: number) => (
-    <View key={v.verseKey}>
-      <View style={immersive ? styles.verseCardMinimal : styles.verseCard}>
-      <Pressable accessibilityRole="button" accessibilityHint="Save this reading position"
-        onPress={() => {
-          void writeContinueReading({ surahId: chapterId, ayah: v.verseNumber });
-          void recordReadingPosition(
-            chapterId,
-            v.verseNumber,
-            estimateJuz(chapterId, v.verseNumber),
-          );
-          void Animated.spring(headerOpacity, { toValue: 1, useNativeDriver: true }).start();
-        }}
-        style={({ pressed }) => [
-          pressed && { opacity: 0.96 },
-        ]}
-      >
-        <Text style={immersive ? styles.ayahNumDim : styles.ayahNum}>
-          {chapterId}:{v.verseNumber}
-        </Text>
-        <Text
-          accessibilityLanguage="ar"
-          style={[styles.uth, immersive ? styles.uthImmersive : null, styles.arabicWrap, isLoaded("AmiriQuran") && { fontFamily: "AmiriQuran" }]}
-          maxFontSizeMultiplier={immersive ? 1.35 : undefined}
-        >
-          {v.textUthmani}
-        </Text>
-        {showImlaei && v.textImlaei ? (
-          <Text style={styles.imlaei}>{v.textImlaei}</Text>
-        ) : null}
-        <View style={{ opacity: translationsRevealed ? 1 : immersive ? 0.22 : 1 }}>
-          {v.translations[0]?.text ? (
-            <Text
-              style={immersive ? styles.transImmersive : styles.trans}
-            >
-              {v.translations[0].text}
-            </Text>
-          ) : (
-            <Text style={styles.transMuted}>
-              Translation follows your server defaults; tune language in Quran settings.
-            </Text>
-          )}
-        </View>
-      </Pressable>
-        <View style={styles.rowActions}>
-          <Pressable accessibilityRole="button"
-            style={styles.secondaryAyah}
-            onPress={() => setSelectedVerse(v)}
-          >
-            <Text style={styles.secondaryAyahTxt}>{noted && noted.owner === owner && noted.verses.has(v.verseNumber) ? "View my note" : "Reflect on this"}</Text>
-          </Pressable>
-          <Pressable accessibilityRole="button"
-            style={[
-              styles.secondaryAyah,
-              bookmarkKeys.has(ayahKey(chapterId, v.verseNumber)) && styles.secondaryAyahOn,
-            ]}
-            onPress={() =>
-              void (async () => {
-                const k = ayahKey(chapterId, v.verseNumber);
-                if (bookmarkKeys.has(k)) {
-                  await removeQuranBookmarkForAyah(chapterId, v.verseNumber);
-                  setBookmarkKeys((prev) => {
-                    const n = new Set(prev);
-                    n.delete(k);
-                    return n;
-                  });
-                  return;
-                }
-                await addQuranBookmark(chapterId, v.verseNumber);
-                setBookmarkKeys((prev) => new Set(prev).add(k));
-              })()
-            }
-          >
-            <Text style={styles.secondaryAyahTxt}>
-              {bookmarkKeys.has(ayahKey(chapterId, v.verseNumber)) ? "Saved" : "Bookmark"}
-            </Text>
-          </Pressable>
-          <Pressable accessibilityRole="button"
-            style={styles.playAyah}
-            onPress={() =>
-              void playVerse({
-                surahId: chapterId,
-                ayah: v.verseNumber,
-                verseCount,
-                reciterId: reciter,
-                chapterTitle: chapterMeta?.nameSimple,
-              })
-            }
-          >
-            <Text style={styles.playAyahTxt}>Listen</Text>
-          </Pressable>
-        </View>
-      </View>
-      {index < versesView.length - 1 && immersive ? <View style={styles.verseSpacer} /> : null}
-    </View>
-  );
+  const translationSource = versesView[0]?.translations[0]?.resourceName?.trim();
 
   return (
-    <SafeAreaView style={styles.safe} edges={immersive ? ["top", "left", "right"] : ["bottom", "left", "right"]}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }} edges={edges}>
       <FlatList<VerseDto>
         ref={scrollRef}
         data={versesView}
         keyExtractor={verse => verse.verseKey}
-        renderItem={({ item, index }) => renderVerse(item, index)}
+        renderItem={renderVerseRow}
         initialNumToRender={6}
         maxToRenderPerBatch={6}
         windowSize={7}
@@ -465,285 +556,142 @@ export function QuranSurahReader({
           retryTimer.current = setTimeout(positionTarget, 140 * attempts.current);
         }}
         onScrollBeginDrag={() => { userScrolled.current = true; cancelJump(); }}
-        contentContainerStyle={[
-          styles.pad,
-          immersive && { paddingTop: spacing.lg, paddingHorizontal: spacing.lg + 4 },
-          { paddingBottom: 160 },
-        ]}
+        contentContainerStyle={{
+          paddingHorizontal: gutter,
+          paddingTop: immersive ? 8 : 4,
+          paddingBottom: hasActiveMiniStrip ? 196 : 160,
+        }}
         showsVerticalScrollIndicator={false}
         onScroll={onScroll}
         scrollEventThrottle={32}
         ListHeaderComponent={(
-          <View style={{ gap: spacing.md }}>
-        <Animated.View style={{ opacity: headerOpacity }}>
-          {immersive ? <View style={styles.headerRow}>
-            <Pressable accessibilityRole="button" onPress={() => safeBack(router, navigation, "/(tabs)/quran")} style={styles.backGhost}>
-              <Text style={styles.backGhostTxt}>← Back</Text>
-            </Pressable>
-              <Pressable accessibilityRole="button" style={{ minHeight: 44, justifyContent: "center" }} onPress={() => setTranslationsRevealed((t) => !t)}>
-                <Text style={styles.toggleHint}>{translationsRevealed ? "Calm Arabic" : "Show translation"}</Text>
-              </Pressable>
-          </View> : null}
-          <Text style={immersive ? styles.h1Immersive : styles.h1}>
-            {chapterMeta?.nameSimple ?? `Surah ${chapterId}`}
-          </Text>
-          {chapterMeta?.translatedName ? (
-            <Text style={styles.sub}>{chapterMeta.translatedName}</Text>
-          ) : null}
-          <Text style={immersive ? styles.arImmersive : styles.ar}>{chapterMeta?.nameArabic}</Text>
-          {readingModeLabel ? <Text style={styles.modeBadge}>{readingModeLabel}</Text> : null}
-          {approxJuz != null ? (
-            <Text style={styles.juzHint}>Approx. Juz {approxJuz}</Text>
-          ) : null}
-          {initialResumeAyah != null && resumeAyah != null && resumeAyah !== versesView[0]?.verseNumber ? (
-            <Pressable accessibilityRole="button" style={styles.imlToggle} onPress={() => jumpToSaved(true)}>
-              <Text style={styles.imlToggleTxt}>Return to ayah {resumeAyah}</Text>
-            </Pressable>
-          ) : null}
-          {hasAnyImlaei ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Toggle optional Arabic transcription"
-              onPress={() => setShowImlaei((x) => !x)}
-              style={styles.imlToggle}
-            >
-              <Text style={styles.imlToggleTxt}>
-                {showImlaei ? "Hide simple Arabic" : "Show simple Arabic"}
+          <View style={{ gap: 14, marginBottom: 8 }}>
+            {immersive ? (
+              <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+                <Button
+                  kind="text"
+                  label="Back"
+                  onPress={() => safeBack(router, navigation, "/(tabs)/quran")}
+                  style={{ alignSelf: "flex-start" }}
+                />
+                <Pressable
+                  accessibilityRole="button"
+                  style={{ minHeight: 44, justifyContent: "center", paddingHorizontal: 8 }}
+                  onPress={() => router.push("/quran/settings")}
+                >
+                  <Text tone="emerald" style={{ fontWeight: "700", fontSize: 21 }}>Aa</Text>
+                </Pressable>
+              </View>
+            ) : null}
+            {chapterMeta?.nameArabic ? (
+              <ArabicText scaled={false} size={28} center>
+                {chapterMeta.nameArabic}
+              </ArabicText>
+            ) : null}
+            <Text variant="subheading" center>
+              {chapterMeta?.translatedName ?? surahTitle}
+            </Text>
+            <Text variant="small" center>
+              {chapterMeta?.revelationPlace ? `${chapterMeta.revelationPlace}, ` : ""}
+              {verseCount} ayahs
+              {approxJuz != null ? ` · approx. Juz ${approxJuz}` : ""}
+            </Text>
+            {translationSource ? (
+              <Text variant="small" center>
+                Translation: {translationSource}
               </Text>
-            </Pressable>
-          ) : null}
-        </Animated.View>
-
-        <View style={styles.toolRow}>
-          <Pressable accessibilityRole="button"
-            style={[styles.toolBtn, downloadBusy && { opacity: 0.6 }]}
-            onPress={() => void onDownloadSurahAudio()}
-            disabled={downloadBusy}
-          >
-            <Text style={styles.toolBtnTxt}>
+            ) : null}
+            {readingModeLabel ? (
+              <Text variant="small" tone="emerald" center style={{ fontWeight: "600" }}>
+                {readingModeLabel}
+              </Text>
+            ) : null}
+            {immersive ? (
+              <Button
+                kind="quiet"
+                label={translationsRevealed ? "Calm Arabic" : "Show translation"}
+                onPress={() => setTranslationsRevealed((t) => !t)}
+              />
+            ) : null}
+            {initialResumeAyah != null && resumeAyah != null && resumeAyah !== versesView[0]?.verseNumber ? (
+              <Button kind="quiet" label={`Return to ayah ${resumeAyah}`} onPress={() => jumpToSaved(true)} />
+            ) : null}
+            {hasAnyImlaei ? (
+              <Button
+                kind="text"
+                label={showImlaei ? "Hide simple Arabic" : "Show simple Arabic"}
+                onPress={() => setShowImlaei((x) => !x)}
+              />
+            ) : null}
+            <Button
+              kind="quiet"
+              busy={downloadBusy}
+              label={
+                offlineAudioUnlocked
+                  ? downloadBusy
+                    ? "Preparing audio…"
+                    : "Save surah audio"
+                  : "Save surah audio (Plus)"
+              }
+              onPress={() => void onDownloadSurahAudio()}
+            />
+            <Text variant="small" center>
               {offlineAudioUnlocked
-                ? downloadBusy
-                  ? "Preparing audio…"
-                  : "Save surah audio"
-                : "Save surah audio (Plus)"}
+                ? "Audio caches on this device for steadier listening — nothing uploads unless you share."
+                : "Offline surah audio bundles are part of DeenNotes Plus. Streaming stays free."}
             </Text>
-          </Pressable>
-          <Text style={styles.toolRowHelper}>
-            {offlineAudioUnlocked
-              ? "Keeps listening ready on this phone when data is steadier — nothing leaves the device unless you share it later."
-              : "Offline verse bundles unlock with DeenNotes Plus — listening while online stays open."}
-          </Text>
-          {wifiOnly ? <Text style={styles.wifiNote}>Wi‑Fi only downloads are on in settings.</Text> : null}
-        </View>
-
-          {showOfflineRibbon ? (
-            <Text style={styles.offlineRibbon}>
-              {versesHadError
-                ? "Offline copy from this device — tune language when you are back online."
-                : "Updating… meanwhile here is what we kept on this phone."}
-            </Text>
-          ) : null}
+            {wifiOnly ? <Text variant="small" center>Wi‑Fi only downloads are on in settings.</Text> : null}
+            {showOfflineRibbon ? (
+              <ErrorNote>
+                {versesHadError
+                  ? "Showing an offline copy from this device — change translation when you are back online."
+                  : "Updating… meanwhile here is what we kept on this phone."}
+              </ErrorNote>
+            ) : null}
           </View>
         )}
-        ListFooterComponent={(
-        <Pressable accessibilityRole="button" onPress={() => safeBack(router, navigation, "/(tabs)/quran")} style={styles.back}>
-          <Text style={styles.backTxt}>Back to list</Text>
-        </Pressable>
-        )}
+        ListFooterComponent={
+          <Button
+            kind="text"
+            label="Back to list"
+            onPress={() => safeBack(router, navigation, "/(tabs)/quran")}
+            style={{ marginTop: 20, marginBottom: 12 }}
+          />
+        }
       />
+      {sharePreview ? (
+        <AyahShareSheet
+          open
+          ayah={sharePreview.ayah}
+          surahName={sharePreview.surahName}
+          onClose={() => setSharePreview(null)}
+          onShareText={() => {
+            void Share.share({ message: sharePreview.message })
+              .catch(() => Alert.alert("Could not share", "Try again when you have a calm connection."))
+              .finally(() => setSharePreview(null));
+          }}
+        />
+      ) : null}
       {selectedVerse ? (
-        <AyahReflectionSheet chapter={chapterId} verse={selectedVerse}
-          close={() => setSelectedVerse(null)}
+        <AyahReflectionSheet
+          chapter={chapterId}
+          verse={selectedVerse}
+          initialStudy={sheetStudy}
+          close={() => {
+            setSelectedVerse(null);
+            setSheetStudy(false);
+          }}
           compose={() => {
             const ayah = selectedVerse.verseNumber;
             setSelectedVerse(null);
-            router.push({ pathname: "/compose/quran_reflection", params: { surah: String(chapterId), ayah: String(ayah) } });
+            setSheetStudy(false);
+            router.push({
+              pathname: "/compose/quran_reflection",
+              params: { surah: String(chapterId), ayah: String(ayah) },
+            });
           }}
         />
       ) : null}
     </SafeAreaView>
   );
 }
-
-const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: stone },
-
-
-  pad: { padding: spacing.xl, paddingBottom: 48, gap: spacing.md },
-  h1: {
-    fontFamily: fontSerifHeading,
-    fontSize: 26,
-    fontWeight: "600",
-    color: ink,
-  },
-  h1Immersive: {
-    fontFamily: fontSerifHeading,
-    fontSize: 22,
-    fontWeight: "500",
-    color: muted,
-    letterSpacing: 0.5,
-  },
-  headerRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    marginBottom: spacing.sm,
-  },
-  backGhost: { minHeight: 44, minWidth: 44, paddingVertical: 6 },
-  backGhostTxt: { fontSize: fontSizes.sm, color: emerald, fontWeight: "700" },
-  toggleHint: { fontSize: fontSizes.xs, color: bronze, fontWeight: "700" },
-  sub: { fontSize: fontSizes.sm, color: muted },
-  ar: { fontSize: fontSizes.xl, color: ink, textAlign: "right", writingDirection: "rtl" },
-  arImmersive: {
-    fontSize: fontSizes.md,
-    color: muted,
-    textAlign: "right",
-    writingDirection: "rtl",
-    marginBottom: spacing.md,
-  },
-  juzHint: {
-    fontSize: fontSizes.xs,
-    color: muted,
-    fontStyle: "italic",
-    marginTop: -4,
-    marginBottom: spacing.sm,
-  },
-  modeBadge: {
-    fontSize: fontSizes.sm,
-    fontWeight: "700",
-    color: emerald,
-    marginBottom: spacing.xs,
-  },
-  imlToggle: {
-    alignSelf: "flex-start",
-    paddingVertical: 8, minHeight: 44,
-    paddingHorizontal: 12,
-    borderRadius: radii.pill,
-    borderWidth: 1,
-    borderColor: "rgba(18,122,99,0.25)",
-    marginBottom: spacing.sm,
-  },
-  imlToggleTxt: { fontSize: fontSizes.xs, color: emerald, fontWeight: "700" },
-  toolRow: { gap: spacing.xs, marginBottom: spacing.sm },
-  toolRowHelper: { fontSize: fontSizes.xs, color: muted, lineHeight: 18 },
-  toolBtn: { minHeight: 44,
-    alignSelf: "flex-start",
-    paddingVertical: 10,
-    paddingHorizontal: 16,
-    borderRadius: radii.pill,
-    borderWidth: 1,
-    borderColor: border,
-    backgroundColor: cardBg,
-  },
-  toolBtnTxt: { fontWeight: "700", color: ink, fontSize: fontSizes.sm },
-  wifiNote: { fontSize: fontSizes.xs, color: muted, lineHeight: 18 },
-  offlineRibbon: {
-    fontSize: fontSizes.sm,
-    color: muted,
-    lineHeight: 20,
-    marginBottom: spacing.sm,
-    fontStyle: "italic",
-    paddingHorizontal: spacing.sm,
-    borderLeftWidth: 3,
-    borderLeftColor: emerald,
-  },
-  verseCard: {
-    backgroundColor: cardBg,
-    borderRadius: radii.md,
-    borderWidth: 1,
-    borderColor: border,
-    padding: spacing.md,
-    gap: spacing.sm,
-  },
-  verseCardMinimal: {
-    paddingVertical: spacing.md,
-    gap: spacing.sm,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: "rgba(0,0,0,0.06)",
-  },
-  verseSpacer: { height: spacing.lg },
-  ayahNum: { fontSize: fontSizes.xs, fontWeight: "800", color: bronze },
-  ayahNumDim: { fontSize: fontSizes.xs, fontWeight: "600", color: muted },
-  uth: {
-    fontSize: 26,
-    color: ink,
-    textAlign: "right",
-    writingDirection: "rtl",
-    lineHeight: 56,
-  },
-  uthImmersive: {
-    fontSize: 30,
-    lineHeight: 64,
-  },
-  arabicWrap: {
-    flexShrink: 1,
-    width: "100%",
-  },
-  imlaei: {
-    fontSize: 20,
-    color: muted,
-    lineHeight: 34,
-    textAlign: "right",
-    writingDirection: "rtl",
-  },
-  trans: {
-    fontSize: fontSizes.md,
-    color: ink,
-    lineHeight: 24,
-    flexShrink: 1,
-    width: "100%",
-  },
-  transImmersive: {
-    fontSize: fontSizes.md,
-    color: ink,
-    lineHeight: 26,
-    flexShrink: 1,
-    width: "100%",
-  },
-  transMuted: { fontSize: fontSizes.sm, color: muted, lineHeight: 20 },
-  bodyMuted: { fontSize: fontSizes.md, color: muted, lineHeight: 22 },
-  rowActions: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    justifyContent: "flex-end",
-    gap: 8,
-    marginTop: spacing.sm,
-  },
-  secondaryAyah: {
-    paddingVertical: 8, minHeight: 44,
-    paddingHorizontal: 12,
-    borderRadius: radii.pill,
-    borderWidth: 1,
-    borderColor: border,
-    backgroundColor: "rgba(0,0,0,0.02)",
-  },
-  secondaryAyahOn: {
-    borderColor: "rgba(18,122,99,0.35)",
-    backgroundColor: "rgba(18,122,99,0.06)",
-  },
-  secondaryAyahTxt: {
-    fontSize: fontSizes.xs,
-    fontWeight: "700",
-    color: ink,
-    maxWidth: 120,
-  },
-  playAyah: {
-    paddingVertical: 8, minHeight: 44,
-    paddingHorizontal: 14,
-    borderRadius: radii.pill,
-    backgroundColor: "rgba(18,122,99,0.12)",
-    borderWidth: 1,
-    borderColor: "rgba(18,122,99,0.25)",
-  },
-  playAyahTxt: { fontSize: fontSizes.sm, fontWeight: "800", color: emerald },
-  back: { minHeight: 44,
-    alignSelf: "flex-start",
-    marginTop: spacing.lg,
-    paddingVertical: 12,
-    paddingHorizontal: 20,
-    borderRadius: radii.pill,
-    borderWidth: 1,
-    borderColor: "rgba(0,0,0,0.1)",
-  },
-  backTxt: { fontWeight: "700", color: ink },
-});

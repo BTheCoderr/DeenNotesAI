@@ -1,13 +1,10 @@
-import { Ionicons } from "@expo/vector-icons";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
 import {
+  Alert,
   FlatList,
   Pressable,
   RefreshControl,
-  ScrollView,
-  StyleSheet,
-  Text,
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -15,7 +12,11 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { useDeenNotesList } from "../../src/api/hooks/useDeenNotes";
 import { ScreenErrorBoundary } from "../../src/components/ScreenErrorBoundary";
 import { SkeletonReflectList } from "../../src/components/skeleton/CalmSkeleton";
-import { SettingsGearButton } from "../../src/components/settings/SettingsGearButton";
+import { IconButton } from "../../src/design-system/Button";
+import { Segmented, SearchField } from "../../src/design-system/Fields";
+import { NoteRow, SwipeRow } from "../../src/design-system/Lists";
+import { Mark } from "../../src/design-system/Mark";
+import { Text } from "../../src/design-system/Text";
 import { labelForNoteType } from "../../src/contracts/note-types";
 import { SETTINGS_PROFILE_ROUTE } from "../../src/contracts/nav";
 import { useMobileSession } from "../../src/hooks/useMobileSession";
@@ -23,21 +24,11 @@ import { usePremium } from "../../src/hooks/usePremium";
 import { usePremiumFeatureFlags } from "../../src/hooks/usePremiumFeatureFlags";
 import {
   readReflectionLibrary,
+  removeLocalReflection,
   type ReflectionLibraryItem,
 } from "../../src/lib/reflection-library";
-import {
-  border,
-  bronze,
-  cardBg,
-  emerald,
-  fontSerifHeading,
-  fontSizes,
-  ink,
-  muted,
-  radii,
-  spacing,
-  stone,
-} from "../../src/theme";
+import { useTheme } from "../../src/theme/ThemeProvider";
+import { emerald, spacing } from "../../src/theme";
 
 function formatDate(iso: string): string {
   try {
@@ -100,6 +91,9 @@ function ReflectScreenInner() {
     return mapCloudToLibrary(listQuery.data);
   }, [listQuery.data]);
 
+  const [search, setSearch] = useState("");
+  const [filter, setFilter] = useState<"all" | "ayah" | "khutbah" | "notes">("all");
+
   const merged = useMemo((): ReflectionLibraryItem[] => {
     if (!hasSignedIn) return localRows;
     if (cloudLibraryUnlocked && !listQuery.isError && listQuery.data !== undefined) {
@@ -112,7 +106,19 @@ function ReflectScreenInner() {
     return localRows;
   }, [hasSignedIn, cloudLibraryUnlocked, listQuery.isError, listQuery.data, cloudRows, localRows]);
 
-  const recent = merged.slice(0, 3);
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return merged.filter((item) => {
+      if (filter === "ayah" && item.note_type !== "quran_reflection") return false;
+      if (filter === "khutbah" && item.note_type !== "khutbah") return false;
+      if (filter === "notes" && item.note_type !== "plain" && item.note_type !== "personal_reminder") {
+        return false;
+      }
+      if (!q) return true;
+      const hay = `${item.title} ${item.short_summary ?? ""} ${item.main_reminder ?? ""}`.toLowerCase();
+      return hay.includes(q);
+    });
+  }, [filter, merged, search]);
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
@@ -140,126 +146,112 @@ function ReflectScreenInner() {
   const showPlusLibraryBanner =
     hasSignedIn && purchasesAvailable && isHydrated && !canUseReflectionMemory;
 
-  const listHeader =
-    merged.length > 0 ? (
-      <View style={styles.recentBlock}>
-        <Text style={styles.sectionLabel}>Recent</Text>
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.recentRow}
-        >
-          {recent.map((item) => (
-            <Pressable
-              key={`r-${item.id}`}
-              style={styles.recentCard}
-              onPress={() => router.push(`/notes/${item.id}`)}
-            >
-              <Ionicons name="journal-outline" size={18} color={emerald} style={styles.cardIconTop} />
-              <Text style={styles.typePill}>
-                {item.note_type ? labelForNoteType(item.note_type) : "Reflection"}
-              </Text>
-              <Text style={styles.recentTitle} numberOfLines={2}>
-                {item.title}
-              </Text>
-              <Text style={styles.recentReminder} numberOfLines={2}>
-                {item.main_reminder ?? item.short_summary ?? " "}
-              </Text>
-              <Text style={styles.recentMeta}>{formatDate(item.created_at)}</Text>
-            </Pressable>
-          ))}
-        </ScrollView>
-        <Text style={[styles.sectionLabel, styles.libraryLabel]}>All reflections</Text>
-      </View>
-    ) : null;
+  const { c, gutter } = useTheme();
+
+  function referenceLabel(item: ReflectionLibraryItem): string {
+    return item.note_type ? labelForNoteType(item.note_type) : "Reflection";
+  }
+
+  function bodyPreview(item: ReflectionLibraryItem): string {
+    return (item.main_reminder ?? item.short_summary ?? item.title).trim();
+  }
+
+  const onDeleteLocal = useCallback(
+    (item: ReflectionLibraryItem) => {
+      Alert.alert("Delete this note?", "This removes it from this device only.", [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Delete",
+          style: "destructive",
+          onPress: () => void removeLocalReflection(item.id).then(reloadLocal),
+        },
+      ]);
+    },
+    [reloadLocal],
+  );
 
   return (
-    <SafeAreaView style={styles.safe} edges={["top", "left", "right"]}>
-      <View style={styles.topRow}>
-        <Text style={styles.h1}>Reflect</Text>
-        <SettingsGearButton href={SETTINGS_PROFILE_ROUTE} />
+    <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }} edges={["top", "left", "right"]}>
+      <View
+        style={{
+          flexDirection: "row",
+          justifyContent: "space-between",
+          alignItems: "center",
+          paddingHorizontal: gutter,
+          paddingTop: 8,
+        }}
+      >
+        <Mark height={34} />
+        <IconButton icon="gear" label="Settings" onPress={() => router.push(SETTINGS_PROFILE_ROUTE)} />
       </View>
-      <Text style={styles.tagline}>Capture what moved you, then return to it with clarity.</Text>
-      {!hasSignedIn ? (
-        <Text style={styles.signInHint}>Sign in from Settings to sync reflections across visits.</Text>
-      ) : !cloudLibraryUnlocked ? (
-        <Text style={styles.signInHint}>
-          On-device reflections stay with you. DeenNotes Plus mirrors your full signed-in library here.
+      <View style={{ paddingHorizontal: gutter, paddingTop: 12, gap: 6 }}>
+        <Text variant="title">Reflect</Text>
+        <Text variant="secondary">
+          {hasSignedIn && cloudLibraryUnlocked
+            ? "Search everything you have saved."
+            : "Notes stay on this device until you sign in with Plus sync."}
         </Text>
-      ) : (
-        <Text style={styles.signInHint}>Your recent notes from this account appear below.</Text>
-      )}
+      </View>
+
+      <View style={{ paddingHorizontal: gutter, gap: spacing.sm, marginTop: spacing.md }}>
+        <SearchField
+          label="Search reflections"
+          placeholder="Title or words you remember"
+          value={search}
+          onChangeText={setSearch}
+        />
+        <Segmented
+          label="Reflection filters"
+          value={filter}
+          onChange={setFilter}
+          options={[
+            { id: "all", label: "All" },
+            { id: "ayah", label: "Ayah" },
+            { id: "khutbah", label: "Khutbah" },
+            { id: "notes", label: "Notes" },
+          ]}
+        />
+      </View>
 
       {showPlusLibraryBanner ? (
         <Pressable
           onPress={() => openPaywall("reflect_cloud_sync")}
-          style={styles.syncBanner}
+          style={{ marginHorizontal: gutter, marginTop: spacing.sm, padding: 14, borderRadius: 12, backgroundColor: c.mint }}
           accessibilityRole="button"
         >
-          <Text style={styles.syncBannerTitle}>Keep your full library in one place</Text>
-          <Text style={styles.syncBannerBody}>
-            DeenNotes Plus syncs your reflections calmly across visits — tap to learn more when you&apos;re ready.
-          </Text>
+          <Text variant="rowTitle">Sync your full library with Plus</Text>
+          <Text variant="small">Tap to see what is included — no pressure.</Text>
         </Pressable>
       ) : null}
 
-      <Pressable
-        style={styles.heroPrimary}
-        onPress={() => router.push("/new-sheet")}
-        accessibilityRole="button"
-      >
-        <Ionicons name="add-circle-outline" size={26} color="#fff" />
-        <View style={styles.heroPrimaryTxt}>
-          <Text style={styles.heroPrimaryTitle}>New reflection</Text>
-          <Text style={styles.heroPrimarySub}>Capture a thought, verse, or reminder in your voice.</Text>
-        </View>
-        <Ionicons name="chevron-forward" size={22} color="rgba(255,255,255,0.9)" />
-      </Pressable>
-
-      <View style={styles.secondaryRow}>
+      <View style={{ flexDirection: "row", gap: 10, paddingHorizontal: gutter, marginTop: spacing.md }}>
         <Pressable
-          style={styles.secondaryBtn}
+          onPress={() => router.push("/new-sheet")}
+          accessibilityRole="button"
+          style={{ flex: 1, backgroundColor: c.emerald, borderRadius: 12, minHeight: 48, justifyContent: "center", alignItems: "center" }}
+        >
+          <Text style={{ color: "#fff", fontWeight: "700" }}>New</Text>
+        </Pressable>
+        <Pressable
           onPress={onRecordKhutbah}
           accessibilityRole="button"
-          accessibilityLabel="Record khutbah"
+          style={{ flex: 1, borderWidth: 1, borderColor: c.line, borderRadius: 12, minHeight: 48, justifyContent: "center", alignItems: "center" }}
         >
-          <Ionicons name="mic-outline" size={22} color={emerald} />
-          <Text style={styles.secondaryBtnTxt}>Record khutbah</Text>
-        </Pressable>
-        <Pressable
-          style={styles.secondaryBtn}
-          onPress={() => router.push("/new-sheet")}
-          accessibilityRole="button"
-          accessibilityLabel="Choose a capture mode"
-        >
-          <Ionicons name="grid-outline" size={22} color={emerald} />
-          <Text style={styles.secondaryBtnTxt}>Capture modes</Text>
-        </Pressable>
-      </View>
-
-      <View style={styles.promoCard}>
-        <Text style={styles.promoKicker}>Never lose a reflection</Text>
-        <Text style={styles.promoBody}>
-          Save thoughts, khutbah notes, and Qur&apos;an reflections in one calm place — unhurried, private-first.
-        </Text>
-        <Pressable
-          style={styles.promoCta}
-          onPress={() => router.push("/new-sheet")}
-          accessibilityRole="button"
-        >
-          <Text style={styles.promoCtaTxt}>Start reflecting</Text>
+          <Text variant="rowTitle">Record khutbah</Text>
         </Pressable>
       </View>
 
       {showInitialCloudLoad ? (
-        <View style={styles.loadingBox} accessibilityRole="progressbar">
+        <View style={{ flex: 1, paddingHorizontal: gutter, paddingTop: spacing.md }} accessibilityRole="progressbar">
           <SkeletonReflectList />
-          <Text style={styles.loadingTxt}>Gathering reflections at an unhurried pace…</Text>
+          <Text variant="secondary" style={{ marginTop: spacing.sm }}>
+            Gathering reflections…
+          </Text>
         </View>
       ) : (
         <FlatList
-          style={styles.listFlex}
-          data={merged}
+          style={{ flex: 1 }}
+          data={filtered}
           keyExtractor={(item) => item.id}
           accessibilityLabel="Reflection list"
           refreshControl={
@@ -269,60 +261,47 @@ function ReflectScreenInner() {
               tintColor={emerald}
             />
           }
-          ListHeaderComponent={listHeader}
-          contentContainerStyle={styles.list}
+          contentContainerStyle={{ paddingBottom: 48, paddingTop: spacing.sm }}
           ListEmptyComponent={
-            <View style={styles.empty}>
-              <Ionicons name="leaf-outline" size={32} color={emerald} style={{ marginBottom: spacing.xs }} />
-              <Text style={styles.emptyTitle}>A quiet shelf for now</Text>
-              <Text style={styles.muted}>
-                Start with a thought, a verse, a khutbah, or a moment you want to remember.
-              </Text>
+            <View style={{ paddingHorizontal: gutter, paddingTop: spacing.xl, gap: 10 }}>
+              <Text variant="heading">Nothing here yet</Text>
+              <Text variant="secondary">Write a note, reflect on an ayah, or record a khutbah when you are ready.</Text>
               <Pressable
-                style={styles.cta}
                 onPress={() => router.push("/new-sheet")}
                 accessibilityRole="button"
+                style={{ alignSelf: "flex-start", marginTop: 8 }}
               >
-                <Text style={styles.ctaTxt}>Choose a capture mode</Text>
+                <Text tone="emerald" style={{ fontWeight: "600" }}>
+                  Start something new
+                </Text>
               </Pressable>
-              {!hasSignedIn ? (
-                <Pressable style={styles.ctaSecondary} onPress={() => router.push("/login")}>
-                  <Text style={styles.ctaSecondaryTxt}>Sign in</Text>
-                </Pressable>
-              ) : null}
             </View>
           }
-          renderItem={({ item }) => (
-            <Pressable
-              style={styles.card}
-              onPress={() => router.push(`/notes/${item.id}`)}
-              accessibilityRole="button"
-              accessibilityLabel={item.title}
-            >
-              <View style={styles.cardTopRow}>
-                <Ionicons name="document-text-outline" size={20} color={emerald} />
-                <Text style={styles.cardType}>
-                  {item.note_type ? labelForNoteType(item.note_type) : "Reflection"}
-                </Text>
-              </View>
-              <Text style={styles.cardTitle}>{item.title}</Text>
-              <Text style={styles.cardReminder} numberOfLines={2}>
-                {item.main_reminder ?? item.short_summary ?? " "}
-              </Text>
-              <View style={styles.cardFoot}>
-                <Text style={styles.cardMeta}>{formatDate(item.created_at)}</Text>
-                <Text style={styles.cardSrc}>
-                  {item.source === "local" ? "On device" : "Cloud"}
-                </Text>
-              </View>
-            </Pressable>
-          )}
+          renderItem={({ item, index }) => {
+            const row = (
+              <NoteRow
+                first={index === 0}
+                reference={referenceLabel(item)}
+                when={formatDate(item.created_at)}
+                body={bodyPreview(item)}
+                onPress={() => router.push(`/notes/${item.id}`)}
+              />
+            );
+            if (item.source === "local") {
+              return (
+                <SwipeRow label={item.title} onDelete={() => onDeleteLocal(item)}>
+                  {row}
+                </SwipeRow>
+              );
+            }
+            return row;
+          }}
         />
       )}
 
       {hasSignedIn && listQuery.isError ? (
-        <Text style={styles.banner}>
-          Could not sync from the cloud — showing saved on-device placeholders. Pull down to retry.
+        <Text variant="small" style={{ paddingHorizontal: gutter, paddingVertical: 8 }}>
+          Cloud sync paused — showing on-device notes. Pull to retry.
         </Text>
       ) : null}
     </SafeAreaView>
@@ -336,205 +315,3 @@ export default function ReflectScreen() {
     </ScreenErrorBoundary>
   );
 }
-
-const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: stone, paddingHorizontal: spacing.xl },
-  listFlex: { flex: 1 },
-  topRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "flex-start",
-    gap: spacing.md,
-  },
-  loadingBox: {
-    flex: 1,
-    justifyContent: "center",
-    alignItems: "center",
-    gap: spacing.md,
-    paddingVertical: spacing.xxl,
-  },
-  loadingTxt: { fontSize: fontSizes.sm, color: muted },
-  banner: {
-    fontSize: fontSizes.xs,
-    color: "#b45309",
-    paddingVertical: spacing.sm,
-    textAlign: "center",
-    lineHeight: 16,
-  },
-  h1: {
-    fontFamily: fontSerifHeading,
-    fontSize: 28,
-    fontWeight: "600",
-    color: ink,
-    flex: 1,
-  },
-  tagline: {
-    fontSize: fontSizes.sm,
-    color: ink,
-    marginBottom: spacing.xs,
-    lineHeight: 22,
-    fontWeight: "600",
-  },
-  signInHint: { fontSize: fontSizes.sm, color: muted, marginBottom: spacing.md, lineHeight: 20 },
-  syncBanner: {
-    alignSelf: "stretch",
-    borderRadius: radii.lg,
-    borderWidth: 1,
-    borderColor: emerald,
-    backgroundColor: "rgba(18,122,99,0.08)",
-    padding: spacing.md,
-    marginBottom: spacing.md,
-    gap: spacing.xs,
-  },
-  syncBannerTitle: { fontSize: fontSizes.sm, fontWeight: "800", color: emerald },
-  syncBannerBody: { fontSize: fontSizes.xs, color: muted, lineHeight: 18 },
-  heroPrimary: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.md,
-    alignSelf: "stretch",
-    backgroundColor: emerald,
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.lg,
-    borderRadius: radii.lg,
-    marginBottom: spacing.md,
-    borderWidth: 1,
-    borderColor: "rgba(18,122,99,0.45)",
-  },
-  heroPrimaryTxt: { flex: 1, gap: 4 },
-  heroPrimaryTitle: { color: "#fff", fontWeight: "800", fontSize: fontSizes.lg, fontFamily: fontSerifHeading },
-  heroPrimarySub: { color: "rgba(255,255,255,0.92)", fontSize: fontSizes.sm, lineHeight: 20 },
-  secondaryRow: {
-    flexDirection: "row",
-    gap: spacing.sm,
-    marginBottom: spacing.lg,
-  },
-  secondaryBtn: {
-    flex: 1,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: spacing.xs,
-    paddingVertical: spacing.md,
-    paddingHorizontal: spacing.sm,
-    borderRadius: radii.lg,
-    borderWidth: 1,
-    borderColor: border,
-    backgroundColor: cardBg,
-    minHeight: 52,
-  },
-  secondaryBtnTxt: {
-    fontSize: fontSizes.sm,
-    fontWeight: "700",
-    color: ink,
-    textAlign: "center",
-    flexShrink: 1,
-  },
-  promoCard: {
-    alignSelf: "stretch",
-    borderRadius: radii.lg,
-    borderWidth: 1,
-    borderColor: border,
-    backgroundColor: cardBg,
-    padding: spacing.lg,
-    marginBottom: spacing.lg,
-    gap: spacing.sm,
-  },
-  promoKicker: {
-    fontFamily: fontSerifHeading,
-    fontSize: fontSizes.lg,
-    fontWeight: "600",
-    color: ink,
-  },
-  promoBody: { fontSize: fontSizes.sm, color: muted, lineHeight: 22 },
-  promoCta: {
-    alignSelf: "flex-start",
-    backgroundColor: emerald,
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
-    borderRadius: radii.pill,
-    minHeight: 48,
-    justifyContent: "center",
-  },
-  promoCtaTxt: { color: "#fff", fontWeight: "800", fontSize: fontSizes.md },
-  recentBlock: { marginBottom: spacing.md },
-  sectionLabel: {
-    fontSize: fontSizes.xs,
-    fontWeight: "800",
-    color: bronze,
-    textTransform: "uppercase",
-    letterSpacing: 1,
-    marginBottom: spacing.sm,
-  },
-  libraryLabel: { marginTop: spacing.lg },
-  recentRow: { gap: spacing.sm, paddingBottom: spacing.xs },
-  recentCard: {
-    width: 228,
-    padding: spacing.md,
-    borderRadius: radii.lg,
-    borderWidth: 1,
-    borderColor: border,
-    backgroundColor: cardBg,
-    gap: 6,
-  },
-  cardIconTop: { marginBottom: 2 },
-  typePill: { fontSize: 10, fontWeight: "800", color: bronze, textTransform: "uppercase" },
-  recentTitle: { fontSize: fontSizes.md, fontWeight: "700", color: ink, fontFamily: fontSerifHeading },
-  recentReminder: { fontSize: fontSizes.sm, color: muted, lineHeight: 18 },
-  recentMeta: { fontSize: fontSizes.xs, color: bronze, marginTop: spacing.xs },
-  list: { paddingBottom: 120, flexGrow: 1, gap: spacing.xs },
-  empty: {
-    padding: spacing.xl,
-    borderRadius: radii.lg,
-    borderWidth: 1,
-    borderColor: border,
-    backgroundColor: cardBg,
-    gap: spacing.md,
-    alignItems: "flex-start",
-  },
-  emptyTitle: {
-    fontFamily: fontSerifHeading,
-    fontSize: fontSizes.xl,
-    fontWeight: "600",
-    color: ink,
-  },
-  muted: { fontSize: fontSizes.sm, color: muted, lineHeight: 22 },
-  cta: {
-    alignSelf: "stretch",
-    backgroundColor: emerald,
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
-    borderRadius: radii.pill,
-    minHeight: 52,
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  ctaTxt: { color: "#fff", fontWeight: "800", fontSize: fontSizes.md },
-  ctaSecondary: { alignSelf: "flex-start", paddingVertical: spacing.sm },
-  ctaSecondaryTxt: { color: emerald, fontWeight: "800", fontSize: fontSizes.md },
-  card: {
-    padding: spacing.md,
-    borderRadius: radii.lg,
-    borderWidth: 1,
-    borderColor: border,
-    backgroundColor: cardBg,
-    marginBottom: spacing.sm,
-    gap: 6,
-  },
-  cardTopRow: { flexDirection: "row", alignItems: "center", gap: spacing.xs },
-  cardType: { fontSize: 10, fontWeight: "800", color: bronze, textTransform: "uppercase" },
-  cardTitle: { fontSize: fontSizes.md, fontWeight: "800", color: ink, fontFamily: fontSerifHeading },
-  cardReminder: { fontSize: fontSizes.sm, color: muted, lineHeight: 18 },
-  cardFoot: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginTop: 4,
-  },
-  cardMeta: {
-    fontSize: fontSizes.xs,
-    color: bronze,
-    fontVariant: ["tabular-nums"],
-  },
-  cardSrc: { fontSize: 10, color: muted, letterSpacing: 0.3 },
-});

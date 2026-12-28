@@ -1,39 +1,19 @@
-import { Ionicons } from "@expo/vector-icons";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
-import {
-  ActivityIndicator,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from "react-native";
+import { Pressable, ScrollView, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import { QiblaDial } from "../src/design-system/Prayer";
+import { Button } from "../src/design-system/Button";
+import { Icon } from "../src/design-system/Icon";
+import { ErrorNote, Skeleton, StateMessage } from "../src/design-system/Status";
+import { Text } from "../src/design-system/Text";
+import { SceneTheme, useTheme } from "../src/theme/ThemeProvider";
 import { ScreenErrorBoundary } from "../src/components/ScreenErrorBoundary";
-import { LOCATION_FALLBACK } from "../src/contracts/prayer-preferences";
 import { useDeviceHeading } from "../src/hooks/useDeviceHeading";
 import { readMobilePrayerLocationPrefs } from "../src/lib/mobile-prayer-prefs";
 import { refreshStoredDeviceLocation } from "../src/lib/prayer-location";
-import {
-  bearingToKaaba,
-  formatBearing,
-  qiblaNeedleRotation,
-} from "../src/lib/qibla";
-import {
-  border,
-  bronze,
-  cardBg,
-  emerald,
-  fontSerifHeading,
-  fontSizes,
-  ink,
-  muted,
-  radii,
-  spacing,
-  stone,
-} from "../src/theme";
+import { bearingToKaaba, formatBearing } from "../src/lib/qibla";
 
 type Coords = {
   latitude: number;
@@ -52,7 +32,8 @@ export default function QiblaScreen() {
 
 function QiblaScreenInner() {
   const router = useRouter();
-  const { heading, available, error: sensorError } = useDeviceHeading(true);
+  const { c, gutter } = useTheme();
+  const { heading, available, error: sensorError, disclosure, usesTrueNorth } = useDeviceHeading(true);
   const [coords, setCoords] = useState<Coords | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -61,7 +42,6 @@ function QiblaScreenInner() {
     setRefreshing(true);
     try {
       let prefs = await readMobilePrayerLocationPrefs();
-
       if (
         prefs?.latitude != null &&
         prefs.longitude != null &&
@@ -76,7 +56,6 @@ function QiblaScreenInner() {
         });
         return;
       }
-
       const refreshed = await refreshStoredDeviceLocation();
       prefs = refreshed.prefs;
       if (
@@ -93,13 +72,7 @@ function QiblaScreenInner() {
         });
         return;
       }
-
-      setCoords({
-        latitude: LOCATION_FALLBACK.latitude,
-        longitude: LOCATION_FALLBACK.longitude,
-        label: `${prefs?.city ?? LOCATION_FALLBACK.city} — enable location for accuracy`,
-        approximate: true,
-      });
+      setCoords(null);
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -118,292 +91,127 @@ function QiblaScreenInner() {
     return bearingToKaaba(coords.latitude, coords.longitude);
   }, [coords]);
 
-  const needleRotation =
-    heading != null && qiblaBearing != null
-      ? qiblaNeedleRotation(heading, qiblaBearing)
-      : null;
-
   const aligned =
-    needleRotation != null && (needleRotation <= 8 || needleRotation >= 352);
+    heading != null &&
+    qiblaBearing != null &&
+    (() => {
+      const diff = Math.abs(((heading - qiblaBearing + 540) % 360) - 180);
+      return diff <= 8;
+    })();
 
   return (
-    <SafeAreaView style={styles.safe} edges={["bottom", "left", "right"]}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }} edges={["bottom", "left", "right"]}>
       <ScrollView
-        contentContainerStyle={styles.scroll}
+        contentContainerStyle={{ paddingHorizontal: gutter, paddingBottom: 40, gap: 18 }}
         showsVerticalScrollIndicator={false}
       >
-        <Text style={styles.lead}>
-          Hold your phone flat and turn slowly until the arrow points up — that is the direction of
-          the Kaaba from where you are.
+        <Text variant="secondary">
+          Hold your phone flat and turn slowly until the mark points up — that is the direction of the Kaaba from where
+          you are.
         </Text>
 
         {loading ? (
-          <View style={styles.loadingBox} accessibilityRole="progressbar">
-            <ActivityIndicator color={emerald} size="large" />
-            <Text style={styles.loadingHint}>Finding your location…</Text>
+          <View accessibilityRole="progressbar" style={{ alignItems: "center", paddingVertical: 40, gap: 12 }}>
+            <Skeleton height={280} width={280} />
+            <Text variant="secondary">Finding your location…</Text>
           </View>
+        ) : !coords ? (
+          <StateMessage
+            title="Which city are you in?"
+            body="No direction is shown until we know. Set a city on Prayer or allow location."
+            action="Open Prayer location"
+            onAction={() => router.push("/(tabs)/prayer")}
+          />
         ) : (
           <>
-            <View style={styles.compassWrap}>
-              <View style={styles.compassRing}>
-                <Text style={[styles.cardinal, styles.cardinalN]}>N</Text>
-                <Text style={[styles.cardinal, styles.cardinalE]}>E</Text>
-                <Text style={[styles.cardinal, styles.cardinalS]}>S</Text>
-                <Text style={[styles.cardinal, styles.cardinalW]}>W</Text>
-
-                <View style={styles.compassInner}>
-                  {needleRotation != null ? (
-                    <View
-                      style={[
-                        styles.needleWrap,
-                        { transform: [{ rotate: `${needleRotation}deg` }] },
-                      ]}
-                    >
-                      <View style={styles.needleHead} />
-                      <View style={styles.needleTail} />
-                    </View>
-                  ) : (
-                    <Ionicons name="compass-outline" size={48} color={muted} />
-                  )}
-                  <View style={styles.kaabaDot}>
-                    <Text style={styles.kaabaGlyph}>🕋</Text>
-                  </View>
-                </View>
-              </View>
-
-              {aligned ? (
-                <Text style={styles.alignedTxt}>Facing Qibla — allahu akbar</Text>
-              ) : null}
-            </View>
-
-            <View style={styles.statsCard}>
-              <View style={styles.statRow}>
-                <Text style={styles.statLbl}>Qibla bearing</Text>
-                <Text style={styles.statVal}>
-                  {qiblaBearing != null ? formatBearing(qiblaBearing) : "—"}
-                </Text>
-              </View>
-              <View style={styles.statRow}>
-                <Text style={styles.statLbl}>Device heading</Text>
-                <Text style={styles.statVal}>
-                  {heading != null ? formatBearing(heading) : "—"}
-                </Text>
-              </View>
-              <View style={[styles.statRow, styles.statRowLast]}>
-                <Text style={styles.statLbl}>From</Text>
-                <Text style={[styles.statVal, styles.statValSmall]} numberOfLines={2}>
-                  {coords?.label ?? "—"}
-                  {coords?.approximate ? " (approx.)" : ""}
-                </Text>
-              </View>
-            </View>
-
-            {!available || sensorError ? (
-              <View style={styles.banner}>
-                <Text style={styles.bannerTxt}>
-                  {sensorError ??
-                    "Compass sensors need a physical iPhone — simulators cannot show live heading."}
-                </Text>
-              </View>
+            <Text variant="title" center accessibilityRole="header">
+              {aligned ? "Facing Qibla" : "Turn toward Qibla"}
+            </Text>
+            {qiblaBearing != null && heading != null ? (
+              <Text variant="secondary" center>
+                {Math.round(qiblaBearing)}° from true north · heading {formatBearing(heading)}
+              </Text>
             ) : null}
 
-            {coords?.approximate ? (
-              <View style={styles.banner}>
-                <Text style={styles.bannerTxt}>
-                  For a precise bearing, allow location on the Prayer tab or in Settings → Location.
-                </Text>
-                <Pressable
-                  style={styles.linkBtn}
-                  onPress={() => router.push("/settings/location")}
-                  accessibilityRole="button"
+            <SceneTheme scene={aligned ? "facing" : null}>
+              <View style={{ alignItems: "center", gap: 12 }}>
+                {heading != null && qiblaBearing != null ? (
+                  <QiblaDial heading={heading} bearing={qiblaBearing} aligned={aligned} />
+                ) : (
+                  <Icon name="compass" size={48} color={c.muted} />
+                )}
+                {aligned ? (
+                  <Text variant="subheading" tone="emerald">
+                    Facing Qibla
+                  </Text>
+                ) : null}
+              </View>
+            </SceneTheme>
+
+            <View>
+              {(
+                [
+                  ["Qibla bearing", qiblaBearing != null ? formatBearing(qiblaBearing) : "—"],
+                  ["Device heading", heading != null ? formatBearing(heading) : "—"],
+                  ["From", coords.label],
+                ] as const
+              ).map(([label, value], i) => (
+                <View
+                  key={label}
+                  style={{
+                    flexDirection: "row",
+                    justifyContent: "space-between",
+                    gap: 12,
+                    paddingVertical: 12,
+                    borderTopWidth: i ? 1 : 0,
+                    borderTopColor: c.line,
+                  }}
                 >
-                  <Text style={styles.linkBtnTxt}>Open location settings</Text>
-                </Pressable>
-              </View>
+                  <Text variant="secondary">{label}</Text>
+                  <Text variant="rowTitle" style={{ flexShrink: 1, textAlign: "right" }} numberOfLines={2}>
+                    {value}
+                    {label === "From" && coords.approximate ? " (approx.)" : ""}
+                  </Text>
+                </View>
+              ))}
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => router.push("/settings/location")}
+                style={{ minHeight: 44, justifyContent: "center", marginTop: 4 }}
+              >
+                <Text tone="emerald" style={{ fontWeight: "600" }}>
+                  Refine location in Settings
+                </Text>
+              </Pressable>
+            </View>
+
+            {disclosure ? <ErrorNote>{disclosure}</ErrorNote> : null}
+            {usesTrueNorth && !disclosure ? (
+              <Text variant="small" center>
+                Heading uses true north from your iPhone compass.
+              </Text>
+            ) : null}
+            {!available || sensorError ? (
+              <ErrorNote>
+                {sensorError ?? "Compass sensors need a physical iPhone — simulators cannot show live heading."}
+              </ErrorNote>
             ) : null}
 
-            <Pressable
-              style={styles.refreshBtn}
-              onPress={() => void loadCoords()}
+            <Button
+              kind="quiet"
+              label={refreshing ? "Refreshing…" : "Refresh location"}
+              icon="pin"
               disabled={refreshing}
-              accessibilityRole="button"
-              accessibilityLabel="Refresh location"
-            >
-              <Ionicons name="refresh-outline" size={20} color={emerald} />
-              <Text style={styles.refreshTxt}>
-                {refreshing ? "Refreshing…" : "Refresh location"}
-              </Text>
-            </Pressable>
+              onPress={() => void loadCoords()}
+            />
 
-            <View style={styles.note}>
-              <Text style={styles.noteKicker}>Calm reminder</Text>
-              <Text style={styles.noteBody}>
-                Magnetic interference from cases, metal desks, or electronics can shift the needle.
-                Step outside or recalibrate by moving the phone in a figure-eight if readings drift.
-              </Text>
-            </View>
+            <Text variant="small">
+              Magnetic interference from cases or metal can shift the needle. Step outside or move the phone in a
+              figure-eight if readings drift.
+            </Text>
           </>
         )}
       </ScrollView>
     </SafeAreaView>
   );
 }
-
-const COMPASS_SIZE = 280;
-
-const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: stone },
-  scroll: {
-    paddingHorizontal: spacing.xl,
-    paddingBottom: spacing.xxl,
-    gap: spacing.lg,
-  },
-  lead: {
-    fontSize: fontSizes.sm,
-    color: muted,
-    lineHeight: 22,
-    paddingTop: spacing.sm,
-  },
-  loadingBox: {
-    alignItems: "center",
-    gap: spacing.md,
-    paddingVertical: spacing.xxl,
-  },
-  loadingHint: { fontSize: fontSizes.sm, color: muted },
-  compassWrap: { alignItems: "center", gap: spacing.md },
-  compassRing: {
-    width: COMPASS_SIZE,
-    height: COMPASS_SIZE,
-    borderRadius: COMPASS_SIZE / 2,
-    borderWidth: 2,
-    borderColor: emerald,
-    backgroundColor: cardBg,
-    alignItems: "center",
-    justifyContent: "center",
-    position: "relative",
-  },
-  compassInner: {
-    width: COMPASS_SIZE - 48,
-    height: COMPASS_SIZE - 48,
-    borderRadius: (COMPASS_SIZE - 48) / 2,
-    backgroundColor: "rgba(18,122,99,0.06)",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  cardinal: {
-    position: "absolute",
-    fontSize: fontSizes.sm,
-    fontWeight: "800",
-    color: bronze,
-  },
-  cardinalN: { top: 12, alignSelf: "center" },
-  cardinalE: { right: 16, top: COMPASS_SIZE / 2 - 10 },
-  cardinalS: { bottom: 12, alignSelf: "center" },
-  cardinalW: { left: 16, top: COMPASS_SIZE / 2 - 10 },
-  needleWrap: {
-    position: "absolute",
-    width: 8,
-    height: COMPASS_SIZE - 80,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  needleHead: {
-    width: 0,
-    height: 0,
-    borderLeftWidth: 10,
-    borderRightWidth: 10,
-    borderBottomWidth: 56,
-    borderLeftColor: "transparent",
-    borderRightColor: "transparent",
-    borderBottomColor: emerald,
-    marginBottom: 2,
-  },
-  needleTail: {
-    width: 4,
-    height: 48,
-    backgroundColor: muted,
-    borderRadius: 2,
-  },
-  kaabaDot: {
-    position: "absolute",
-    top: 8,
-    alignItems: "center",
-  },
-  kaabaGlyph: { fontSize: 18 },
-  alignedTxt: {
-    fontFamily: fontSerifHeading,
-    fontSize: fontSizes.md,
-    color: emerald,
-    fontWeight: "600",
-  },
-  statsCard: {
-    backgroundColor: cardBg,
-    borderRadius: radii.lg,
-    borderWidth: 1,
-    borderColor: border,
-    padding: spacing.md,
-  },
-  statRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "flex-start",
-    gap: spacing.md,
-    paddingVertical: spacing.sm,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: border,
-  },
-  statRowLast: { borderBottomWidth: 0 },
-  statLbl: { fontSize: fontSizes.sm, color: muted, flex: 1 },
-  statVal: {
-    fontSize: fontSizes.md,
-    fontWeight: "700",
-    color: ink,
-    fontVariant: ["tabular-nums"],
-  },
-  statValSmall: {
-    fontSize: fontSizes.sm,
-    fontWeight: "600",
-    textAlign: "right",
-    flex: 1.2,
-  },
-  banner: {
-    backgroundColor: "rgba(184,134,11,0.1)",
-    borderRadius: radii.md,
-    borderWidth: 1,
-    borderColor: "rgba(184,134,11,0.3)",
-    padding: spacing.md,
-    gap: spacing.sm,
-  },
-  bannerTxt: { fontSize: fontSizes.sm, color: ink, lineHeight: 20 },
-  linkBtn: { alignSelf: "flex-start" },
-  linkBtnTxt: { fontSize: fontSizes.sm, fontWeight: "700", color: emerald },
-  refreshBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: spacing.sm,
-    paddingVertical: spacing.md,
-    borderRadius: radii.pill,
-    borderWidth: 1,
-    borderColor: border,
-    backgroundColor: cardBg,
-    minHeight: 48,
-  },
-  refreshTxt: { fontSize: fontSizes.md, fontWeight: "700", color: emerald },
-  note: {
-    padding: spacing.lg,
-    borderRadius: radii.lg,
-    borderWidth: 1,
-    borderColor: border,
-    backgroundColor: "rgba(18,122,99,0.05)",
-    gap: spacing.xs,
-  },
-  noteKicker: {
-    fontSize: fontSizes.xs,
-    fontWeight: "800",
-    color: bronze,
-    textTransform: "uppercase",
-    letterSpacing: 1,
-  },
-  noteBody: { fontSize: fontSizes.sm, color: muted, lineHeight: 20 },
-});

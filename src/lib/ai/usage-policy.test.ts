@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { dailyCap, subscriptionAccess } from "./usage-policy";
+import { dailyCap, subscriptionAccess, subscriptionAccessDetail } from "./usage-policy";
 
 test("an absent or malformed daily budget cannot enable paid calls", () => {
   for (const raw of [undefined,"","0","-5","1e2"," 20","1.1","9999999999"]) expect(dailyCap(raw)).toBe(0);
@@ -19,6 +19,10 @@ test("only an active, matching subscription grants Plus", () => {
   expect(check(payload("2026-12-26",false,"2027-01-01"))).toBe("plus");
   expect(check(payload("2027-01-01",false,undefined,"2026-01-01"))).toBe("free");
   expect(check(payload("2027-01-01",true))).toBe("unknown");
+  expect(subscriptionAccessDetail(payload("2027-01-01", true), "Plus", now, false)).toEqual({
+    access: "unknown",
+    reason: "sandbox",
+  });
   expect(check(payload(null))).toBe("unknown");
   expect(check(payload("broken"))).toBe("unknown");
 });

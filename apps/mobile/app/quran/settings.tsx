@@ -16,6 +16,7 @@ import {
   readMobileQuranPrefs,
   writeMobileQuranPrefs,
 } from "../../src/lib/mobile-quran-prefs";
+import { pauseQuranForKhutbahRecording } from "../../src/lib/mobile-audio-coordinator";
 import { readRecitersSnapshot, writeRecitersSnapshot } from "../../src/lib/reciters-snapshot-storage";
 import {
   writePreferredReadingSlice,
@@ -59,7 +60,11 @@ export default function QuranSettingsScreen() {
   }, []);
 
   const persist = useCallback(async (patch: Partial<QuranPreferenceContract>) => {
+    const prev = await readMobileQuranPrefs();
     await writeMobileQuranPrefs(patch);
+    if (patch.reciterId != null && patch.reciterId !== prev.reciterId) {
+      await pauseQuranForKhutbahRecording();
+    }
     setPrefs(await readMobileQuranPrefs());
   }, []);
 
@@ -242,6 +247,51 @@ export default function QuranSettingsScreen() {
               </ScrollView>
             </>
           )}
+        </View>
+
+        <View style={styles.card}>
+          <Text style={styles.k}>Playback</Text>
+          <Text style={styles.muted}>
+            Speed and repeat apply to verse listening in the reader. Streaming stays free; offline caches are separate.
+          </Text>
+          <View style={styles.rowWrap}>
+            {([0.75, 1, 1.25, 1.5] as const).map((rate) => {
+              const active = (prefs.playbackRate ?? 1) === rate;
+              return (
+                <Pressable
+                  key={rate}
+                  style={[styles.miniChip, active && styles.miniChipOn]}
+                  onPress={() => void persist({ playbackRate: rate })}
+                >
+                  <Text style={[styles.miniChipTxt, active && styles.miniChipTxtOn]}>
+                    {rate === 1 ? "1×" : `${rate}×`}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+          <View style={[styles.rowWrap, { marginTop: spacing.sm }]}>
+            {(
+              [
+                { id: "off", label: "No repeat" },
+                { id: "ayah", label: "Repeat ayah" },
+                { id: "surah", label: "Repeat surah" },
+              ] as const
+            ).map((mode) => {
+              const active = (prefs.repeatMode ?? "off") === mode.id;
+              return (
+                <Pressable
+                  key={mode.id}
+                  style={[styles.miniChip, active && styles.miniChipOn]}
+                  onPress={() => void persist({ repeatMode: mode.id })}
+                >
+                  <Text style={[styles.miniChipTxt, active && styles.miniChipTxtOn]}>
+                    {mode.label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
         </View>
 
         <View style={styles.card}>

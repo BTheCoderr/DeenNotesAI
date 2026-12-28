@@ -1,0 +1,220 @@
+import { useRouter } from "expo-router";
+import { useCallback, useMemo, useState } from "react";
+import { FlatList, View } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+
+import type { Chapter } from "../../api/types";
+import { Segmented, SearchField } from "../../design-system/Fields";
+import { IconButton } from "../../design-system/Button";
+import { Row } from "../../design-system/Row";
+import { Text } from "../../design-system/Text";
+import { useTheme } from "../../theme/ThemeProvider";
+import { getJuzFirstAyah } from "../../lib/quran/juz-meta";
+import type { ContinueReadingState } from "../../lib/quran-continue-reading";
+import { SETTINGS_PROFILE_ROUTE, QURAN_PREFERENCES_ROUTE } from "../../contracts/nav";
+
+type LibSegment = "surah" | "juz" | "marks";
+
+type BookmarkRow = { surahId: number; ayah: number };
+
+type Props = {
+  chapters: Chapter[];
+  continueReading: ContinueReadingState | null;
+  bookmarks: BookmarkRow[];
+  loading: boolean;
+  listBottomPad: number;
+};
+
+function matchAyahQuery(q: string): { surah: number; ayah: number } | null {
+  const m = q.trim().match(/^(\d{1,3})\s*[: ]\s*(\d{1,3})$/);
+  if (!m) return null;
+  const surah = Number(m[1]);
+  const ayah = Number(m[2]);
+  if (!Number.isFinite(surah) || !Number.isFinite(ayah)) return null;
+  return { surah, ayah };
+}
+
+export function QuranLibraryScreen({
+  chapters,
+  continueReading,
+  bookmarks,
+  loading,
+  listBottomPad,
+}: Props) {
+  const router = useRouter();
+  const { c, gutter } = useTheme();
+  const [segment, setSegment] = useState<LibSegment>("surah");
+  const [query, setQuery] = useState("");
+
+  const ayahJump = matchAyahQuery(query);
+  const filteredSurahs = useMemo(() => {
+    const s = query.trim().toLowerCase();
+    if (!s || ayahJump) return chapters;
+    return chapters.filter(
+      (c) =>
+        c.nameSimple.toLowerCase().includes(s) ||
+        c.nameArabic.includes(query) ||
+        (c.translatedName && c.translatedName.toLowerCase().includes(s)) ||
+        String(c.id) === s,
+    );
+  }, [ayahJump, chapters, query]);
+
+  const juzRows = useMemo(
+    () =>
+      Array.from({ length: 30 }, (_, i) => {
+        const j = i + 1;
+        const st = getJuzFirstAyah(j);
+        return { j, st };
+      }),
+    [],
+  );
+
+  const renderSurah = useCallback(
+    ({ item, index }: { item: Chapter; index: number }) => (
+      <Row
+        first={index === 0}
+        title={item.nameSimple}
+        sub={`${item.translatedName ?? item.revelationPlace}, ${item.versesCount} ayahs`}
+        leading={
+          <Text variant="secondary" tone="goldText" style={{ width: 30, textAlign: "center", fontSize: 19 }}>
+            {item.id}
+          </Text>
+        }
+        onPress={() => router.push(`/quran/${item.id}?mode=continueReading`)}
+        trailing={
+          <Text accessibilityLanguage="ar" style={{ fontSize: 22, lineHeight: 32, color: c.emerald }}>
+            {item.nameArabic}
+          </Text>
+        }
+      />
+    ),
+    [c.emerald, router],
+  );
+
+  return (
+    <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }} edges={["top", "left", "right"]}>
+      <View style={{ paddingHorizontal: gutter, paddingTop: 8, gap: 10 }}>
+        <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+          <Text variant="title">Quran</Text>
+          <IconButton icon="gear" label="Quran reading settings" onPress={() => router.push(QURAN_PREFERENCES_ROUTE)} />
+        </View>
+
+        {continueReading ? (
+          <Row
+            first
+            title={`Continue ${continueReading.surahId}:${continueReading.ayah}`}
+            onPress={() =>
+              router.push(
+                `/quran/${continueReading.surahId}?ayahStart=${continueReading.ayah}&mode=continueReading`,
+              )
+            }
+          />
+        ) : null}
+
+        <SearchField
+          label="Search the Quran"
+          placeholder="Surah, number or 18:10"
+          value={query}
+          onChangeText={setQuery}
+        />
+
+        <Segmented
+          label="Library section"
+          value={segment}
+          onChange={setSegment}
+          options={[
+            { id: "surah", label: "Surahs" },
+            { id: "juz", label: "Juz" },
+            { id: "marks", label: "Bookmarks" },
+          ]}
+        />
+      </View>
+
+      {segment === "surah" && ayahJump ? (
+        <View style={{ paddingHorizontal: gutter, paddingTop: 8 }}>
+          <Row
+            first
+            title={`${ayahJump.surah}:${ayahJump.ayah}`}
+            sub="Go to this ayah"
+            onPress={() =>
+              router.push(
+                `/quran/${ayahJump.surah}?ayahStart=${ayahJump.ayah}&mode=continueReading`,
+              )
+            }
+          />
+        </View>
+      ) : null}
+
+      {segment === "surah" ? (
+        <FlatList
+          data={filteredSurahs}
+          keyExtractor={(item) => String(item.id)}
+          renderItem={renderSurah}
+          contentContainerStyle={{ paddingHorizontal: gutter, paddingBottom: listBottomPad }}
+          ListEmptyComponent={
+            loading ? (
+              <Text variant="secondary" style={{ paddingVertical: 20 }}>
+                Loading surahs…
+              </Text>
+            ) : (
+              <Text variant="secondary" style={{ paddingVertical: 20 }}>
+                Nothing by that name. Try a surah number, or an ayah such as 18:10.
+              </Text>
+            )
+          }
+        />
+      ) : null}
+
+      {segment === "juz" ? (
+        <FlatList
+          data={juzRows}
+          keyExtractor={(item) => String(item.j)}
+          contentContainerStyle={{ paddingHorizontal: gutter, paddingBottom: listBottomPad }}
+          renderItem={({ item, index }) => {
+            const st = item.st;
+            if (!st) return null;
+            return (
+              <Row
+                first={index === 0}
+                title={`Juz ${item.j}`}
+                sub={`Begins at ${st.surah}:${st.ayah}`}
+                onPress={() =>
+                  router.push(
+                    `/quran/${st.surah}?ayahStart=${st.ayah}&mode=continueReading`,
+                  )
+                }
+              />
+            );
+          }}
+        />
+      ) : null}
+
+      {segment === "marks" ? (
+        <FlatList
+          data={bookmarks}
+          keyExtractor={(item) => `${item.surahId}:${item.ayah}`}
+          contentContainerStyle={{ paddingHorizontal: gutter, paddingBottom: listBottomPad }}
+          ListEmptyComponent={
+            <View style={{ alignItems: "center", paddingVertical: 36, gap: 8 }}>
+              <Text variant="heading">No bookmarks yet</Text>
+              <Text variant="secondary" center>
+                Tap any ayah while reading, then Bookmark.
+              </Text>
+            </View>
+          }
+          renderItem={({ item, index }) => (
+            <Row
+              first={index === 0}
+              title={`${item.surahId}:${item.ayah}`}
+              onPress={() =>
+                router.push(
+                  `/quran/${item.surahId}?ayahStart=${item.ayah}&mode=continueReading`,
+                )
+              }
+            />
+          )}
+        />
+      ) : null}
+    </SafeAreaView>
+  );
+}

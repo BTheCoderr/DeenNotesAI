@@ -3,6 +3,9 @@ import * as FileSystem from "expo-file-system/legacy";
 import { preferSkipMobileDownload } from "../network-wifi";
 
 import { fetchVerseAudio } from "../../api/quran";
+import { sanitizeReciterIdForDisk, verseAudioDiskKey } from "./audio-cache-keys";
+
+export { verseAudioDiskKey } from "./audio-cache-keys";
 
 export const DEFAULT_AUDIO_MAX_CACHE_MB = 200;
 
@@ -24,14 +27,6 @@ export type QuranAudioCacheIndexV1 = {
 
 const INDEX_FILENAME = "quran_audio/index.v1.json";
 const ACTIVE = new Set<string>();
-
-function sanitizeReciter(reciterId: string): string {
-  return encodeURIComponent(reciterId.replace(/\//g, "_"));
-}
-
-export function verseAudioDiskKey(reciterId: string, surah: number, ayah: number): string {
-  return `${sanitizeReciter(reciterId)}:${surah}:${ayah}`;
-}
 
 function indexUri(): string | null {
   const base = FileSystem.documentDirectory;
@@ -98,7 +93,7 @@ async function writeIndex(next: QuranAudioCacheIndexV1): Promise<void> {
 function localAudioPath(reciterId: string, surah: number, ayah: number, ext: string): string | null {
   const base = FileSystem.documentDirectory;
   if (!base) return null;
-  const r = sanitizeReciter(reciterId);
+  const r = sanitizeReciterIdForDisk(reciterId);
   return `${base}quran_audio/${r}_s${surah}_a${ayah}${ext}`;
 }
 
@@ -109,7 +104,25 @@ export async function getAudioCacheRow(
 ): Promise<AudioCacheRow | null> {
   const idx = await readIndex();
   const k = verseAudioDiskKey(reciterId, surah, ayah);
-  return idx.entries[k] ?? null;
+  const row = idx.entries[k];
+  if (!row) return null;
+  if (row.status === "ready" && row.localUri) {
+    try {
+      const inf = await FileSystem.getInfoAsync(row.localUri);
+      if (!inf.exists) {
+        idx.entries[k] = {
+          status: "failed",
+          updatedAt: Date.now(),
+          errorMessage: "missing_file",
+        };
+        await writeIndex(idx);
+        return null;
+      }
+    } catch {
+      return null;
+    }
+  }
+  return row;
 }
 
 async function enforceBudget(maxCacheMb: number): Promise<void> {

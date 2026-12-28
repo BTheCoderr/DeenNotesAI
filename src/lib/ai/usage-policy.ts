@@ -3,26 +3,53 @@ export function dailyCap(raw: string | undefined) {
   return Number(raw);
 }
 
-type Access = "plus" | "free" | "unknown";
+export type SubscriptionAccess = "plus" | "free" | "unknown";
+export type SubscriptionAccessDetail = {
+  access: SubscriptionAccess;
+  reason?: "sandbox" | "malformed";
+};
+
 function record(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === "object" && !Array.isArray(value);
 }
 
-// Only the configured subscription entitlement from a server lookup can grant Plus.
-export function subscriptionAccess(raw: unknown, name: string, now: number, sandbox: boolean): Access {
-  if (!record(raw) || !record(raw.subscriber)) return "unknown";
+export function subscriptionAccessDetail(
+  raw: unknown,
+  name: string,
+  now: number,
+  sandbox: boolean,
+): SubscriptionAccessDetail {
+  if (!record(raw) || !record(raw.subscriber)) return { access: "unknown", reason: "malformed" };
   const { entitlements, subscriptions } = raw.subscriber;
-  if (!record(entitlements) || !record(subscriptions) || !name) return "unknown";
-  if (!Object.prototype.hasOwnProperty.call(entitlements, name)) return "free";
+  if (!record(entitlements) || !record(subscriptions) || !name) {
+    return { access: "unknown", reason: "malformed" };
+  }
+  if (!Object.prototype.hasOwnProperty.call(entitlements, name)) return { access: "free" };
   const grant = entitlements[name];
-  if (!record(grant) || typeof grant.product_identifier !== "string") return "unknown";
+  if (!record(grant) || typeof grant.product_identifier !== "string") {
+    return { access: "unknown", reason: "malformed" };
+  }
   const sub = subscriptions[grant.product_identifier];
-  if (!record(sub) || typeof sub.is_sandbox !== "boolean") return "unknown";
-  if (sub.is_sandbox && !sandbox) return "unknown";
-  if (sub.refunded_at) return "free";
-  if (typeof grant.expires_date !== "string") return "unknown";
+  if (!record(sub) || typeof sub.is_sandbox !== "boolean") {
+    return { access: "unknown", reason: "malformed" };
+  }
+  if (sub.is_sandbox && !sandbox) return { access: "unknown", reason: "sandbox" };
+  if (sub.refunded_at) return { access: "free" };
+  if (typeof grant.expires_date !== "string") return { access: "unknown", reason: "malformed" };
   const expiry = Date.parse(grant.expires_date);
-  if (!Number.isFinite(expiry)) return "unknown";
+  if (!Number.isFinite(expiry)) return { access: "unknown", reason: "malformed" };
   const grace = grant.grace_period_expires_date;
-  return expiry > now || (typeof grace === "string" && Date.parse(grace) > now) ? "plus" : "free";
+  const access: SubscriptionAccess =
+    expiry > now || (typeof grace === "string" && Date.parse(grace) > now) ? "plus" : "free";
+  return { access };
+}
+
+// Only the configured subscription entitlement from a server lookup can grant Plus.
+export function subscriptionAccess(
+  raw: unknown,
+  name: string,
+  now: number,
+  sandbox: boolean,
+): SubscriptionAccess {
+  return subscriptionAccessDetail(raw, name, now, sandbox).access;
 }

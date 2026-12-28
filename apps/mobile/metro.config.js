@@ -2,7 +2,7 @@ const fs = require("node:fs");
 const path = require("path");
 
 const { getDefaultConfig } = require("expo/metro-config");
-const { resolve: metroResolve } = require("metro-resolver");
+const { resolve: metroResolve } = require("@expo/metro/metro-resolver");
 
 // Monorepo: Babel sometimes never rewrites expo-router `_ctx*.js` in node_modules,
 // so Metro sees `require.context(process.env.EXPO_ROUTER_APP_ROOT)` and fails.
@@ -68,20 +68,23 @@ config.resolver.nodeModulesPaths = [
   ...(config.resolver.nodeModulesPaths ?? []),
 ];
 
-// Point Metro at a single `react` install to reduce duplicate-React warnings in workspaces.
-const reactMobile = path.join(mobileNodeModules, "react");
-const reactAtRepoRoot = path.join(rootNodeModules, "react");
-const reactPackageRoot = fs.existsSync(path.join(reactMobile, "package.json"))
-  ? reactMobile
-  : fs.existsSync(path.join(reactAtRepoRoot, "package.json"))
-    ? reactAtRepoRoot
-    : null;
-if (reactPackageRoot) {
-  config.resolver.extraNodeModules = {
-    ...(config.resolver.extraNodeModules ?? {}),
-    react: reactPackageRoot,
-  };
+// Prefer the mobile workspace copy, then the hoisted repo-root copy.
+// npm workspaces often hoist react-native/expo to the root; pinning only
+// apps/mobile made Metro fail with "Unable to resolve react-native".
+function resolveInstalledPackage(pkg) {
+  for (const dir of [mobileNodeModules, rootNodeModules]) {
+    const candidate = path.join(dir, pkg);
+    if (fs.existsSync(path.join(candidate, "package.json"))) return candidate;
+  }
+  return null;
 }
+
+const extraNodeModules = { ...(config.resolver.extraNodeModules ?? {}) };
+for (const pkg of ["react", "react-native", "react-dom", "expo", "expo-router"]) {
+  const resolved = resolveInstalledPackage(pkg);
+  if (resolved) extraNodeModules[pkg] = resolved;
+}
+config.resolver.extraNodeModules = extraNodeModules;
 
 config.resolver.resolveRequest = (context, moduleName, platform) => {
   const sharedFile = resolveRepoSharedSourceFile(moduleName);

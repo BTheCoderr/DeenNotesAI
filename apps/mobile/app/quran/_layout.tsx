@@ -1,9 +1,9 @@
 import { Stack } from "expo-router";
 
 import { AppBackHeaderButton } from "../../src/components/stack/AppBackHeaderButton";
-import { emerald, stone } from "../../src/theme";
+import { light } from "../../src/theme/tokens";
 
-const headerSurface = stone;
+const headerSurface = light.bg;
 const QuranHub = "/(tabs)/quran" as const;
 
 export default function QuranSubgroupLayout() {
@@ -11,7 +11,7 @@ export default function QuranSubgroupLayout() {
     <Stack
       screenOptions={{
         headerStyle: { backgroundColor: headerSurface },
-        headerTintColor: emerald,
+        headerTintColor: light.emerald,
         headerShown: true,
         headerLeft: () => <AppBackHeaderButton fallback={QuranHub} />,
       }}

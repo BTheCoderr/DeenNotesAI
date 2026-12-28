@@ -1,5 +1,4 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { KeyboardAvoidingView, Platform } from "react-native";
 import { clearWidgetSnapshot } from "../../src/lib/widget-snapshot";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import type { ComponentProps } from "react";
@@ -10,29 +9,33 @@ import { useRouter } from "expo-router";
 import {
   ActivityIndicator,
   Alert,
-  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
-  TextInput,
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { deleteAccountOnServer } from "../../src/api/deleteAccount";
-import { DeenNotesAppIconMark } from "../../src/components/brand/DeenNotesAppIconMark";
 import {
   COPY_ACCOUNT_DELETE_UNAVAILABLE,
   COPY_RESTORE_INCOMPLETE,
   COPY_SUBSCRIPTIONS_UNAVAILABLE,
 } from "../../src/contracts/review-user-copy";
+import { useMobileAppearanceControl } from "../../src/hooks/useMobileAppearance";
 import { useMobileSession } from "../../src/hooks/useMobileSession";
 import { usePremium } from "../../src/hooks/usePremium";
 import { clearAllLocalPersistedAppData } from "../../src/lib/account/clear-local-user-state";
 import { logoutRevenueCatIfConfigured } from "../../src/lib/purchases/revenuecat-bootstrap";
 import { supabase } from "../../src/lib/supabase";
 import { QIBLA_ROUTE, WIDGET_PREFERENCES_ROUTE } from "../../src/contracts/nav";
+import { Button } from "../../src/design-system/Button";
+import { Mark } from "../../src/design-system/Mark";
+import { NoteInput } from "../../src/design-system/Fields";
+import { Row, Section as DsSection } from "../../src/design-system/Row";
+import { Sheet } from "../../src/design-system/Sheet";
+import { Text as MihrabText } from "../../src/design-system/Text";
+import { useTheme } from "../../src/theme/ThemeProvider";
 import {
   border,
   bronze,
@@ -53,12 +56,7 @@ const ONBOARDING_KEY = "deennotes.mobile.onboarding.v1";
 const DELETE_CONFIRM_PHRASE = "DELETE";
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <View style={styles.section}>
-      <Text style={styles.sectionK}>{title}</Text>
-      <View style={styles.sectionCard}>{children}</View>
-    </View>
-  );
+  return <DsSection title={title} top={26}>{children}</DsSection>;
 }
 
 function ChevRow({
@@ -67,37 +65,40 @@ function ChevRow({
   subtitle,
   href,
   onPress,
-  last,
+  first,
 }: {
   icon: Ion;
   title: string;
   subtitle?: string;
   href?: Href;
   onPress?: () => void;
-  last?: boolean;
+  first?: boolean;
 }) {
   const router = useRouter();
+  const { c } = useTheme();
+  const go = onPress ?? (href ? () => router.push(href) : undefined);
+  if (!go) return null;
   return (
-    <Pressable
-      style={[styles.row, last && styles.rowLast]}
-      onPress={onPress ?? (href ? () => router.push(href) : undefined)}
-      accessibilityRole="button"
-      hitSlop={{ top: 4, bottom: 4 }}
-    >
-      <View style={styles.rowIconWrap}>
-        <Ionicons name={icon} size={22} color={emerald} />
-      </View>
-      <View style={styles.rowTxt}>
-        <Text style={styles.rowTitle}>{title}</Text>
-        {subtitle ? <Text style={styles.rowSub}>{subtitle}</Text> : null}
-      </View>
-      <Ionicons name="chevron-forward" size={22} color={muted} />
-    </Pressable>
+    <Row
+      first={!!first}
+      title={title}
+      sub={subtitle}
+      leading={<Ionicons name={icon} size={22} color={c.emerald} />}
+      onPress={go}
+    />
   );
 }
 
+function appearanceSubtitle(mode: "light" | "dark" | "auto"): string {
+  if (mode === "dark") return "Dark";
+  if (mode === "auto") return "Match system";
+  return "Light";
+}
+
 export default function SettingsIndexScreen() {
+  const { c, gutter } = useTheme();
   const queryClient = useQueryClient();
+  const { appearance, setAppearance } = useMobileAppearanceControl();
   const router = useRouter();
   const auth = useMobileSession();
   const {
@@ -209,17 +210,18 @@ export default function SettingsIndexScreen() {
   const signedIn = Boolean(auth.ready && auth.accessToken && email);
 
   return (
-    <SafeAreaView style={styles.wrap} edges={["bottom", "left", "right"]}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }} edges={["bottom", "left", "right"]}>
       <ScrollView
-        contentContainerStyle={styles.scroll}
+        contentContainerStyle={{ paddingHorizontal: gutter, paddingBottom: spacing.xxl, gap: 8 }}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
-
+        <MihrabText variant="title" style={{ marginTop: 8 }}>
+          Settings
+        </MihrabText>
 
         <Section title="Premium">
           <Pressable
-            style={styles.plusCard}
             accessibilityRole="button"
             accessibilityLabel="DeenNotes Plus privileges"
             onPress={() => {
@@ -236,41 +238,29 @@ export default function SettingsIndexScreen() {
               }
               openPaywall("general");
             }}
+            style={{ flexDirection: "row", gap: 14, alignItems: "center", paddingVertical: 12 }}
           >
-            <View style={styles.plusCardBrand}>
-              <DeenNotesAppIconMark size={52} accessibilityLabel="DeenNotes" />
-              <View style={styles.plusCardBrandText}>
-                <View style={styles.badge}>
-                  <Ionicons name="sparkles" size={16} color={emerald} style={{ marginRight: 6 }} />
-                  <Text style={styles.badgeTxt}>{isPremium ? "Plus · active" : "DeenNotes Plus"}</Text>
-                </View>
-                <Text style={styles.plusTitle}>{isPremium ? "Your membership" : "Explore Plus"}</Text>
-              </View>
+            <Mark height={48} label="Mihrab bookmark" />
+            <View style={{ flex: 1, gap: 4 }}>
+              <MihrabText variant="subheading">{isPremium ? "Plus · active" : "DeenNotes Plus"}</MihrabText>
+              <MihrabText variant="secondary">
+                {isPremium
+                  ? "Thank you for supporting DeenNotes."
+                  : purchasesAvailable
+                    ? "Offline surah audio and recording tools."
+                    : COPY_SUBSCRIPTIONS_UNAVAILABLE}
+              </MihrabText>
             </View>
-            <Text style={styles.plusSub}>
-              {isPremium
-                ? "Thank you for supporting DeenNotes."
-                : "Download surah audio for offline listening."}
-            </Text>
-            {isPremium ? (
-              <Text style={styles.plusHint}>Membership active</Text>
-            ) : purchasesAvailable ? (
-              <Text style={styles.plusHint}>View plans</Text>
-            ) : (
-              <Text style={styles.plusHint}>{COPY_SUBSCRIPTIONS_UNAVAILABLE}</Text>
-            )}
           </Pressable>
         </Section>
 
         <Section title="Account">
           {signedIn ? (
-            <View style={styles.accountBlock}>
-              <View style={styles.rowIconWrap}>
-                <Ionicons name="person-outline" size={22} color={emerald} />
-              </View>
-              <View style={styles.rowTxt}>
-                <Text style={styles.rowTitle}>{email}</Text>
-                <Text style={styles.rowSub}>Reflections sync with DeenNotes on this device.</Text>
+            <View style={{ flexDirection: "row", gap: 14, alignItems: "flex-start", paddingVertical: 12 }}>
+              <Ionicons name="person-outline" size={22} color={c.emerald} />
+              <View style={{ flex: 1, gap: 4 }}>
+                <MihrabText variant="rowTitle">{email}</MihrabText>
+                <MihrabText variant="rowSub">Reflections sync with DeenNotes on this device.</MihrabText>
               </View>
             </View>
           ) : (
@@ -287,49 +277,27 @@ export default function SettingsIndexScreen() {
             subtitle={isPremium ? "DeenNotes Plus active" : "View plans and pricing"}
             onPress={onSubscriptionPress}
           />
-          <Pressable
-            style={[styles.row, styles.rowLast]}
+          <Row
+            title="Restore purchases"
+            sub="Reconnect App Store receipts to this device."
+            leading={<Ionicons name="refresh-outline" size={22} color={c.emerald} />}
             onPress={() => void onRestorePurchases()}
-            disabled={restoring}
-            accessibilityRole="button"
-            accessibilityLabel="Restore purchases"
-          >
-            <View style={styles.rowIconWrap}>
-              <Ionicons name="refresh-outline" size={22} color={emerald} />
-            </View>
-            <View style={styles.rowTxt}>
-              <Text style={styles.rowTitle}>Restore purchases</Text>
-              <Text style={styles.rowSub}>Reconnect App Store receipts to this device.</Text>
-            </View>
-            {restoring ? (
-              <ActivityIndicator color={emerald} />
-            ) : (
-              <Ionicons name="chevron-forward" size={22} color={muted} />
-            )}
-          </Pressable>
+            trailing={restoring ? <ActivityIndicator color={c.emerald} /> : undefined}
+          />
 
           {signedIn ? (
-            <Pressable
-              style={[styles.signOut, busy && styles.signOutDisabled]}
-              onPress={() => void signOut()}
-              disabled={busy}
-            >
-              {busy ? <ActivityIndicator color={emerald} /> : <Text style={styles.signOutTxt}>Sign out</Text>}
-            </Pressable>
-          ) : null}
-          {signedIn ? (
-            <Pressable
-              style={styles.deleteHint}
-              onPress={() => setDeleteOpen(true)}
-              accessibilityRole="button"
-              accessibilityLabel="Delete account"
-            >
-              <Text style={styles.deleteHintTxt}>Delete account</Text>
-              <Text style={styles.deleteHintSub}>
-                Permanently removes your profile, synced reflections, and sign-in. This account’s local recordings will also be deleted. Apple
-                subscriptions are managed separately in Settings → Apple ID → Subscriptions.
-              </Text>
-            </Pressable>
+            <View style={{ marginTop: 12, gap: 10 }}>
+              <Button label={busy ? "Signing out…" : "Sign out"} kind="quiet" onPress={() => void signOut()} disabled={busy} busy={busy} />
+              <Button
+                kind="destructive"
+                label="Delete account"
+                onPress={() => setDeleteOpen(true)}
+                hint="Permanently removes your profile, synced reflections, and sign-in."
+              />
+              <MihrabText variant="small">
+                Apple subscriptions are managed separately in Settings → Apple ID → Subscriptions.
+              </MihrabText>
+            </View>
           ) : null}
         </Section>
 
@@ -359,11 +327,23 @@ export default function SettingsIndexScreen() {
             href={WIDGET_PREFERENCES_ROUTE}
           />
           <ChevRow
+            icon="moon-outline"
+            title="Appearance"
+            subtitle={appearanceSubtitle(appearance)}
+            onPress={() => {
+              Alert.alert("Appearance", "Choose how DeenNotes looks on this device.", [
+                { text: "Light", onPress: () => setAppearance("light") },
+                { text: "Dark", onPress: () => setAppearance("dark") },
+                { text: "Match system", onPress: () => setAppearance("auto") },
+                { text: "Cancel", style: "cancel" },
+              ]);
+            }}
+          />
+          <ChevRow
             icon="location-outline"
             title="Location"
             subtitle="City, country, and precise location settings"
             href="/settings/location"
-            last
           />
         </Section>
 
@@ -380,7 +360,6 @@ export default function SettingsIndexScreen() {
             title="Ramadan settings"
             subtitle="Tarawīh rhythm & fasting context"
             href="/settings/hijri"
-            last
           />
         </Section>
 
@@ -391,7 +370,7 @@ export default function SettingsIndexScreen() {
             subtitle="Shortcuts into reading, narration, and offline cache"
             href="/settings/quran"
           />
-          <ChevRow icon="archive-outline" title="Offline reading" subtitle="Cached surahs on-device" href="/settings/offline" last />
+          <ChevRow icon="archive-outline" title="Offline reading" subtitle="Cached surahs on-device" href="/settings/offline" />
         </Section>
 
         <Section title="Reflection">
@@ -408,7 +387,7 @@ export default function SettingsIndexScreen() {
             href="/(tabs)/reflect"
           />
           <ChevRow icon="folder-outline" title="Folders" subtitle="Organise your library" href="/settings/folders" />
-          <ChevRow icon="mic-outline" title="Recordings" subtitle="Khutbah & on-device audio" href="/settings/recordings" last />
+          <ChevRow icon="mic-outline" title="Recordings" subtitle="Khutbah & on-device audio" href="/settings/recordings" />
         </Section>
 
         <Section title="Support">
@@ -417,92 +396,72 @@ export default function SettingsIndexScreen() {
           <ChevRow icon="paper-plane-outline" title="Invite a friend" href="/settings/invite" />
           <ChevRow icon="help-circle-outline" title="FAQ" href="/settings/faq" />
           <ChevRow icon="shield-outline" title="Privacy" href="/settings/privacy" />
-          <ChevRow icon="document-text-outline" title="Terms" href="/settings/terms" last />
+          <ChevRow icon="document-text-outline" title="Terms" href="/settings/terms" />
         </Section>
 
-        <Pressable style={styles.footerLink} onPress={() => void replayOnboarding()}>
-          <Text style={styles.footerLinkTxt}>Replay onboarding</Text>
-        </Pressable>
+        <Button kind="text" label="Replay onboarding" onPress={() => void replayOnboarding()} style={{ alignSelf: "center", marginTop: 12 }} />
         {__DEV__ ? (
-          <Pressable style={styles.footerLink} onPress={() => router.push("/internal/navigation-audit")}>
-            <Text style={[styles.footerLinkTxt, { opacity: 0.8 }]}>Internal navigation audit</Text>
-          </Pressable>
+          <Button kind="text" label="Internal navigation audit" onPress={() => router.push("/internal/navigation-audit")} style={{ opacity: 0.8 }} />
         ) : null}
         {__DEV__ ? (
-          <Pressable style={styles.footerLink} onPress={() => router.push("/internal/qa")}>
-            <Text style={[styles.footerLinkTxt, { opacity: 0.8 }]}>Internal QA checklist</Text>
-          </Pressable>
+          <Button kind="text" label="Internal QA checklist" onPress={() => router.push("/internal/qa")} style={{ opacity: 0.8 }} />
         ) : null}
       </ScrollView>
 
-      <Modal
-        visible={deleteOpen}
-        transparent
-        animationType="fade"
-        onRequestClose={() => {
-          if (!deletingAccount) {
-            setDeleteOpen(false);
-            setDeleteTyping("");
-          }
+      <Sheet
+        open={deleteOpen}
+        title="Delete your account?"
+        canClose={() => !deletingAccount}
+        onClose={() => {
+          setDeleteOpen(false);
+          setDeleteTyping("");
         }}
       >
-        <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={styles.deleteModalScrim}>
-          <View style={styles.deleteModalCard}>
-            <ScrollView keyboardShouldPersistTaps="handled">
-            <Text style={styles.deleteModalTitle}>Delete your account?</Text>
-            <Text style={styles.deleteModalBody}>
-              This removes your DeenNotes profile, saved share cards, onboarding profile, and synced reflections from
-              our servers. This permanently deletes this account’s local recordings, markers, ayah notes and drafts. Scheduled reminders, Rest mode, shared planner data, preferences, guest data, older unassigned recordings and other accounts’ libraries stay on this device. This cannot be undone.
-            </Text>
-            <Text style={styles.deleteModalBodySmall}>
-              Active Apple subscriptions remain with Apple until you cancel in Settings → Apple ID → Subscriptions.
-            </Text>
-            <Text style={styles.deleteTypeK}>Type DELETE to confirm</Text>
-            <TextInput
-              style={styles.deleteInput}
-              placeholder="DELETE"
-              placeholderTextColor={muted}
-              autoCapitalize="characters"
-              autoCorrect={false}
-              value={deleteTyping}
-              editable={!deletingAccount}
-              onChangeText={setDeleteTyping}
-              accessibilityLabel="Type DELETE to confirm account deletion"
-            />
-            <View style={styles.deleteModalRow}>
-              <Pressable
-                style={[styles.deleteCancelBtn, deletingAccount && styles.deleteBtnDisabled]}
-                onPress={() => {
-                  if (!deletingAccount) {
-                    setDeleteOpen(false);
-                    setDeleteTyping("");
-                  }
-                }}
-                accessibilityRole="button"
-              >
-                <Text style={styles.deleteCancelTxt}>Cancel</Text>
-              </Pressable>
-              <Pressable
-                style={[
-                  styles.deleteDangerBtn,
-                  (deletingAccount || deleteTyping.trim() !== DELETE_CONFIRM_PHRASE) &&
-                    styles.deleteBtnDisabled,
-                ]}
-                onPress={() => void runAccountDeletion()}
-                disabled={deletingAccount || deleteTyping.trim() !== DELETE_CONFIRM_PHRASE}
-                accessibilityRole="button"
-              >
-                {deletingAccount ? (
-                  <ActivityIndicator color="#fff" />
-                ) : (
-                  <Text style={styles.deleteDangerTxt}>Delete permanently</Text>
-                )}
-              </Pressable>
-            </View>
-            </ScrollView>
-          </View>
-        </KeyboardAvoidingView>
-      </Modal>
+        <MihrabText variant="secondary">
+          This removes your DeenNotes profile, saved share cards, onboarding profile, and synced reflections from our
+          servers. This permanently deletes this account’s local recordings, markers, ayah notes and drafts. Scheduled
+          reminders, Rest mode, shared planner data, preferences, guest data, older unassigned recordings and other
+          accounts’ libraries stay on this device. This cannot be undone.
+        </MihrabText>
+        <MihrabText variant="small" style={{ marginTop: 10 }}>
+          Active Apple subscriptions remain with Apple until you cancel in Settings → Apple ID → Subscriptions.
+        </MihrabText>
+        <MihrabText variant="small" style={{ marginTop: 16, fontWeight: "700" }}>
+          Type DELETE to confirm
+        </MihrabText>
+        <NoteInput
+          label="Type DELETE to confirm account deletion"
+          placeholder="DELETE"
+          autoCapitalize="characters"
+          autoCorrect={false}
+          value={deleteTyping}
+          editable={!deletingAccount}
+          onChangeText={setDeleteTyping}
+          minHeight={48}
+        />
+        <View style={{ flexDirection: "row", gap: 10, marginTop: 16 }}>
+          <Button
+            kind="quiet"
+            label="Cancel"
+            onPress={() => {
+              if (!deletingAccount) {
+                setDeleteOpen(false);
+                setDeleteTyping("");
+              }
+            }}
+            disabled={deletingAccount}
+            style={{ flex: 1 }}
+          />
+          <Button
+            kind="destructive"
+            label={deletingAccount ? "Deleting…" : "Delete permanently"}
+            onPress={() => void runAccountDeletion()}
+            disabled={deletingAccount || deleteTyping.trim() !== DELETE_CONFIRM_PHRASE}
+            busy={deletingAccount}
+            style={{ flex: 1 }}
+          />
+        </View>
+      </Sheet>
     </SafeAreaView>
   );
 }

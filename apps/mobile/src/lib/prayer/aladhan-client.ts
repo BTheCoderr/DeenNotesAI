@@ -6,7 +6,12 @@ import type {
   PrayerTodayPayload,
 } from "../../api/types";
 
+import { resolvePrayerTimeZone } from "./city-timezone";
 import { formatCityCountryLabel } from "./location-label";
+import {
+  gregorianDateSegmentDdMmYyyy,
+  tomorrowGregorianSegmentDdMmYyyy,
+} from "./prayer-location-date";
 import { coerceCalculationMethod, CALCULATION_METHOD_OPTIONS } from "./prayer-methods";
 import { computePrayerSchedule } from "./timing-compute";
 
@@ -87,17 +92,29 @@ export function splitTimingsIso(raw: Record<string, string>): {
   return { timings: base, timingsIso: iso };
 }
 
-function padGregorianUtc(d: Date) {
-  const day = String(d.getUTCDate()).padStart(2, "0");
-  const mo = String(d.getUTCMonth() + 1).padStart(2, "0");
-  const yr = String(d.getUTCFullYear());
-  return `${day}-${mo}-${yr}`;
-}
-
-function tomorrowDdMmYyyyUtc(): string {
-  const d = new Date();
-  d.setUTCDate(d.getUTCDate() + 1);
-  return padGregorianUtc(d);
+function prayerCalendarSegments(opts: {
+  timeZone?: string;
+  city?: string;
+  country?: string;
+  latitude?: number;
+  longitude?: number;
+  preferDevice?: boolean;
+  at?: Date;
+}) {
+  const tz = resolvePrayerTimeZone({
+    storedTimeZone: opts.timeZone,
+    city: opts.city,
+    country: opts.country,
+    latitude: opts.latitude,
+    longitude: opts.longitude,
+    preferDevice: opts.preferDevice,
+  });
+  const at = opts.at ?? new Date();
+  return {
+    tz,
+    today: gregorianDateSegmentDdMmYyyy(tz, at),
+    tomorrow: tomorrowGregorianSegmentDdMmYyyy(tz, at),
+  };
 }
 
 function hijriPieces(day: AladhanDay) {
@@ -195,7 +212,12 @@ function buildTimingsPayload(
       : undefined;
   return {
     locationLabel,
-    gregorianDateReadable: day.date?.readable ?? padGregorianUtc(new Date()),
+    gregorianDateReadable:
+      day.date?.readable ??
+      gregorianDateSegmentDdMmYyyy(
+        safeTz(day) ?? resolvePrayerTimeZone({}),
+        new Date(),
+      ),
     hijriLabel: hj.hijriLabel,
     hijriMonthName: hj.hijriMonthName,
     hijriDay: hj.hijriDay,
@@ -214,12 +236,33 @@ function safeTz(day: AladhanDay): string | undefined {
   return t ? t : undefined;
 }
 
+async function fetchTimingsByCityDay(
+  segment: string,
+  q: URLSearchParams,
+): Promise<AladhanDay | null> {
+  const url = new URL(`https://api.aladhan.com/v1/timingsByCity/${segment}`);
+  url.search = q.toString();
+  const j = await fetchJson(url);
+  return singleDay(j?.data);
+}
+
+async function fetchTimingsByCoordsDay(
+  segment: string,
+  q: URLSearchParams,
+): Promise<AladhanDay | null> {
+  const url = new URL(`https://api.aladhan.com/v1/timings/${segment}`);
+  url.search = q.toString();
+  const j = await fetchJson(url);
+  return singleDay(j?.data);
+}
+
 export async function fetchTodayByCity(opts: {
   city: string;
   country: string;
   method: number;
   school: 0 | 1;
   adjustment?: number;
+  timeZone?: string;
 }): Promise<PrayerTodayPayload | null> {
   const q = aladhanQueryBase(opts.method, opts.school);
   q.set("city", opts.city.trim());
@@ -227,19 +270,32 @@ export async function fetchTodayByCity(opts: {
   if (opts.adjustment != null && opts.adjustment !== 0 && Number.isFinite(opts.adjustment)) {
     q.set("adjustment", String(Math.trunc(opts.adjustment)));
   }
-  const segment = padGregorianUtc(new Date());
-  const url = new URL(`https://api.aladhan.com/v1/timingsByCity/${segment}`);
-  url.search = q.toString();
-  const j = await fetchJson(url);
-  const day = singleDay(j?.data);
+  const cal = prayerCalendarSegments({
+    timeZone: opts.timeZone,
+    city: opts.city,
+    country: opts.country,
+  });
+  let segment = cal.today;
+  let day = await fetchTimingsByCityDay(segment, q);
   if (!day) return null;
+  const apiTz = safeTz(day);
+  if (apiTz && apiTz !== cal.tz) {
+    const seg2 = gregorianDateSegmentDdMmYyyy(apiTz);
+    if (seg2 !== segment) {
+      segment = seg2;
+      day = (await fetchTimingsByCityDay(segment, q)) ?? day;
+    }
+  }
 
   const loc = formatCityCountryLabel(opts.city, opts.country);
   const payload = buildTimingsPayload(day, loc, coerceCalculationMethod(opts.method), opts.school);
 
   let tomorrowFajrIso: string | null = null;
   const qTom = new URLSearchParams(q);
-  const urlTom = new URL(`https://api.aladhan.com/v1/timingsByCity/${tomorrowDdMmYyyyUtc()}`);
+  const tomorrowSeg = apiTz
+    ? tomorrowGregorianSegmentDdMmYyyy(apiTz)
+    : cal.tomorrow;
+  const urlTom = new URL(`https://api.aladhan.com/v1/timingsByCity/${tomorrowSeg}`);
   urlTom.search = qTom.toString();
   const jTom = await fetchJson(urlTom);
   const tomorrow = singleDay(jTom?.data);
@@ -274,9 +330,15 @@ export async function fetchTodayByCoords(opts: {
   method: number;
   school: 0 | 1;
   adjustment?: number;
+  timeZone?: string;
 }): Promise<PrayerTodayPayload | null> {
   const method = coerceCalculationMethod(opts.method);
-  const segment = padGregorianUtc(new Date());
+  const cal = prayerCalendarSegments({
+    timeZone: opts.timeZone,
+    latitude: opts.latitude,
+    longitude: opts.longitude,
+    preferDevice: true,
+  });
   const q = aladhanQueryBase(method, opts.school);
   q.set("latitude", String(opts.latitude));
   q.set("longitude", String(opts.longitude));
@@ -284,12 +346,17 @@ export async function fetchTodayByCoords(opts: {
     q.set("adjustment", String(Math.trunc(opts.adjustment)));
   }
 
-  const url = new URL(`https://api.aladhan.com/v1/timings/${segment}`);
-  url.search = q.toString();
-
-  const j = await fetchJson(url);
-  const day = singleDay(j?.data);
+  let segment = cal.today;
+  let day = await fetchTimingsByCoordsDay(segment, q);
   if (!day) return null;
+  const apiTz = safeTz(day);
+  if (apiTz && apiTz !== cal.tz) {
+    const seg2 = gregorianDateSegmentDdMmYyyy(apiTz);
+    if (seg2 !== segment) {
+      segment = seg2;
+      day = (await fetchTimingsByCoordsDay(segment, q)) ?? day;
+    }
+  }
 
   const payload = buildTimingsPayload(
     day,
@@ -298,7 +365,10 @@ export async function fetchTodayByCoords(opts: {
     opts.school,
   );
 
-  const urlTom = new URL(`https://api.aladhan.com/v1/timings/${tomorrowDdMmYyyyUtc()}`);
+  const tomorrowSeg = apiTz
+    ? tomorrowGregorianSegmentDdMmYyyy(apiTz)
+    : cal.tomorrow;
+  const urlTom = new URL(`https://api.aladhan.com/v1/timings/${tomorrowSeg}`);
   urlTom.search = q.toString();
   const jTom = await fetchJson(urlTom);
   const tomorrow = singleDay(jTom?.data);

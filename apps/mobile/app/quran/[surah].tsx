@@ -22,6 +22,7 @@ import {
   spacing,
   stone,
 } from "../../src/theme";
+import { resolveAyahRangeForReader } from "../../src/lib/quran-reader-range";
 import type { QuranReadingModeId } from "../../src/types/quran-reading";
 
 const READER_MODE_LABELS: Record<QuranReadingModeId, string> = {
@@ -94,17 +95,15 @@ function QuranReaderRouteInner() {
     return Number.isFinite(n) ? Math.max(1, Math.trunc(n)) : null;
   }, [ayahEndRawQ]);
 
-  const ayahRange = useMemo(() => {
-    if (readingModeParsed === "singleAyah" && ayahStartQ != null) {
-      return { start: ayahStartQ, end: ayahStartQ };
-    }
-    if (ayahStartQ != null) {
-      if (ayahEndQ != null) return { start: ayahStartQ, end: Math.max(ayahStartQ, ayahEndQ) };
-      return { start: ayahStartQ };
-    }
-    if (ayahEndQ != null) return { start: 1, end: ayahEndQ };
-    return null;
-  }, [ayahStartQ, ayahEndQ, readingModeParsed]);
+  const ayahRange = useMemo(
+    () =>
+      resolveAyahRangeForReader({
+        readingMode: readingModeParsed,
+        ayahStart: ayahStartQ,
+        ayahEnd: ayahEndQ,
+      }),
+    [ayahStartQ, ayahEndQ, readingModeParsed],
+  );
 
   const readingModeLabel = useMemo(() => {
     if (readingModeParsed) return READER_MODE_LABELS[readingModeParsed];

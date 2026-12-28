@@ -26,6 +26,7 @@ export type PrayerTodayQuery = {
   adjustment?: number;
   latitude?: number;
   longitude?: number;
+  timeZone?: string;
 };
 
 export type PrayerMonthQuery = PrayerTodayQuery & {
@@ -51,6 +52,7 @@ async function loadTodayPayload(q: PrayerTodayQuery): Promise<PrayerTodayPayload
       method,
       school,
       adjustment,
+      timeZone: q.timeZone,
     });
   }
 
@@ -64,6 +66,7 @@ async function loadTodayPayload(q: PrayerTodayQuery): Promise<PrayerTodayPayload
     method,
     school,
     adjustment,
+    timeZone: q.timeZone,
   });
 }
 

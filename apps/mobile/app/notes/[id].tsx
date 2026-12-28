@@ -1,16 +1,8 @@
-import { useNavigation } from "@react-navigation/native";
+import { useNavigation } from "expo-router/react-navigation";
 import * as Clipboard from "expo-clipboard";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useLayoutEffect, useMemo, useState } from "react";
-import {
-  ActivityIndicator,
-  Pressable,
-  ScrollView,
-  Share,
-  StyleSheet,
-  Text,
-  View,
-} from "react-native";
+import { ActivityIndicator, ScrollView, Share, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import type { DeenNoteRow } from "../../src/api/hooks/useDeenNotes";
@@ -19,26 +11,17 @@ import { KhutbahPlayer } from "../../src/components/KhutbahPlayer";
 import { ScreenErrorBoundary } from "../../src/components/ScreenErrorBoundary";
 import type { KhutbahRecordingMeta } from "../../src/contracts/khutbah-recording";
 import { labelForNoteType } from "../../src/contracts/note-types";
+import { Button } from "../../src/design-system/Button";
+import { HeaderBar } from "../../src/design-system/Chrome";
+import { Ornament, StateMessage } from "../../src/design-system/Status";
+import { Section } from "../../src/design-system/Row";
+import { Text } from "../../src/design-system/Text";
 import { useMobileSession } from "../../src/hooks/useMobileSession";
-import { usePremium } from "../../src/hooks/usePremium";
-import { usePremiumFeatureFlags } from "../../src/hooks/usePremiumFeatureFlags";
 import { formatQuranRefs, useStringLines } from "../../src/lib/note-display";
 import { findRecordingForReflection } from "../../src/lib/khutbah-recordings-storage";
 import { readReflectionLibrary, type ReflectionLibraryItem } from "../../src/lib/reflection-library";
 import { supabase } from "../../src/lib/supabase";
-import {
-  border,
-  bronze,
-  cardBg,
-  emerald,
-  fontSerifHeading,
-  fontSizes,
-  ink,
-  muted,
-  radii,
-  spacing,
-  stone,
-} from "../../src/theme";
+import { useTheme } from "../../src/theme/ThemeProvider";
 
 function formatDate(iso: string): string {
   try {
@@ -96,17 +79,16 @@ function stringLines(value: unknown): string[] {
   return out;
 }
 
-function Section({ title, lines }: { title: string; lines: string[] }) {
+function DetailSection({ title, lines }: { title: string; lines: string[] }) {
   if (!lines.length) return null;
   return (
-    <View style={styles.section}>
-      <Text style={styles.sectionTitle}>{title}</Text>
+    <Section title={title} top={20}>
       {lines.map((line, i) => (
-        <Text key={`${title}:${i}:${line}`} style={styles.bullet}>
+        <Text key={`${title}:${i}:${line}`} variant="note">
           • {line}
         </Text>
       ))}
-    </View>
+    </Section>
   );
 }
 
@@ -115,12 +97,7 @@ function NoteDetailScreen() {
   const router = useRouter();
   const navigation = useNavigation();
   const auth = useMobileSession();
-  const {
-    openPaywall,
-    isHydrated,
-    purchasesAvailable,
-  } = usePremium();
-  const { canUseReflectionMemory } = usePremiumFeatureFlags();
+  const { c, gutter } = useTheme();
   const nid = Array.isArray(id) ? id[0] : id;
 
   const [localLib, setLocalLib] = useState<ReflectionLibraryItem[]>([]);
@@ -144,8 +121,7 @@ function NoteDetailScreen() {
   }, [nid, auth.ready, auth.session?.user.id]);
 
   const hasSignedIn = Boolean(auth.ready && supabase && auth.accessToken);
-  const cloudSyncAllowed = canUseReflectionMemory;
-  const noteQuery = useDeenNote(nid, hasSignedIn && cloudSyncAllowed);
+  const noteQuery = useDeenNote(nid, hasSignedIn);
   const localItem = nid ? localLib.find((x) => x.id === nid) : undefined;
 
   const note = noteQuery.data;
@@ -154,7 +130,7 @@ function NoteDetailScreen() {
 
   useLayoutEffect(() => {
     const t = note?.title ?? localItem?.title;
-    navigation.setOptions({ title: t ? t.slice(0, 48) : "Reflection" });
+    navigation.setOptions({ title: t ? t.slice(0, 48) : "Reflection", headerShown: false });
   }, [navigation, note?.title, localItem?.title]);
 
   const keyReminders = useStringLines(note?.key_reminders);
@@ -175,117 +151,86 @@ function NoteDetailScreen() {
 
   if (!auth.ready) {
     return (
-      <SafeAreaView style={[styles.safe, styles.center]} edges={["bottom", "left", "right"]}>
-        <ActivityIndicator size="large" color={emerald} />
+      <SafeAreaView style={{ flex: 1, backgroundColor: c.bg, justifyContent: "center", alignItems: "center" }} edges={["bottom", "left", "right"]}>
+        <ActivityIndicator size="large" color={c.fill} />
       </SafeAreaView>
     );
   }
 
-  if (
-    hasSignedIn &&
-    purchasesAvailable &&
-    isHydrated &&
-    !canUseReflectionMemory &&
-    nid &&
-    !localItem
-  ) {
+  if (hasSignedIn && noteQuery.isPending) {
     return (
-      <SafeAreaView style={styles.safe} edges={["bottom", "left", "right"]}>
-        <ScrollView contentContainerStyle={styles.pad} showsVerticalScrollIndicator={false}>
-          <Text style={styles.h1}>Reflection from your account</Text>
-          <Text style={styles.body}>
-            Full cloud library access on mobile is part of DeenNotes Plus. You can still craft new reflections on the
-            complimentary path from the New tab.
-          </Text>
-          <Pressable style={styles.primary} onPress={() => openPaywall("reflect_cloud_sync")}>
-            <Text style={styles.primaryTxt}>Learn about Plus</Text>
-          </Pressable>
-          <Pressable style={styles.ghost} onPress={() => router.push("/(tabs)/reflect")}>
-            <Text style={styles.ghostTxt}>Back to Reflect</Text>
-          </Pressable>
-        </ScrollView>
-      </SafeAreaView>
-    );
-  }
-
-  if (hasSignedIn && cloudSyncAllowed && noteQuery.isPending) {
-    return (
-      <SafeAreaView style={[styles.safe, styles.center]} edges={["bottom", "left", "right"]}>
-        <ActivityIndicator size="large" color={emerald} />
-        <Text style={styles.hint}>Opening your reflection…</Text>
+      <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }} edges={["bottom", "left", "right"]}>
+        <HeaderBar title="Reflection" onBack={() => router.back()} />
+        <StateMessage title="Opening your reflection…" />
       </SafeAreaView>
     );
   }
 
   if (note) {
     return (
-      <SafeAreaView style={styles.safe} edges={["bottom", "left", "right"]}>
-        <ScrollView contentContainerStyle={styles.pad} showsVerticalScrollIndicator={false}>
-          <Text style={styles.typeLine}>
+      <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }} edges={["bottom", "left", "right"]}>
+        <HeaderBar title={note.title.slice(0, 48)} onBack={() => router.back()} />
+        <ScrollView contentContainerStyle={{ paddingHorizontal: gutter, paddingBottom: 120, gap: 10 }} showsVerticalScrollIndicator={false}>
+          <Text variant="small" tone="goldText">
             {note.note_type ? labelForNoteType(note.note_type) : "Reflection"}
           </Text>
-          <Text style={styles.dateLine}>{formatDate(note.created_at)}</Text>
+          <Text variant="small">{formatDate(note.created_at)}</Text>
 
           {khAttach ? (
-            <View style={styles.audioAttach}>
-              <Text style={styles.audioAttachLbl}>Recorded during this khutbah</Text>
+            <View style={{ gap: 8, marginTop: 8 }}>
+              <Text variant="small" tone="goldText">
+                Recorded during this khutbah
+              </Text>
               <KhutbahPlayer uri={khAttach.fileUri} durationMillis={khAttach.durationMillis} />
             </View>
           ) : null}
 
-          <Text style={styles.h1}>{note.title}</Text>
+          <Ornament />
+          <Text variant="heading">{note.title}</Text>
 
           {(note.summary ?? note.short_summary)?.trim() ? (
-            <Text style={styles.summary}>{note.summary ?? note.short_summary}</Text>
+            <Text variant="note">{note.summary ?? note.short_summary}</Text>
           ) : null}
 
           {note.main_reminder?.trim() ? (
-            <>
-              <Text style={styles.sectionTitle}>Main reminder</Text>
-              <Text style={styles.summary}>{note.main_reminder}</Text>
-            </>
+            <Section title="Main reminder" top={16}>
+              <Text variant="note">{note.main_reminder}</Text>
+            </Section>
           ) : null}
 
-          <Section title="Key reminders" lines={keyReminders} />
-          <Section title="Action steps" lines={actionSteps} />
-          <Section title="Duas" lines={duas} />
-          <Section title="Reflection questions" lines={questions} />
-
-          <Section title="Quran references" lines={quranLines} />
+          <DetailSection title="Key reminders" lines={keyReminders} />
+          <DetailSection title="Action steps" lines={actionSteps} />
+          <DetailSection title="Duas" lines={duas} />
+          <DetailSection title="Reflection questions" lines={questions} />
+          <DetailSection title="Quran references" lines={quranLines} />
 
           {(note.share_card_text ?? "").trim() ? (
-            <View style={styles.cardShare}>
-              <Text style={styles.sectionTitle}>Share card</Text>
-              <Text style={styles.shareCard}>{note.share_card_text}</Text>
-            </View>
+            <Section title="Share card" top={20}>
+              <Text variant="quoteOwn">{note.share_card_text}</Text>
+            </Section>
           ) : null}
 
-          <View style={styles.actions}>
-            <Pressable style={styles.actionBtn} onPress={() => void onShare()}>
-              <Text style={styles.actionTxt}>Share</Text>
-            </Pressable>
-            <Pressable style={styles.actionBtnSecondary} onPress={() => void onCopy()}>
-              <Text style={styles.actionTxtSecondary}>Copy</Text>
-            </Pressable>
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10, marginTop: 24 }}>
+            <Button label="Share" onPress={() => void onShare()} style={{ flex: 1, minWidth: 140 }} />
+            <Button kind="quiet" label="Copy" onPress={() => void onCopy()} style={{ flex: 1, minWidth: 140 }} />
           </View>
 
-          <Text style={styles.disclaimer}>{note.disclaimer}</Text>
+          {note.disclaimer ? <Text variant="small">{note.disclaimer}</Text> : null}
         </ScrollView>
       </SafeAreaView>
     );
   }
 
   return (
-    <SafeAreaView style={styles.safe} edges={["bottom", "left", "right"]}>
-      <ScrollView contentContainerStyle={styles.pad} showsVerticalScrollIndicator={false}>
-        <Text style={styles.h1}>{localItem?.title ?? "Reflection"}</Text>
-        <Text style={styles.mono}>#{nid ?? "—"}</Text>
+    <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }} edges={["bottom", "left", "right"]}>
+      <HeaderBar title={localItem?.title ?? "Reflection"} onBack={() => router.back()} />
+      <ScrollView contentContainerStyle={{ paddingHorizontal: gutter, paddingBottom: 120, gap: 14 }} showsVerticalScrollIndicator={false}>
+        <Text variant="heading">{localItem?.title ?? "Reflection"}</Text>
+        <Text variant="small">#{nid ?? "—"}</Text>
         {localItem?.short_summary || localItem?.main_reminder ? (
-          <Text style={styles.summary}>
-            {localItem.main_reminder ?? localItem.short_summary}
-          </Text>
+          <Text variant="note">{localItem.main_reminder ?? localItem.short_summary}</Text>
         ) : (
-          <Text style={styles.body}>
+          <Text variant="secondary">
             {cloudFailed
               ? "We could not load this reflection. Check your connection and try again."
               : cloudMissing
@@ -294,18 +239,10 @@ function NoteDetailScreen() {
           </Text>
         )}
         {hasSignedIn && (cloudFailed || cloudMissing) ? (
-          <Pressable style={styles.retry} onPress={() => void noteQuery.refetch()}>
-            <Text style={styles.retryTxt}>Retry</Text>
-          </Pressable>
+          <Button label="Retry" onPress={() => void noteQuery.refetch()} />
         ) : null}
-        {!hasSignedIn ? (
-          <Pressable style={styles.primary} onPress={() => router.push("/login")}>
-            <Text style={styles.primaryTxt}>Sign in</Text>
-          </Pressable>
-        ) : null}
-        <Pressable style={styles.ghost} onPress={() => router.push("/new-sheet")}>
-          <Text style={styles.ghostTxt}>New reflection</Text>
-        </Pressable>
+        {!hasSignedIn ? <Button label="Sign in" onPress={() => router.push("/login")} /> : null}
+        <Button kind="quiet" label="New reflection" onPress={() => router.push("/new-sheet")} />
       </ScrollView>
     </SafeAreaView>
   );
@@ -318,89 +255,3 @@ export default function NoteDetailScreenExported() {
     </ScreenErrorBoundary>
   );
 }
-
-const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: stone },
-  center: { justifyContent: "center", alignItems: "center", gap: spacing.md },
-  pad: { padding: spacing.xl, paddingBottom: 120, gap: spacing.md },
-  hint: { fontSize: fontSizes.sm, color: muted },
-  typeLine: { fontSize: 10, fontWeight: "800", color: bronze, textTransform: "uppercase" },
-  dateLine: { fontSize: fontSizes.xs, color: muted, marginBottom: spacing.xs },
-  audioAttach: { gap: spacing.sm, marginBottom: spacing.sm },
-  audioAttachLbl: { fontSize: fontSizes.sm, fontWeight: "800", color: bronze },
-  h1: {
-    fontFamily: fontSerifHeading,
-    fontSize: 26,
-    fontWeight: "600",
-    color: ink,
-    lineHeight: 32,
-  },
-  mono: { fontSize: fontSizes.sm, color: muted },
-  body: { fontSize: fontSizes.md, color: muted, lineHeight: 22 },
-  summary: { fontSize: fontSizes.md, color: ink, lineHeight: 22 },
-  section: { gap: 6 },
-  sectionTitle: { fontSize: fontSizes.sm, fontWeight: "800", color: bronze, marginTop: spacing.sm },
-  bullet: { fontSize: fontSizes.md, color: ink, lineHeight: 22 },
-  cardShare: {
-    borderWidth: 1,
-    borderColor: border,
-    borderRadius: radii.md,
-    padding: spacing.md,
-    backgroundColor: cardBg,
-    gap: spacing.sm,
-  },
-  shareCard: { fontSize: fontSizes.md, color: ink, lineHeight: 22, fontStyle: "italic" },
-  actions: { flexDirection: "row", gap: spacing.sm, marginTop: spacing.md, flexWrap: "wrap" },
-  actionBtn: {
-    backgroundColor: emerald,
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
-    borderRadius: radii.pill,
-    minHeight: 48,
-    justifyContent: "center",
-  },
-  actionTxt: { color: "#fff", fontWeight: "800", fontSize: fontSizes.md },
-  actionBtnSecondary: {
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
-    borderRadius: radii.pill,
-    borderWidth: 1,
-    borderColor: border,
-    minHeight: 48,
-    justifyContent: "center",
-    backgroundColor: cardBg,
-  },
-  actionTxtSecondary: { color: emerald, fontWeight: "800", fontSize: fontSizes.md },
-  disclaimer: { fontSize: 11, color: muted, lineHeight: 16, marginTop: spacing.lg },
-  retry: {
-    alignSelf: "flex-start",
-    backgroundColor: emerald,
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
-    borderRadius: radii.pill,
-    minHeight: 48,
-    justifyContent: "center",
-    marginTop: spacing.sm,
-  },
-  retryTxt: { color: "#fff", fontWeight: "800" },
-  primary: {
-    alignSelf: "flex-start",
-    backgroundColor: emerald,
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
-    borderRadius: radii.pill,
-    minHeight: 48,
-    justifyContent: "center",
-    marginTop: spacing.md,
-  },
-  primaryTxt: { color: "#fff", fontWeight: "800" },
-  ghost: {
-    alignSelf: "flex-start",
-    marginTop: spacing.md,
-    paddingVertical: spacing.md,
-    paddingHorizontal: spacing.sm,
-    minHeight: 48,
-    justifyContent: "center",
-  },
-  ghostTxt: { fontWeight: "700", color: emerald, fontSize: fontSizes.md },
-});

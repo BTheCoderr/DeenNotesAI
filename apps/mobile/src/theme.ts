@@ -26,10 +26,17 @@ export const offlineRibbonColors = ribbon;
 
 export { fontSizes, radii, spacing, shadowCard, minTouchTarget, iconSizes, motion };
 
-/** Fraunces loads in `app/_layout.tsx`; fallback for web / if load fails. */
+/** Newsreader display — loaded in `app/_layout.tsx`. */
 export const fontSerifHeading = Platform.select({
-  ios: "Fraunces_700Bold",
-  android: "Fraunces_700Bold",
+  ios: "NewsreaderDisplay-Medium",
+  android: "NewsreaderDisplay-Medium",
+  web: "Georgia",
+  default: "serif",
+});
+
+export const fontTextRegular = Platform.select({
+  ios: "NewsreaderText-Regular",
+  android: "NewsreaderText-Regular",
   web: "Georgia",
   default: "serif",
 });

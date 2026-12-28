@@ -1,7 +1,5 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
-import { LOCATION_FALLBACK } from "../contracts/prayer-preferences";
-
 export type PrayerLocationMode = "device" | "manual";
 
 /** Mirrors web prayer location/method prefs for API query construction. */
@@ -13,6 +11,8 @@ export type MobilePrayerLocationPrefs = {
   city: string;
   country: string;
   region?: string;
+  /** Last AlAdhan IANA zone for this location (refines calendar-day requests). */
+  timeZone?: string;
   method: number;
   school: 0 | 1;
   adjustment?: number;
@@ -23,9 +23,8 @@ const KEY = "deennotes.mobile.prayer.locationPrefs.v2";
 function defaultPrefs(): MobilePrayerLocationPrefs {
   return {
     locationMode: "manual",
-    city: LOCATION_FALLBACK.city,
-    country: LOCATION_FALLBACK.country,
-    region: LOCATION_FALLBACK.region,
+    city: "",
+    country: "",
     method: 2,
     school: 0,
   };
@@ -49,7 +48,8 @@ function migrateLegacy(raw: string): MobilePrayerLocationPrefs | null {
       longitude: hasCoords ? o.longitude : undefined,
       city: o.city,
       country: o.country,
-      region: o.region ?? LOCATION_FALLBACK.region,
+      region: o.region,
+      timeZone: typeof o.timeZone === "string" ? o.timeZone : undefined,
       method: typeof o.method === "number" ? o.method : 2,
       school: o.school === 1 ? 1 : 0,
       adjustment: typeof o.adjustment === "number" ? o.adjustment : undefined,
@@ -84,7 +84,8 @@ export async function readMobilePrayerLocationPrefs(): Promise<MobilePrayerLocat
       longitude: hasCoords ? o.longitude : undefined,
       city: o.city,
       country: o.country,
-      region: o.region ?? LOCATION_FALLBACK.region,
+      region: o.region,
+      timeZone: typeof o.timeZone === "string" ? o.timeZone : undefined,
       method: typeof o.method === "number" ? o.method : 2,
       school: o.school === 1 ? 1 : 0,
       adjustment: typeof o.adjustment === "number" ? o.adjustment : undefined,
@@ -105,6 +106,7 @@ export async function writeMobilePrayerLocationPrefs(
     city: next.city ?? prev.city,
     country: next.country ?? prev.country,
     region: next.region ?? prev.region,
+    timeZone: next.timeZone ?? prev.timeZone,
     method: next.method ?? prev.method,
     school: next.school ?? prev.school,
     adjustment:

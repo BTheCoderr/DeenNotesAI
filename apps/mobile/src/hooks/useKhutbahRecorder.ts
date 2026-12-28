@@ -6,22 +6,57 @@ async function removeTemp(uri?: string | null) {
   catch { Alert.alert("Cleanup incomplete", "A temporary recording may remain on this device."); }
 }
 import { meterLevel } from "@shared/khutbah-session";
-import { Audio } from "expo-av";
+import {
+  AudioModule,
+  RecordingPresets,
+  requestRecordingPermissionsAsync,
+  setAudioModeAsync,
+  type AudioRecorder,
+} from "expo-audio";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Alert, AppState, Platform } from "react-native";
 
 import { captureAppIssue } from "../lib/sentry/mobile";
+import {
+  pauseQuranForKhutbahRecording,
+  setKhutbahRecordingActive,
+} from "../lib/mobile-audio-coordinator";
 
 async function restorePlaybackMode() {
   if (Platform.OS !== "ios") return;
-  await Audio.setAudioModeAsync({ allowsRecordingIOS: false, playsInSilentModeIOS: true, staysActiveInBackground: false })
+  await setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true, shouldPlayInBackground: false })
     .catch(() => { Alert.alert("Audio unavailable", "Reopen DeenNotes if playback sounds quiet."); });
+}
+
+/** The native recorder takes one flat object: shared settings plus this platform's own. */
+function createRecorder(): AudioRecorder {
+  const { android, ios, web, ...shared } = RecordingPresets.HIGH_QUALITY;
+  const platform = Platform.OS === "ios" ? ios : Platform.OS === "android" ? android : web;
+  // eslint-disable-next-line import/namespace -- AudioModule is a native object, not a namespace
+  return new AudioModule.AudioRecorder({ ...shared, isMeteringEnabled: true, ...platform });
+}
+
+/** Stops and frees the recorder. Reads the URI and duration first: both reset once it stops. */
+async function finishRecorder(rec: AudioRecorder): Promise<{ uri: string | null; durationMillis: number; error?: unknown }> {
+  let uri: string | null = null;
+  let durationMillis = 0;
+  let error: unknown;
+  try {
+    uri = rec.uri;
+    durationMillis = rec.getStatus().durationMillis;
+    await rec.stop();
+    uri = rec.uri ?? uri;
+  } catch (e) {
+    error = e ?? new Error("Recorder failed to stop");
+  }
+  try { rec.release(); } catch { /* already released */ }
+  return { uri, durationMillis, error };
 }
 
 export type KhutbahRecorderPhase = "idle" | "recording" | "paused" | "interrupted";
 
 /**
- * Lightweight recorder for khutbah capture. Pause/resume exposed on Android (API 24+); iOS expo-av only supports pause on Android per SDK typing.
+ * Lightweight recorder for khutbah capture. Pause/resume is only offered on Android; iOS uses Stop.
  */
 export function useKhutbahRecorder(): {
   phase: KhutbahRecorderPhase;
@@ -38,7 +73,7 @@ export function useKhutbahRecorder(): {
 } {
   const startingRef = useRef(false);
   const mountedRef = useRef(true);
-  const recordingRef = useRef<Audio.Recording | null>(null);
+  const recordingRef = useRef<AudioRecorder | null>(null);
   const [starting, setStarting] = useState(false);
   const [phase, setPhase] = useState<KhutbahRecorderPhase>("idle");
   const [level, setLevel] = useState<number | null>(null);
@@ -53,7 +88,12 @@ export function useKhutbahRecorder(): {
       mountedRef.current = false;
       const rec = recordingRef.current;
       recordingRef.current = null;
-      if (rec) void rec.stopAndUnloadAsync().catch(() => {}).then(() => removeTemp(rec.getURI())).finally(restorePlaybackMode);
+      if (rec) {
+        void finishRecorder(rec).then(({ uri }) => removeTemp(uri)).finally(() => {
+          setKhutbahRecordingActive(false);
+          void restorePlaybackMode();
+        });
+      }
     };
   }, []);
 
@@ -61,37 +101,36 @@ export function useKhutbahRecorder(): {
     if (phase !== "recording" && phase !== "interrupted") return;
     const rec = recordingRef.current;
     if (!rec) return;
-    let active = true;
-    const check = async () => {
+    // expo-audio has no progress callback for recorders, so poll for level, time and interruptions.
+    const check = () => {
+      if (recordingRef.current !== rec) return;
       try {
-        const status = await rec.getStatusAsync();
-        if (!active || recordingRef.current !== rec) return;
+        const status = rec.getStatus();
         setPhase(status.isRecording ? "recording" : "interrupted");
-        if (!status.isRecording) setLevel(null);
+        setLevel(status.isRecording ? meterLevel(status.metering) : null);
+        if (status.isRecording) setElapsedMs(status.durationMillis);
       } catch {
-        if (active && recordingRef.current === rec) setPhase("interrupted");
+        setPhase("interrupted");
+        setLevel(null);
       }
     };
+    const timer = setInterval(check, 280);
     const subscription = AppState.addEventListener("change", state => {
-      if (state === "active") void check();
+      if (state === "active") check();
     });
-    return () => { active = false; subscription.remove(); };
+    return () => { clearInterval(timer); subscription.remove(); };
   }, [phase]);
 
   const discard = useCallback(async (pendingUri?: string) => {
     const rec = recordingRef.current;
     recordingRef.current = null;
     if (rec) {
-      try {
-        await rec.stopAndUnloadAsync();
-      } catch {
-        /* already unloaded or too short */
-      } finally {
-        await removeTemp(rec.getURI());
-        await restorePlaybackMode();
-      }
+      const { uri } = await finishRecorder(rec);
+      await removeTemp(uri);
+      await restorePlaybackMode();
     }
     await removeTemp(pendingUri);
+    setKhutbahRecordingActive(false);
     setPhase("idle");
     setElapsedMs(0);
   }, []);
@@ -102,46 +141,33 @@ export function useKhutbahRecorder(): {
     setStarting(true);
     setLevel(null);
     let attemptedAudioMode = false;
+    let pending: AudioRecorder | null = null;
     setPermissionDenied(false);
     try {
-      const perm = await Audio.requestPermissionsAsync();
+      const perm = await requestRecordingPermissionsAsync();
       if (!mountedRef.current) return;
       if (!perm.granted) {
         setPermissionDenied(true);
         return;
       }
+      await pauseQuranForKhutbahRecording();
       attemptedAudioMode = true;
-      await Audio.setAudioModeAsync({
-        allowsRecordingIOS: true,
-        playsInSilentModeIOS: true,
-        staysActiveInBackground: Platform.OS === "ios" && background,
+      // Claim the session first, so the Quran player cannot switch it back to playback mid-start.
+      setKhutbahRecordingActive(true);
+      const keepRecordingInBackground = Platform.OS === "ios" && background;
+      await setAudioModeAsync({
+        allowsRecording: true,
+        playsInSilentMode: true,
+        shouldPlayInBackground: keepRecordingInBackground,
+        allowsBackgroundRecording: keepRecordingInBackground,
       });
       if (!mountedRef.current) return;
-      let current: Audio.Recording | null = null;
-      const { recording } = await Audio.Recording.createAsync(
-        { ...Audio.RecordingOptionsPresets.HIGH_QUALITY, isMeteringEnabled: true },
-        (status) => {
-          if (!mountedRef.current || !current || current !== recordingRef.current) return;
-          if (!status.isRecording) {
-            setLevel(null);
-            setPhase(prev => prev === "recording" ? "interrupted" : prev);
-            return;
-          }
-          setPhase(prev => prev === "interrupted" ? "recording" : prev);
-          setLevel(meterLevel(status.metering));
-          if (typeof status.durationMillis === "number") {
-            setElapsedMs(status.durationMillis);
-          }
-        },
-        280,
-      );
-      if (!mountedRef.current) {
-        await recording.stopAndUnloadAsync().catch(() => {});
-        await removeTemp(recording.getURI());
-        return;
-      }
-      current = recording;
-      recordingRef.current = recording;
+      pending = createRecorder();
+      await pending.prepareToRecordAsync();
+      if (!mountedRef.current) return;
+      pending.record();
+      recordingRef.current = pending;
+      pending = null;
       setElapsedMs(0);
       setPhase("recording");
     } catch (err) {
@@ -150,7 +176,14 @@ export function useKhutbahRecorder(): {
       Alert.alert("Could not start", "Microphone recording failed to start. Try again briefly.");
       await discard();
     } finally {
-      if (attemptedAudioMode && !recordingRef.current) await restorePlaybackMode();
+      if (pending) {
+        const { uri } = await finishRecorder(pending);
+        await removeTemp(uri);
+      }
+      if (attemptedAudioMode && !recordingRef.current) {
+        await restorePlaybackMode();
+        setKhutbahRecordingActive(false);
+      }
       startingRef.current = false;
       if (mountedRef.current) setStarting(false);
     }
@@ -161,7 +194,7 @@ export function useKhutbahRecorder(): {
     if (!rec || phase !== "recording") return;
     if (!supportsPauseResume) return;
     try {
-      await rec.pauseAsync();
+      rec.pause();
       setPhase("paused");
     } catch {
       Alert.alert("Pause unavailable", "On this device, use Stop when you have captured enough.");
@@ -172,7 +205,7 @@ export function useKhutbahRecorder(): {
     const rec = recordingRef.current;
     if (!rec || phase !== "paused") return;
     try {
-      await rec.startAsync();
+      rec.record();
       setPhase("recording");
     } catch {
       Alert.alert("Could not resume", "Please stop and save, or discard and record again.");
@@ -186,16 +219,15 @@ export function useKhutbahRecorder(): {
       setPhase("idle");
       return { uri: null, durationMillis: elapsedMs };
     }
+    const result = await finishRecorder(rec);
     try {
-      const status = await rec.stopAndUnloadAsync();
-      const uri = rec.getURI();
-      const dur =
-        typeof status.durationMillis === "number" ? status.durationMillis : elapsedMs;
+      if (result.error) throw result.error;
+      const dur = result.durationMillis > 0 ? result.durationMillis : elapsedMs;
       setPhase("idle");
       setElapsedMs(0);
-      return { uri, durationMillis: dur };
+      return { uri: result.uri, durationMillis: dur };
     } catch (err) {
-      await removeTemp(rec.getURI());
+      await removeTemp(result.uri);
       captureAppIssue("khutbah_record_stop", err);
       Alert.alert(
         "Recording interrupted",
@@ -205,6 +237,7 @@ export function useKhutbahRecorder(): {
       setElapsedMs(0);
       return { uri: null, durationMillis: elapsedMs };
     } finally {
+      setKhutbahRecordingActive(false);
       await restorePlaybackMode();
     }
   }, [elapsedMs]);

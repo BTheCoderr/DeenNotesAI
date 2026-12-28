@@ -21,6 +21,9 @@ export function usePrayerMonth(opts?: Opts) {
     queryFn: async () => {
       const stored = await readMobilePrayerLocationPrefs();
       const q = prayerTodayQueryFromPrefs(stored);
+      if (!q) {
+        throw new Error("Choose a city or enable location to load the calendar.");
+      }
       return fetchPrayerMonth({ ...q, year: y, month: m });
     },
     staleTime: 3_600_000,

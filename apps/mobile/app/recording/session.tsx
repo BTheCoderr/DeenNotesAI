@@ -1,41 +1,25 @@
 import * as FileSystem from "expo-file-system/legacy";
 import { useMobileSession } from "../../src/hooks/useMobileSession";
-import { useNavigation, usePreventRemove } from "@react-navigation/native";
+import { useNavigation, usePreventRemove } from "expo-router/react-navigation";
 import { useRouter } from "expo-router";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import {
-  ActivityIndicator,
-  Alert,
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Switch,
-  Text,
-  View,
-} from "react-native";
+import { Alert, Platform, ScrollView, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { useKhutbahRecorder } from "../../src/hooks/useKhutbahRecorder";
 import { ScreenErrorBoundary } from "../../src/components/ScreenErrorBoundary";
+import { DiscardConfirmSheet } from "../../src/components/mihrab/DiscardConfirmSheet";
+import { Button } from "../../src/design-system/Button";
+import { RecordingControls, Waveform } from "../../src/design-system/Khutbah";
+import { Row } from "../../src/design-system/Row";
+import { ErrorNote, Skeleton } from "../../src/design-system/Status";
+import { Text } from "../../src/design-system/Text";
 import { formatDurationShort } from "../../src/lib/khutbah-compose";
 import { commitKhutbahRecording } from "../../src/lib/khutbah-recordings-storage";
 import { safeBack } from "../../src/lib/navigation/safe-back";
 import { usePremium } from "../../src/hooks/usePremium";
 import { usePremiumFeatureFlags } from "../../src/hooks/usePremiumFeatureFlags";
-import {
-  border,
-  bronze,
-  cardBg,
-  emerald,
-  fontSerifHeading,
-  fontSizes,
-  ink,
-  muted,
-  radii,
-  spacing,
-  stone,
-} from "../../src/theme";
+import { SceneTheme, useTheme } from "../../src/theme/ThemeProvider";
 
 function KhutbahRecordingSessionScreen({ owner }: { owner: string | null }) {
   const router = useRouter();
@@ -61,6 +45,8 @@ function KhutbahRecordingSessionScreen({ owner }: { owner: string | null }) {
   const [pending, setPending] = useState<{ uri: string; durationMillis: number } | null>(null);
   const [markers, setMarkers] = useState<number[]>([]);
   const [saving, setSaving] = useState(false);
+  const [discardNav, setDiscardNav] = useState<null | (() => void)>(null);
+  const { c, gutter } = useTheme();
 
   const pendingUri = useRef<string | null>(null);
   const mounted = useRef(true);
@@ -82,15 +68,14 @@ function KhutbahRecordingSessionScreen({ owner }: { owner: string | null }) {
 
   usePreventRemove(active || saving || starting, ({ data }) => {
     if (starting || saving) return;
-    Alert.alert("Leave without saving?", "The recording and timestamps will be discarded.", [
-      { text: "Stay", style: "cancel" },
-      { text: "Discard", style: "destructive", onPress: async () => {
+    setDiscardNav(() => () => {
+      void (async () => {
         await discard(pending?.uri);
         pendingUri.current = null;
         setPending(null);
         navigation.dispatch(data.action);
-      } },
-    ]);
+      })();
+    });
   });
 
   useEffect(() => {
@@ -150,131 +135,167 @@ function KhutbahRecordingSessionScreen({ owner }: { owner: string | null }) {
 
   if (!premium.isHydrated) {
     return (
-      <SafeAreaView style={[styles.safe, { justifyContent: "center", alignItems: "center" }]} edges={["top", "bottom", "left", "right"]}>
-        <ActivityIndicator size="large" color={emerald} />
+      <SafeAreaView style={{ flex: 1, backgroundColor: c.bg, justifyContent: "center", alignItems: "center" }} edges={["top", "bottom", "left", "right"]}>
+        <Skeleton height={48} width={120} />
       </SafeAreaView>
     );
   }
 
   if (gateRecording) {
     return (
-      <SafeAreaView style={styles.safe} edges={["top", "bottom", "left", "right"]}>
-        <View style={styles.inner}>
-          <Text style={styles.overline}>DeenNotes Plus</Text>
-          <Text style={styles.title}>Khutbah recording</Text>
-          <Text style={styles.lead}>
-            Local khutbah audio capture is available with DeenNotes Plus.
-          </Text>
-          <Pressable style={styles.primary} onPress={() => premium.openPaywall("khutbah_recording")}>
-            <Text style={styles.primaryTxt}>Explore Plus calmly</Text>
-          </Pressable>
-          <Pressable style={styles.ghost} onPress={() => safeBack(router, navigation, "/new-sheet")}>
-            <Text style={styles.ghostTxt}>Return to New reflection</Text>
-          </Pressable>
+      <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }} edges={["top", "bottom", "left", "right"]}>
+        <View style={{ padding: gutter, gap: 16 }}>
+          <Text variant="title">Khutbah recording</Text>
+          <Text variant="secondary">Local khutbah audio capture is available with DeenNotes Plus.</Text>
+          <Button label="Explore Plus" onPress={() => premium.openPaywall("khutbah_recording")} />
+          <Button kind="text" label="Return to New" onPress={() => safeBack(router, navigation, "/new-sheet")} />
         </View>
       </SafeAreaView>
     );
   }
 
-  return (
-    <SafeAreaView style={styles.safe} edges={["top", "bottom", "left", "right"]}>
-      <ScrollView contentContainerStyle={[styles.inner, { flex: 0, flexGrow: 1 }]}>
-        <Text style={styles.overline}>Local only</Text>
-        <Text style={styles.title}>Khutbah Studio</Text>
-        <Text style={styles.lead}>Record only with permission. Audio stays on this device unless you choose to share it.</Text>
-        <Text style={styles.lead}>{hint}</Text>
+  const showControls = active && !pending;
+  const statusLabel = saving
+    ? "Saving…"
+    : pending
+      ? "Unsaved recording"
+      : phase === "interrupted"
+        ? "Interrupted"
+        : phase === "recording"
+          ? "Recording on this phone"
+          : phase === "paused"
+            ? "Paused"
+            : "Ready to record";
 
-        {Platform.OS === "ios" && !active ? (
-          <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.sm }}>
-            <Text style={[styles.lead, { flex: 1 }]}>Keep recording when locked or in another app</Text>
-            <Switch accessibilityLabel="Continue recording in background" value={background}
-              disabled={starting || saving} onValueChange={setBackground} />
-          </View>
-        ) : null}
-        <View style={styles.card}>
-          <View style={styles.statusRow}>
-            <View style={[styles.statusDot, phase === "recording" && { backgroundColor: emerald }]} />
-            <Text style={styles.lead}>{saving ? "Saving…" : pending ? "Unsaved recording" : phase === "interrupted" ? "Interrupted" : phase === "recording" ? "Recording" : phase === "paused" ? "Paused" : "Ready to record"}</Text>
-          </View>
-          <Text style={styles.timer} accessibilityLabel={`Elapsed recording time ${formatDurationShort(pending?.durationMillis ?? elapsedMs)}`}>
+  return (
+    <SceneTheme scene={phase === "recording" ? "recording" : null}>
+      <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }} edges={["top", "bottom", "left", "right"]}>
+        <DiscardConfirmSheet
+          open={!!discardNav}
+          title="Leave without saving?"
+          body="The recording and timestamps will be discarded."
+          keepLabel="Stay"
+          discardLabel="Discard and leave"
+          onKeep={() => setDiscardNav(null)}
+          onDiscard={() => {
+            setDiscardNav(null);
+            discardNav?.();
+          }}
+        />
+        <ScrollView contentContainerStyle={{ paddingHorizontal: gutter, paddingBottom: 32, gap: 16 }}>
+          <Text variant="small" tone="goldText" style={{ fontWeight: "700", letterSpacing: 1.2 }}>
+            LOCAL ONLY
+          </Text>
+          <Text variant="secondary">{hint}</Text>
+          {permissionDenied ? (
+            <ErrorNote>Microphone access is off. Enable it in Settings to capture here.</ErrorNote>
+          ) : null}
+
+          {Platform.OS === "ios" && !active ? (
+            <Row
+              first
+              kind="switch"
+              title="Keep recording when locked"
+              sub="Microphone can stay on when you switch apps"
+              value={background}
+              disabled={starting || saving}
+              onPress={() => setBackground((b) => !b)}
+            />
+          ) : null}
+
+          <Text variant="secondary" accessibilityLiveRegion="polite">
+            {statusLabel}
+          </Text>
+          <Text
+            variant="timer"
+            center
+            accessibilityLabel={`Elapsed recording time ${formatDurationShort(pending?.durationMillis ?? elapsedMs)}`}
+          >
             {formatDurationShort(pending?.durationMillis ?? elapsedMs)}
           </Text>
-          {phase === "recording" && level !== null ? (
-            <View accessibilityRole="progressbar" accessibilityLabel="Microphone level"
-              accessibilityValue={{ min: 0, max: 100, now: Math.round(level * 100) }}
-              style={{ width: "100%", height: 8, borderRadius: 4, backgroundColor: border, overflow: "hidden" }}>
-              <View style={{ backgroundColor: emerald, height: 8, width: `${level * 100}%` }} />
-            </View>
+          {phase === "recording" && level !== null ? <Waveform level={level} active /> : null}
+
+          {active && !pending ? (
+            <>
+              <Button
+                kind="quiet"
+                icon="flag"
+                label="Mark this moment"
+                disabled={saving || phase !== "recording" || elapsedMs < 1}
+                onPress={() => {
+                  const ms = Math.floor(elapsedMs);
+                  setMarkers((prev) => (prev.includes(ms) ? prev : [...prev, ms]));
+                }}
+              />
+              {markers.length ? (
+                <Text variant="secondary">
+                  Marked {formatDurationShort(markers[markers.length - 1])} · {markers.length} total
+                </Text>
+              ) : null}
+            </>
           ) : null}
-          {active && !pending ? <>
-            <Pressable accessibilityRole="button" style={styles.secondary} disabled={saving || phase !== "recording" || elapsedMs < 1}
-              onPress={() => {
-                const ms = Math.floor(elapsedMs);
-                setMarkers(prev => prev.includes(ms) ? prev : [...prev, ms]);
-              }}>
-              <Text style={styles.secondaryTxt}>Add timestamp</Text>
-            </Pressable>
-            {markers.length ? <Text style={styles.lead}>Marked {formatDurationShort(markers[markers.length - 1])} · {markers.length} total</Text> : null}
-          </> : null}
-        </View>
 
-        {!active ? (
-          <Pressable
-            style={styles.primary}
-            onPress={() => { setMarkers([]); void start(background); }}
-            disabled={saving || starting}
-            accessibilityRole="button"
-            accessibilityLabel="Start recording"
-          >
-            <Text style={styles.primaryTxt}>{starting ? "Preparing microphone…" : "Begin capture"}</Text>
-          </Pressable>
-        ) : (
-          <View style={styles.row}>
-            {supportsPauseResume && !pending && phase !== "interrupted" && !saving ? (
-              phase === "recording" ? (
-                <Pressable style={styles.secondary} onPress={() => void pause()}>
-                  <Text style={styles.secondaryTxt}>Pause</Text>
-                </Pressable>
-              ) : (
-                <Pressable style={styles.secondary} onPress={() => void resume()}>
-                  <Text style={styles.secondaryTxt}>Resume</Text>
-                </Pressable>
-              )
-            ) : null}
-            <Pressable
-              style={[styles.primary, styles.primaryGrow]}
-              onPress={() => void onStopAndSave()}
+          {!active ? (
+            <Button
+              label={starting ? "Preparing microphone…" : "Begin capture"}
+              busy={starting}
               disabled={saving}
-            >
-              <Text style={styles.primaryTxt}>{saving ? "Saving…" : pending ? "Retry save" : "Stop & save"}</Text>
-            </Pressable>
-          </View>
-        )}
+              onPress={() => {
+                setMarkers([]);
+                void start(background);
+              }}
+            />
+          ) : showControls ? (
+            <RecordingControls
+              paused={phase === "paused"}
+              busy={saving}
+              onPause={
+                supportsPauseResume && phase !== "interrupted"
+                  ? () => void (phase === "recording" ? pause() : resume())
+                  : undefined
+              }
+              onStop={() => void onStopAndSave()}
+              onDiscard={() =>
+                Alert.alert("Discard recording?", "This cannot be undone.", [
+                  { text: "Keep", style: "cancel" },
+                  { text: "Discard", style: "destructive", onPress: () => void discard() },
+                ])
+              }
+            />
+          ) : (
+            <Button
+              label={saving ? "Saving…" : pending ? "Retry save" : "Stop & save"}
+              busy={saving}
+              onPress={() => void onStopAndSave()}
+            />
+          )}
 
-        {active ? (
-          <Pressable
-            style={styles.ghost}
-            disabled={saving}
-            onPress={() => {
-              Alert.alert("Discard capture?", "Delete this temporary recording and its timestamps?", [
-                { text: "Cancel", style: "cancel" },
-                {
-                  text: "Discard",
-                  style: "destructive",
-                  onPress: () => { pendingUri.current = null; setPending(null); void discard(pending?.uri); },
-                },
-              ]);
-            }}
-          >
-            <Text style={styles.ghostTxt}>Discard</Text>
-          </Pressable>
-        ) : (
-          <Pressable style={styles.ghost} disabled={starting} onPress={() => safeBack(router, navigation, "/(tabs)")}>
-            <Text style={styles.ghostTxt}>Close</Text>
-          </Pressable>
-        )}
-      </ScrollView>
-    </SafeAreaView>
+          {active ? (
+            <Button
+              kind="destructive"
+              label="Discard capture"
+              disabled={saving}
+              onPress={() =>
+                Alert.alert("Discard capture?", "Delete this temporary recording and its timestamps?", [
+                  { text: "Cancel", style: "cancel" },
+                  {
+                    text: "Discard",
+                    style: "destructive",
+                    onPress: () => {
+                      pendingUri.current = null;
+                      setPending(null);
+                      void discard(pending?.uri);
+                    },
+                  },
+                ])
+              }
+            />
+          ) : (
+            <Button kind="text" label="Close" disabled={starting} onPress={() => safeBack(router, navigation, "/(tabs)")} />
+          )}
+        </ScrollView>
+      </SafeAreaView>
+    </SceneTheme>
   );
 }
 
@@ -293,64 +314,3 @@ function ScopedScreen({ owner }: { owner: string | null }) {
   );
 }
 
-const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: stone },
-  inner: { flex: 1, padding: spacing.xl, gap: spacing.lg },
-  overline: {
-    fontSize: fontSizes.xs,
-    fontWeight: "800",
-    color: bronze,
-    textTransform: "uppercase",
-    letterSpacing: 1,
-  },
-  title: {
-    fontFamily: fontSerifHeading,
-    fontSize: 26,
-    color: ink,
-    lineHeight: 32,
-  },
-  lead: { fontSize: fontSizes.sm, color: muted, lineHeight: 22 },
-  card: {
-    borderWidth: 1,
-    borderColor: border,
-    borderRadius: radii.lg,
-    backgroundColor: cardBg,
-    padding: spacing.xl,
-    gap: spacing.lg,
-    alignItems: "center",
-  },
-  statusRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
-  statusDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: muted },
-  timer: {
-    fontSize: 52,
-    fontVariant: ["tabular-nums"],
-    color: ink,
-    fontWeight: "600",
-  },
-  row: { flexDirection: "row", gap: spacing.sm, alignItems: "stretch" },
-  primary: {
-    alignSelf: "stretch",
-    backgroundColor: emerald,
-    paddingVertical: spacing.md,
-    paddingHorizontal: spacing.xl,
-    borderRadius: radii.pill,
-    minHeight: 52,
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  primaryGrow: { flex: 1 },
-  primaryTxt: { color: "#fff", fontWeight: "800", fontSize: fontSizes.md },
-  secondary: {
-    borderWidth: 1,
-    borderColor: border,
-    borderRadius: radii.pill,
-    paddingVertical: spacing.md,
-    paddingHorizontal: spacing.lg,
-    minHeight: 52,
-    justifyContent: "center",
-    backgroundColor: cardBg,
-  },
-  secondaryTxt: { color: ink, fontWeight: "800", fontSize: fontSizes.md },
-  ghost: { alignSelf: "center", paddingVertical: spacing.md, minHeight: 44, justifyContent: "center" },
-  ghostTxt: { color: muted, fontWeight: "700", fontSize: fontSizes.sm },
-});

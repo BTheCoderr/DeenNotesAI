@@ -102,7 +102,7 @@ export function newKhutbahRecordingId(): string {
 }
 
 /**
- * Persist file from expo-av Recording URI into app documents + append metadata row.
+ * Persist file from the recorder's temporary URI into app documents + append metadata row.
  */
 export async function commitKhutbahRecording(input: {
   owner: string | null;

@@ -1,22 +1,16 @@
-import { useRouter } from "expo-router";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Linking from "expo-linking";
+import { useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
-import {
-  LayoutAnimation,
-  Platform,
-  Pressable,
-  ScrollView,
-  Switch,
-  StyleSheet,
-  Text,
-  UIManager,
-  View,
-} from "react-native";
+import { LayoutAnimation, Platform, Pressable, ScrollView, UIManager, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import AsyncStorage from "@react-native-async-storage/async-storage";
-
-import { DeenNotesAppIconMark } from "../src/components/brand/DeenNotesAppIconMark";
+import { Button } from "../src/design-system/Button";
+import { ProgressDots } from "../src/design-system/Chrome";
+import { Mark } from "../src/design-system/Mark";
+import { Row, Section } from "../src/design-system/Row";
+import { ErrorNote, Ornament } from "../src/design-system/Status";
+import { Text } from "../src/design-system/Text";
 import {
   ONBOARDING_INTENTIONS,
   ONBOARDING_STEPS,
@@ -26,35 +20,30 @@ import {
 import { REFLECTION_LANGUAGE_OPTIONS } from "../src/contracts/quran-preferences";
 import type { ReflectionLanguageCode } from "../src/contracts/quran-preferences";
 import { DEENNOTES_SAFETY_DISCLAIMER } from "../src/contracts/safety-copy";
-import {
-  border,
-  bronze,
-  cardBg,
-  emerald,
-  fontSerifHeading,
-  fontSizes,
-  ink,
-  muted,
-  radii,
-  spacing,
-  stone,
-} from "../src/theme";
-
-import { writeMobileQuranPrefs } from "../src/lib/mobile-quran-prefs";
-import { logProductEvent } from "../src/lib/analytics/mobile-product-events";
-import { getLegalPrivacyUrl, getLegalTermsUrl } from "../src/lib/purchases/expo-extra";
 import { hasAnalyticsConsent, setAnalyticsConsent } from "../src/lib/analytics/analytics-consent";
+import { logProductEvent } from "../src/lib/analytics/mobile-product-events";
 import { maybeLogRetentionDailyOpen } from "../src/lib/analytics/retention-daily";
+import { writeMobileQuranPrefs } from "../src/lib/mobile-quran-prefs";
+import { getLegalPrivacyUrl, getLegalTermsUrl } from "../src/lib/purchases/expo-extra";
 import { isProductAnalyticsConfigured } from "../src/lib/sentry/mobile";
+import { useTheme } from "../src/theme/ThemeProvider";
+
 const DONE_KEY = "deennotes.mobile.onboarding.v1";
 const ANSWERS_KEY = "deennotes.mobile.onboarding.answers.v1";
 
 export default function OnboardingScreen() {
+  const { c, gutter } = useTheme();
   const router = useRouter();
   const [stepIndex, setStepIndex] = useState(0);
   const [intentions, setIntentions] = useState<Set<OnboardingIntentionId>>(new Set());
   const [quranLang, setQuranLang] = useState<ReflectionLanguageCode>("en");
   const [reflectionLang, setReflectionLang] = useState<ReflectionLanguageCode>("en");
+  const [analyticsAllowed, setAnalyticsAllowed] = useState(false);
+  const [analyticsBusy, setAnalyticsBusy] = useState(false);
+  const [analyticsError, setAnalyticsError] = useState(false);
+  const seenSteps = useRef(new Set<number>());
+  const finishing = useRef(false);
+  const [finishError, setFinishError] = useState(false);
 
   useEffect(() => {
     if (Platform.OS === "android" && UIManager.setLayoutAnimationEnabledExperimental) {
@@ -66,21 +55,19 @@ export default function OnboardingScreen() {
     LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
     setStepIndex((i) => Math.max(0, Math.min(ONBOARDING_STEPS.length - 1, i + delta)));
   }
+
   const step = ONBOARDING_STEPS[stepIndex];
-  const [analyticsAllowed, setAnalyticsAllowed] = useState(false);
-  const [analyticsBusy, setAnalyticsBusy] = useState(false);
-  const [analyticsError, setAnalyticsError] = useState(false);
-  const seenSteps = useRef(new Set<number>());
-  const finishing = useRef(false);
-  const [finishError, setFinishError] = useState(false);
+
   useEffect(() => {
     void hasAnalyticsConsent().then(setAnalyticsAllowed);
   }, []);
+
   useEffect(() => {
     if (!analyticsAllowed || seenSteps.current.has(stepIndex)) return;
     seenSteps.current.add(stepIndex);
     logProductEvent("onboarding_step_view", { step: stepIndex + 1 });
   }, [analyticsAllowed, stepIndex]);
+
   async function toggleAnalytics(value: boolean) {
     setAnalyticsBusy(true);
     setAnalyticsError(false);
@@ -110,20 +97,20 @@ export default function OnboardingScreen() {
     finishing.current = true;
     setFinishError(false);
     try {
-    const answers: OnboardingAnswersContract = {
-      journeyGoals: [...intentions],
-      preferredQuranEncTranslationKey: quranLang,
-      reflectionLanguage: reflectionLang,
-      completedAt: new Date().toISOString(),
-    };
-    await AsyncStorage.setItem(ANSWERS_KEY, JSON.stringify(answers));
-    await writeMobileQuranPrefs({
-      language: reflectionLang,
-      translationKey: quranLang,
-    });
-    await AsyncStorage.setItem(DONE_KEY, "1");
-    logProductEvent(skipped ? "onboarding_skipped" : "onboarding_completed");
-    router.replace("/(tabs)");
+      const answers: OnboardingAnswersContract = {
+        journeyGoals: [...intentions],
+        preferredQuranEncTranslationKey: quranLang,
+        reflectionLanguage: reflectionLang,
+        completedAt: new Date().toISOString(),
+      };
+      await AsyncStorage.setItem(ANSWERS_KEY, JSON.stringify(answers));
+      await writeMobileQuranPrefs({
+        language: reflectionLang,
+        translationKey: quranLang,
+      });
+      await AsyncStorage.setItem(DONE_KEY, "1");
+      logProductEvent(skipped ? "onboarding_skipped" : "onboarding_completed");
+      router.replace("/(tabs)");
     } catch {
       finishing.current = false;
       setFinishError(true);
@@ -131,162 +118,161 @@ export default function OnboardingScreen() {
   }
 
   return (
-    <SafeAreaView style={styles.safe} edges={["top", "bottom", "left", "right"]}>
-      <ScrollView contentContainerStyle={styles.scroll}>
-        <DeenNotesAppIconMark size={40} style={{ alignSelf: "flex-start", marginBottom: spacing.md }} />
-        <Text style={styles.dots}>
-          {stepIndex + 1} / {ONBOARDING_STEPS.length}
-        </Text>
-        <Text style={styles.stepFoot}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }} edges={["top", "bottom", "left", "right"]}>
+      <ScrollView
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={{ paddingHorizontal: gutter, paddingTop: 12, paddingBottom: 40 }}
+      >
+        <View style={{ marginBottom: 18 }}>
+          <Mark height={36} label="Mihrab bookmark" />
+        </View>
+        <ProgressDots step={stepIndex + 1} of={ONBOARDING_STEPS.length} />
+        <Text variant="secondary" style={{ marginTop: 10, marginBottom: 14 }}>
           {stepIndex === 0
             ? "Tap Skip to open Today — we'll save gentle defaults; you can change them in Settings anytime."
             : "You can go Back anytime — nothing here is scored or required."}
         </Text>
-        <Text style={styles.title}>{step.title}</Text>
-        <Text style={styles.prompt}>{step.emotionalPrompt}</Text>
-        <Text style={styles.body}>{step.description}</Text>
+
+        <Text variant="title" accessibilityRole="header">
+          {step.title}
+        </Text>
+        <Text variant="subheading" tone="emerald" style={{ fontStyle: "italic", marginTop: 8 }}>
+          {step.emotionalPrompt}
+        </Text>
+        <Text variant="secondary" style={{ marginTop: 10, marginBottom: 18 }}>
+          {step.description}
+        </Text>
 
         {stepIndex === 0 && isProductAnalyticsConfigured() ? (
-          <View style={styles.card}>
-            <Text style={styles.chipTxt}>Share optional app usage counts</Text>
-            <Text style={styles.muted}>Help improve onboarding and reliability. No notes, location, account IDs or religious activity details are included. Off by default; change anytime in Privacy.</Text>
-            <Switch value={analyticsAllowed} disabled={analyticsBusy} onValueChange={(v) => void toggleAnalytics(v)} accessibilityLabel="Share optional app usage counts" />
-            {analyticsError ? <Text style={styles.muted}>Could not save preference. Sharing is off for now.</Text> : null}
-          </View>
+          <Section title="Optional analytics" top={0}>
+            <Text variant="secondary" style={{ marginBottom: 8 }}>
+              Help improve onboarding and reliability. No notes, location, account IDs or religious activity details.
+              Off by default; change anytime in Privacy.
+            </Text>
+            <Row
+              first
+              kind="switch"
+              title="Share optional app usage counts"
+              value={analyticsAllowed}
+              disabled={analyticsBusy}
+              onPress={() => void toggleAnalytics(!analyticsAllowed)}
+            />
+            {analyticsError ? <ErrorNote>Could not save preference. Sharing is off for now.</ErrorNote> : null}
+          </Section>
         ) : null}
 
         {step.id === "intentions" ? (
-          <View style={styles.chips}>
-            {ONBOARDING_INTENTIONS.map((opt) => {
-              const on = intentions.has(opt.id);
-              return (
-                <Pressable
-                  key={opt.id}
-                  onPress={() => toggleIntention(opt.id)}
-                  style={[styles.chip, on && styles.chipOn]}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: on }}
-                >
-                  <Text style={[styles.chipTxt, on && styles.chipTxtOn]}>{opt.label}</Text>
-                </Pressable>
-              );
-            })}
-            <Text style={styles.chipHint}>Tap what resonates — skipping all is fine.</Text>
-          </View>
+          <Section title="What feels close?" top={0}>
+            {ONBOARDING_INTENTIONS.map((opt, i) => (
+              <Row
+                key={opt.id}
+                first={i === 0}
+                kind="choice"
+                title={opt.label}
+                selected={intentions.has(opt.id)}
+                onPress={() => toggleIntention(opt.id)}
+              />
+            ))}
+            <Text variant="secondary" style={{ marginTop: 10 }}>
+              Tap what resonates — skipping all is fine.
+            </Text>
+          </Section>
         ) : null}
 
         {step.id === "quran_language" ? (
-          <View style={styles.card}>
-            <Text style={styles.muted}>Stored locally as a gentle default beside Arabic.</Text>
-            <View style={styles.langChips}>
-              {REFLECTION_LANGUAGE_OPTIONS.map((opt) => {
-                const on = quranLang === opt.code;
-                return (
-                  <Pressable
-                    key={opt.code}
-                    onPress={() => setQuranLang(opt.code)}
-                    style={[styles.chip, on && styles.chipOn]}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected: on }}
-                  >
-                    <Text style={[styles.chipTxt, on && styles.chipTxtOn]}>{opt.label}</Text>
-                  </Pressable>
-                );
-              })}
-            </View>
-          </View>
+          <Section title="Meaning language" top={0}>
+            <Text variant="secondary" style={{ marginBottom: 8 }}>
+              Stored locally as a gentle default beside Arabic.
+            </Text>
+            {REFLECTION_LANGUAGE_OPTIONS.map((opt, i) => (
+              <Row
+                key={opt.code}
+                first={i === 0}
+                kind="choice"
+                title={opt.label}
+                selected={quranLang === opt.code}
+                onPress={() => setQuranLang(opt.code)}
+              />
+            ))}
+          </Section>
         ) : null}
 
         {step.id === "reflection_language" ? (
-          <View style={styles.card}>
-            <Text style={styles.muted}>Separate from Qur&apos;an Arabic.</Text>
-            <View style={styles.langChips}>
-              {REFLECTION_LANGUAGE_OPTIONS.map((opt) => {
-                const on = reflectionLang === opt.code;
-                return (
-                  <Pressable
-                    key={`r-${opt.code}`}
-                    onPress={() => setReflectionLang(opt.code)}
-                    style={[styles.chip, on && styles.chipOn]}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected: on }}
-                  >
-                    <Text style={[styles.chipTxt, on && styles.chipTxtOn]}>{opt.label}</Text>
-                  </Pressable>
-                );
-              })}
-            </View>
-          </View>
+          <Section title="Reflection language" top={0}>
+            <Text variant="secondary" style={{ marginBottom: 8 }}>
+              Separate from Qur&apos;an Arabic.
+            </Text>
+            {REFLECTION_LANGUAGE_OPTIONS.map((opt, i) => (
+              <Row
+                key={`r-${opt.code}`}
+                first={i === 0}
+                kind="choice"
+                title={opt.label}
+                selected={reflectionLang === opt.code}
+                onPress={() => setReflectionLang(opt.code)}
+              />
+            ))}
+          </Section>
         ) : null}
 
         {step.id === "completion" ? (
           <>
-            <View style={styles.successCard}>
-              <Text style={styles.successTitle}>You&apos;re landing on Today first</Text>
-              <Text style={styles.successBody}>
-                Prayer rhythm shows at the top — Qur&apos;an and reflection stay one tap away when you want them.
-              </Text>
-            </View>
-            <View style={styles.disclaimer}>
-              <Text style={styles.disclaimerTxt}>{DEENNOTES_SAFETY_DISCLAIMER}</Text>
-            </View>
+            <Ornament />
+            <Text variant="subheading">You&apos;re landing on Today first</Text>
+            <Text variant="secondary" style={{ marginTop: 8 }}>
+              Prayer rhythm shows at the top — Qur&apos;an and reflection stay one tap away when you want them.
+            </Text>
+            <Text variant="small" style={{ marginTop: 20 }}>
+              {DEENNOTES_SAFETY_DISCLAIMER}
+            </Text>
           </>
-        ) : (
-          <View style={{ marginBottom: spacing.md }} />
-        )}
+        ) : null}
 
-        {finishError ? <Text style={styles.muted}>Could not save your setup. Please try again.</Text> : null}
-        <View style={styles.actions}>
+        {finishError ? <ErrorNote>Could not save your setup. Please try again.</ErrorNote> : null}
+
+        <View style={{ flexDirection: "row", gap: 12, marginTop: 28 }}>
           {stepIndex > 0 ? (
-            <Pressable
-              onPress={() => go(-1)}
-              style={styles.secondary}
-              accessibilityRole="button"
-              accessibilityLabel="Previous onboarding step"
-            >
-              <Text style={styles.secondaryTxt}>Back</Text>
-            </Pressable>
+            <Button label="Back" kind="quiet" onPress={() => go(-1)} style={{ flex: 1 }} />
           ) : (
-            <Pressable
+            <Button
+              label="Skip"
+              kind="quiet"
               onPress={() => void finish(true)}
-              style={styles.secondary}
-              accessibilityRole="button"
-              accessibilityLabel="Leave onboarding and open Today with defaults"
-              accessibilityHint="Saves sensible language defaults and opens the Today tab."
-            >
-              <Text style={styles.secondaryTxt}>Skip</Text>
-            </Pressable>
+              hint="Saves sensible language defaults and opens the Today tab."
+              style={{ flex: 1 }}
+            />
           )}
           {stepIndex < ONBOARDING_STEPS.length - 1 ? (
-            <Pressable onPress={() => go(1)} style={styles.primary} accessibilityRole="button">
-              <Text style={styles.primaryTxt}>Continue</Text>
-            </Pressable>
+            <Button label="Continue" onPress={() => go(1)} style={{ flex: 1 }} />
           ) : (
-            <Pressable
-              onPress={() => void finish()}
-              style={styles.primary}
-              accessibilityRole="button"
-              accessibilityLabel="Finish onboarding"
-            >
-              <Text style={styles.primaryTxt}>Go to Today</Text>
-            </Pressable>
+            <Button label="Go to Today" onPress={() => void finish()} style={{ flex: 1 }} />
           )}
         </View>
 
-        <View style={styles.legalSticky}>
-          <Text style={styles.legalMuted} accessibilityRole="text">
-            {"DeenNotes — "}
+        <View
+          style={{
+            marginTop: 32,
+            paddingTop: 16,
+            borderTopWidth: 1,
+            borderTopColor: c.line,
+            alignItems: "center",
+          }}
+        >
+          <Text variant="small" center>
+            DeenNotes —{" "}
             <Text
+              variant="small"
+              tone="emerald"
               accessibilityRole="link"
-              style={styles.legalLink}
               onPress={() => void Linking.openURL(getLegalTermsUrl()).catch(() => {})}
             >
               Terms
-            </Text>
-            <Text style={styles.legalMuted}> · </Text>
+            </Text>{" "}
+            ·{" "}
             <Text
+              variant="small"
+              tone="emerald"
               accessibilityRole="link"
-              style={styles.legalLink}
               onPress={() => void Linking.openURL(getLegalPrivacyUrl()).catch(() => {})}
             >
               Privacy
@@ -297,137 +283,3 @@ export default function OnboardingScreen() {
     </SafeAreaView>
   );
 }
-
-const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: stone },
-  scroll: { padding: spacing.xl, paddingBottom: 40 },
-  dots: {
-    fontSize: fontSizes.xs,
-    fontWeight: "800",
-    color: bronze,
-    letterSpacing: 2,
-    marginBottom: spacing.xs,
-  },
-  stepFoot: {
-    fontSize: fontSizes.sm,
-    color: muted,
-    lineHeight: 20,
-    marginBottom: spacing.sm,
-  },
-  title: {
-    fontFamily: fontSerifHeading,
-    fontSize: 28,
-    fontWeight: "600",
-    color: ink,
-    marginBottom: spacing.sm,
-  },
-  prompt: {
-    fontSize: fontSizes.md,
-    color: emerald,
-    fontStyle: "italic",
-    marginBottom: spacing.md,
-    lineHeight: 22,
-  },
-  body: { fontSize: fontSizes.md, color: muted, lineHeight: 22, marginBottom: spacing.lg },
-  chips: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm, marginBottom: spacing.lg },
-  chipHint: {
-    width: "100%",
-    fontSize: fontSizes.sm,
-    color: muted,
-    lineHeight: 20,
-    marginTop: -spacing.xs,
-  },
-  langChips: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm, marginTop: spacing.sm },
-  chip: {
-    paddingVertical: spacing.sm,
-    paddingHorizontal: spacing.md,
-    borderRadius: radii.pill,
-    borderWidth: 1,
-    borderColor: border,
-    backgroundColor: cardBg,
-    minHeight: 48,
-    justifyContent: "center",
-  },
-  chipOn: {
-    borderColor: emerald,
-    backgroundColor: "rgba(18,122,99,0.1)",
-  },
-  chipTxt: { fontSize: fontSizes.md, color: ink, fontWeight: "600" },
-  chipTxtOn: { color: emerald },
-  card: {
-    padding: spacing.md,
-    borderRadius: radii.md,
-    borderWidth: 1,
-    borderColor: border,
-    backgroundColor: cardBg,
-    marginBottom: spacing.lg,
-    gap: spacing.sm,
-  },
-  muted: { fontSize: fontSizes.sm, color: muted, lineHeight: 20 },
-  successCard: {
-    padding: spacing.lg,
-    borderRadius: radii.lg,
-    borderWidth: 1,
-    borderColor: "rgba(18,122,99,0.25)",
-    backgroundColor: "rgba(18,122,99,0.08)",
-    marginBottom: spacing.md,
-    gap: spacing.sm,
-  },
-  successTitle: {
-    fontFamily: fontSerifHeading,
-    fontSize: fontSizes.lg,
-    fontWeight: "600",
-    color: ink,
-  },
-  successBody: { fontSize: fontSizes.sm, color: muted, lineHeight: 22 },
-  disclaimer: { marginVertical: spacing.lg },
-  disclaimerTxt: { fontSize: fontSizes.xs, color: muted, lineHeight: 18 },
-  actions: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    gap: spacing.md,
-    marginTop: spacing.lg,
-  },
-  primary: {
-    flex: 1,
-    backgroundColor: emerald,
-    paddingVertical: spacing.md,
-    borderRadius: radii.pill,
-    alignItems: "center",
-    minHeight: 52,
-    justifyContent: "center",
-  },
-  primaryTxt: { color: "#fff", fontWeight: "800", fontSize: fontSizes.md },
-  secondary: {
-    flex: 1,
-    paddingVertical: spacing.md,
-    borderRadius: radii.pill,
-    borderWidth: 1,
-    borderColor: border,
-    alignItems: "center",
-    minHeight: 52,
-    justifyContent: "center",
-  },
-  secondaryTxt: { color: ink, fontWeight: "700", fontSize: fontSizes.md },
-  legalSticky: {
-    marginTop: spacing.xl,
-    paddingTop: spacing.md,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: border,
-    alignItems: "center",
-  },
-  legalMuted: {
-    fontSize: fontSizes.xs,
-    color: muted,
-    fontWeight: "600",
-    textAlign: "center",
-    lineHeight: 18,
-  },
-  legalLink: {
-    fontSize: fontSizes.xs,
-    color: emerald,
-    fontWeight: "800",
-    textDecorationLine: "underline",
-  },
-});

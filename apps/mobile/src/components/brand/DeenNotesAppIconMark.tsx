@@ -1,27 +1,26 @@
-import { Image, type ImageStyle, type StyleProp } from "react-native";
+import { View, type StyleProp, type ViewStyle } from "react-native";
 
-/** Single source: `assets/icon.png` — DN green rounded-square (Expo app icon). */
-const SOURCE = require("../../../assets/icon.png");
+import { Mark } from "../../design-system/Mark";
 
 type Props = {
-  /** Square edge length; keeps 1:1 aspect ratio. */
   size?: number;
-  style?: StyleProp<ImageStyle>;
+  style?: StyleProp<ViewStyle>;
   accessibilityLabel?: string;
 };
 
+/** Mihrab Bookmark mark — replaces legacy DN raster in headers. */
 export function DeenNotesAppIconMark({
   size = 48,
   style,
   accessibilityLabel = "DeenNotes",
 }: Props) {
   return (
-    <Image
+    <View
       accessibilityRole="image"
       accessibilityLabel={accessibilityLabel}
-      source={SOURCE}
-      resizeMode="contain"
-      style={[{ width: size, height: size, borderRadius: size * 0.22 }, style]}
-    />
+      style={[{ width: size, height: size, alignItems: "center", justifyContent: "center" }, style]}
+    >
+      <Mark height={size} />
+    </View>
   );
 }

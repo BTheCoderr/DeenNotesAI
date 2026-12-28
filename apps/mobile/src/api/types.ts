@@ -44,7 +44,7 @@ export type PrayerTodayPayload = PrayerTimingsPayload & {
 export type PrayerTimingsError = {
   ok: false;
   error: string;
-  code?: "UPSTREAM" | "INVALID" | "RATE";
+  code?: "UPSTREAM" | "INVALID" | "RATE" | "NO_LOCATION";
 };
 
 export type PrayerTodayResponse = PrayerTodayPayload | PrayerTimingsError;

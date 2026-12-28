@@ -1,4 +1,12 @@
-import type { Href, Router } from "expo-router";
+import type { Href } from "expo-router";
+
+type SafeBackRouter = {
+  canGoBack: () => boolean;
+  canDismiss: () => boolean;
+  dismiss: () => void;
+  back: () => void;
+  replace: (href: Href) => void;
+};
 
 /** Minimal navigation object that can answer `canGoBack` / `goBack` (e.g. `@react-navigation/native`). */
 export type SafeBackNavigation = {
@@ -11,7 +19,7 @@ export type SafeBackNavigation = {
  * root `router.canGoBack()`, and finally `replace` so we never enqueue an unhandled GO_BACK.
  */
 export function safeBack(
-  router: Router,
+  router: SafeBackRouter,
   navigation: SafeBackNavigation | undefined,
   fallback: Href = "/(tabs)",
 ): void {

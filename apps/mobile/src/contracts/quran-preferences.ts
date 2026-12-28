@@ -27,5 +27,9 @@ export type QuranPreferenceContract = {
   autoDownloadContinueSurah?: boolean;
   /** Placeholder until server exposes multiple bitrate selections. */
   audioQuality?: "default" | "high";
+  /** Recitation speed for verse audio playback. */
+  playbackRate?: 0.75 | 1 | 1.25 | 1.5;
+  /** Auto-repeat behaviour when an ayah finishes. */
+  repeatMode?: "off" | "ayah" | "surah";
 };
 

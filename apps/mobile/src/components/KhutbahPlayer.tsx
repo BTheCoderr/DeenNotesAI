@@ -1,30 +1,33 @@
-import { Audio, type AVPlaybackStatus } from "expo-av";
+import { setAudioModeAsync } from "expo-audio";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { LayoutChangeEvent, Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, View } from "react-native";
 
+import { PlayerControls, Scrubber } from "../design-system/Khutbah";
+import { ErrorNote, Skeleton } from "../design-system/Status";
+import { Text } from "../design-system/Text";
+import { useTheme } from "../theme/ThemeProvider";
+import {
+  createManagedPlayer,
+  type ManagedPlayer,
+  type PlayerSnapshot,
+} from "../lib/audio/managed-player";
 import { formatDurationShort } from "../lib/khutbah-compose";
 import {
-  border,
-  bronze,
-  cardBg,
-  emerald,
-  fontSizes,
-  ink,
-  muted,
-  radii,
-  spacing,
-} from "../theme";
+  cyclePlaybackRate,
+  normalizePlaybackRate,
+  type QuranPlaybackRate,
+} from "../lib/quran/quran-playback-policy";
 
 type Props = {
   uri: string;
   durationMillis: number;
   markersMs?: number[];
-  /** Optional subtitle e.g. "Recorded during this khutbah" */
   caption?: string;
 };
 
 export function KhutbahPlayer({ uri, durationMillis, caption, markersMs }: Props) {
-  const soundRef = useRef<Audio.Sound | null>(null);
+  const { c, gutter } = useTheme();
+  const playerRef = useRef<ManagedPlayer | null>(null);
   const [positionMs, setPositionMs] = useState(0);
   const [nativeDuration, setNativeDuration] = useState<number | null>(null);
   const duration = nativeDuration ?? durationMillis;
@@ -33,12 +36,12 @@ export function KhutbahPlayer({ uri, durationMillis, caption, markersMs }: Props
   const [ready, setReady] = useState(false);
   const [error, setError] = useState(false);
   const [attempt, setAttempt] = useState(0);
-  const [trackWidth, setTrackWidth] = useState(1);
+  const [rate, setRate] = useState<QuranPlaybackRate>(1);
   const operationRef = useRef(false);
 
   useEffect(() => {
     let cancelled = false;
-    let activeSound: Audio.Sound | null = null;
+    let active: ManagedPlayer | null = null;
     setPositionMs(0);
     setNativeDuration(null);
     setPlaying(false);
@@ -47,68 +50,58 @@ export function KhutbahPlayer({ uri, durationMillis, caption, markersMs }: Props
     setBusy(false);
     operationRef.current = false;
 
-    const onStatusUpdate = (s: AVPlaybackStatus) => {
+    const onStatus = (s: PlayerSnapshot) => {
       if (cancelled) return;
-      if (!s.isLoaded) {
-        setReady(false);
-        setPlaying(false);
-        if (s.error) setError(true);
-        return;
-      }
-      setPositionMs(s.positionMillis ?? 0);
-      if (typeof s.durationMillis === "number" && s.durationMillis > 0) setNativeDuration(s.durationMillis);
-      setPlaying(s.isPlaying);
+      setPositionMs(s.positionMs);
+      if (s.durationMs) setNativeDuration(s.durationMs);
+      setPlaying(s.playing);
+    };
+    const onFailure = () => {
+      if (cancelled) return;
+      setReady(false);
+      setPlaying(false);
+      setError(true);
     };
 
     void (async () => {
       try {
-        await Audio.setAudioModeAsync({ allowsRecordingIOS: false, playsInSilentModeIOS: true });
+        await setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true });
         if (cancelled) return;
-        const { sound, status } = await Audio.Sound.createAsync({ uri }, { shouldPlay: false }, onStatusUpdate);
-        activeSound = sound;
-        if (cancelled) {
-          await sound.unloadAsync().catch(() => {});
-          return;
-        }
-        if (!status.isLoaded) {
-          setError(true);
-          await sound.unloadAsync().catch(() => {});
-          activeSound = null;
-          return;
-        }
-        soundRef.current = sound;
-        onStatusUpdate(status);
+        const player = createManagedPlayer(uri, { onStatus, onError: onFailure });
+        active = player;
+        if (!(await player.ready) || cancelled) return;
+        playerRef.current = player;
+        player.setRate(normalizePlaybackRate(rate));
+        const initial = player.snapshot();
+        if (initial) onStatus(initial);
         setReady(true);
       } catch {
-        if (!cancelled) {
-          setReady(false);
-          setError(true);
-        }
+        onFailure();
       }
     })();
 
     return () => {
       cancelled = true;
-      if (soundRef.current === activeSound) soundRef.current = null;
-      if (activeSound) void activeSound.unloadAsync().catch(() => {});
+      if (playerRef.current === active) playerRef.current = null;
+      active?.release();
     };
   }, [uri, attempt]);
 
-  const perform = useCallback(async (action: (sound: Audio.Sound) => Promise<unknown>) => {
-    const sound = soundRef.current;
-    if (!sound || operationRef.current) return;
+  const perform = useCallback(async (action: (player: ManagedPlayer) => Promise<void> | void) => {
+    const player = playerRef.current;
+    if (!player || operationRef.current) return;
     operationRef.current = true;
     setBusy(true);
     try {
-      await action(sound);
+      await action(player);
     } catch {
-      if (soundRef.current === sound) {
+      if (playerRef.current === player) {
         setError(true);
         setReady(false);
         setPlaying(false);
       }
     } finally {
-      if (soundRef.current === sound) {
+      if (playerRef.current === player) {
         operationRef.current = false;
         setBusy(false);
       }
@@ -116,147 +109,114 @@ export function KhutbahPlayer({ uri, durationMillis, caption, markersMs }: Props
   }, []);
 
   function togglePlay() {
-    return perform(async (sound) => {
-      const status = await sound.getStatusAsync();
-      if (!status.isLoaded) throw new Error("Recording unavailable");
-      if (status.isPlaying) await sound.pauseAsync();
-      else {
-        if (status.didJustFinish || (status.durationMillis != null && status.positionMillis >= status.durationMillis)) {
-          await sound.setPositionAsync(0);
-        }
-        await sound.playAsync();
+    return perform(async (player) => {
+      const status = player.snapshot();
+      if (!status) throw new Error("Recording unavailable");
+      if (status.playing) {
+        player.pause();
+        setPlaying(false);
+        return;
       }
+      if (status.finished || (status.durationMs != null && status.positionMs >= status.durationMs)) {
+        await player.seekToMs(0);
+      }
+      player.play();
     });
   }
 
-  function seekToRatio(ratio: number) {
-    if (duration <= 0 || !Number.isFinite(ratio)) return;
-    return perform((sound) => sound.setPositionAsync(Math.round(Math.max(0, Math.min(1, ratio)) * duration)));
+  function seekTo(position: number) {
+    if (duration <= 0) return;
+    return perform(async (player) => {
+      const target = Math.max(0, Math.min(duration, position));
+      await player.seekToMs(target);
+      setPositionMs(target);
+    });
   }
 
   function skip(deltaMs: number) {
     if (duration <= 0) return;
-    return perform(async (sound) => {
-      const status = await sound.getStatusAsync();
-      if (!status.isLoaded) throw new Error("Recording unavailable");
-      await sound.setPositionAsync(Math.max(0, Math.min(duration, status.positionMillis + deltaMs)));
+    return perform(async (player) => {
+      const status = player.snapshot();
+      if (!status) throw new Error("Recording unavailable");
+      const target = Math.max(0, Math.min(duration, status.positionMs + deltaMs));
+      await player.seekToMs(target);
+      setPositionMs(target);
     });
   }
 
-  const progress = duration > 0 ? Math.max(0, Math.min(1, positionMs / duration)) : 0;
+  function cycleRate() {
+    const next = cyclePlaybackRate(rate);
+    setRate(next);
+    void perform((player) => player.setRate(normalizePlaybackRate(next)));
+  }
+
   const disabled = !ready || busy || error;
 
   return (
-    <View style={styles.card}>
-      {caption ? <Text style={styles.caption}>{caption}</Text> : null}
+    <View style={{ gap: 12, paddingVertical: 8 }}>
+      {caption ? <Text variant="secondary">{caption}</Text> : null}
       {error ? (
-        <View style={{ gap: spacing.sm }}>
-          <Text accessibilityRole="alert" style={styles.caption}>This recording could not be played. Its audio file might be missing or unavailable. Your saved note has not been deleted.</Text>
-          <Pressable accessibilityRole="button" style={styles.ghostSkip} onPress={() => setAttempt((value) => value + 1)}><Text style={styles.ghostSkipTxt}>Retry audio</Text></Pressable>
+        <View style={{ gap: 10 }}>
+          <ErrorNote>
+            This recording could not be played. Your note is still saved on this device.
+          </ErrorNote>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => setAttempt((v) => v + 1)}
+            style={{ minHeight: 44, justifyContent: "center" }}
+          >
+            <Text tone="emerald" style={{ fontWeight: "600", textAlign: "center" }}>
+              Retry audio
+            </Text>
+          </Pressable>
         </View>
-      ) : !ready ? <Text style={styles.caption}>Loading recording…</Text> : null}
-      <View style={styles.row}>
-        <Pressable style={[styles.mainBtn, disabled && { opacity: 0.5 }]} accessibilityRole="button" onPress={() => void togglePlay()} disabled={disabled}>
-          <Text style={styles.mainBtnTxt}>{playing ? "Pause" : "Play"}</Text>
-        </Pressable>
-        <Text style={styles.time}>
-          {formatDurationShort(positionMs)} · {formatDurationShort(duration)}
-        </Text>
-      </View>
-
-      <Pressable
-        onLayout={(e: LayoutChangeEvent) => setTrackWidth(Math.max(1, e.nativeEvent.layout.width))}
-        style={styles.trackWrap}
-        disabled={disabled}
-        accessibilityState={{ disabled }}
-        accessibilityValue={{ min: 0, max: 100, now: Math.round(progress * 100) }}
-        accessibilityActions={[{ name: "increment" }, { name: "decrement" }]}
-        onAccessibilityAction={(e) => { if (!disabled) void skip(e.nativeEvent.actionName === "increment" ? 15000 : -15000); }}
-        onPress={(evt) => {
-          const x = evt.nativeEvent.locationX;
-          void seekToRatio(x / trackWidth);
-        }}
-        accessibilityRole="adjustable"
-        accessibilityLabel="Seek recording"
-      >
-        <View style={styles.track} pointerEvents="none">
-          <View style={[styles.trackFill, { width: `${progress * 100}%` }]} />
+      ) : !ready ? (
+        <View style={{ gap: 8 }}>
+          <Skeleton height={12} width="60%" />
+          <Skeleton height={48} />
         </View>
-      </Pressable>
-
-      <View style={styles.skipRow}>
-        <Pressable style={styles.ghostSkip} disabled={disabled} accessibilityRole="button" accessibilityLabel="Back 15 seconds" onPress={() => void skip(-15_000)}>
-          <Text style={styles.ghostSkipTxt}>−15s</Text>
-        </Pressable>
-        <Pressable style={styles.ghostSkip} disabled={disabled} accessibilityRole="button" accessibilityLabel="Forward 15 seconds" onPress={() => void skip(15_000)}>
-          <Text style={styles.ghostSkipTxt}>+15s</Text>
-        </Pressable>
-      </View>
-      {markersMs?.length ? (
-        <View style={{ gap: spacing.sm }}>
-          <Text style={styles.caption}>Timestamps</Text>
-          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.sm }}>
-            {markersMs.map((ms, i) => (
-              <Pressable key={ms} accessibilityRole="button" disabled={disabled || ms >= duration}
-                accessibilityLabel={`Go to marker ${i + 1}, ${formatDurationShort(ms)}`}
-                style={styles.ghostSkip} onPress={() => void perform(sound => sound.setPositionAsync(ms))}>
-                <Text style={styles.ghostSkipTxt}>{formatDurationShort(ms)}</Text>
-              </Pressable>
-            ))}
+      ) : (
+        <>
+          <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
+            <Text variant="small" tone="goldText">
+              {formatDurationShort(positionMs)}
+            </Text>
+            <Text variant="small">{formatDurationShort(duration)}</Text>
           </View>
-        </View>
-      ) : null}
+          <Scrubber
+            position={positionMs}
+            duration={duration}
+            onSeek={(p) => void seekTo(p)}
+            label="Khutbah playback position"
+          />
+          <PlayerControls
+            playing={playing}
+            disabled={disabled}
+            onToggle={() => void togglePlay()}
+            onSkip={(sec) => void skip(sec * 1000)}
+            rate={rate}
+            onRate={cycleRate}
+          />
+          {markersMs?.length ? (
+            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 4 }}>
+              {markersMs.map((ms, i) => (
+                <Pressable
+                  key={`${ms}-${i}`}
+                  accessibilityRole="button"
+                  disabled={disabled || ms >= duration}
+                  accessibilityLabel={`Go to marker ${i + 1}, ${formatDurationShort(ms)}`}
+                  onPress={() => void seekTo(ms)}
+                  style={{ minHeight: 44, justifyContent: "center", paddingHorizontal: gutter / 2 }}
+                >
+                  <Text variant="action" tone="emerald">
+                    {formatDurationShort(ms)}
+                  </Text>
+                </Pressable>
+              ))}
+            </View>
+          ) : null}
+        </>
+      )}
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  card: {
-    borderRadius: radii.md,
-    borderWidth: 1,
-    borderColor: border,
-    backgroundColor: cardBg,
-    padding: spacing.md,
-    gap: spacing.sm,
-  },
-  caption: { fontSize: fontSizes.sm, color: muted, lineHeight: 20 },
-  row: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: spacing.md,
-    flexWrap: "wrap",
-  },
-  mainBtn: {
-    backgroundColor: emerald,
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.sm,
-    borderRadius: radii.pill,
-    minHeight: 44,
-    justifyContent: "center",
-  },
-  mainBtnTxt: { color: "#fff", fontWeight: "700", fontSize: fontSizes.sm },
-  time: {
-    flex: 1,
-    fontSize: fontSizes.sm,
-    color: bronze,
-    fontVariant: ["tabular-nums"],
-    textAlign: "right",
-  },
-  trackWrap: { paddingVertical: spacing.sm },
-  track: {
-    height: 6,
-    borderRadius: radii.pill,
-    backgroundColor: "rgba(0,0,0,0.06)",
-    overflow: "hidden",
-  },
-  trackFill: {
-    height: "100%",
-    backgroundColor: emerald,
-    opacity: 0.75,
-    borderRadius: radii.pill,
-  },
-  skipRow: { flexDirection: "row", justifyContent: "center", gap: spacing.md },
-  ghostSkip: { paddingHorizontal: spacing.md, paddingVertical: spacing.sm, minHeight: 44 },
-  ghostSkipTxt: { color: ink, fontWeight: "700", fontSize: fontSizes.sm },
-});

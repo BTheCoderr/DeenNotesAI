@@ -20,7 +20,8 @@ import {
   PRODUCT_YEARLY_DEENNOTES,
   type PremiumGateReason,
 } from "../../contracts/premium";
-import { DeenNotesAppIconMark } from "../brand/DeenNotesAppIconMark";
+import { Button, IconButton } from "../../design-system/Button";
+import { Mark } from "../../design-system/Mark";
 import {
   COPY_PURCHASE_INCOMPLETE,
   COPY_RESTORE_INCOMPLETE,
@@ -40,6 +41,9 @@ import {
   isPurchasesConfigured,
   isRevenueCatAvailable,
 } from "../../lib/purchases/revenuecat-bootstrap";
+import { PlanOption } from "../../design-system/Lists";
+import { Text as MihrabText } from "../../design-system/Text";
+import { useTheme } from "../../theme/ThemeProvider";
 import {
   border,
   bronze,
@@ -141,6 +145,8 @@ export function PremiumPaywallModal({
     "idle" | "loading" | "no_iap" | "sdk_unready" | "offerings_error" | "offerings_empty" | "ready"
   >("idle");
   const [offeringsBusy, setOfferingsBusy] = useState(false);
+  const [planChoice, setPlanChoice] = useState<"annual" | "monthly">("annual");
+  const { c } = useTheme();
 
   function finalize(kind: PaywallOutcome) {
     onOutcome(kind);
@@ -281,19 +287,17 @@ export function PremiumPaywallModal({
 
   return (
     <Modal animationType="slide" visible={visible} presentationStyle="pageSheet" onRequestClose={closeUser}>
-      <SafeAreaView style={styles.safe} edges={["bottom", "left", "right"]}>
-        <View style={styles.header}>
-        <View style={styles.headerBrand}>
-          <DeenNotesAppIconMark size={44} />
-          <Text style={styles.brandEyebrow}>DeenNotes Plus</Text>
-        </View>
-        <Pressable onPress={closeUser} hitSlop={12} accessibilityRole="button" accessibilityLabel="Dismiss">
-            <Ionicons name="close-circle" size={minTouchTarget} color={muted} />
-          </Pressable>
+      <SafeAreaView style={[styles.safe, { backgroundColor: c.bg }]} edges={["bottom", "left", "right"]}>
+        <View style={[styles.header, { borderBottomColor: c.line }]}>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 12, flex: 1 }}>
+            <Mark height={44} label="Mihrab bookmark" />
+            <MihrabText variant="subheading">DeenNotes Plus</MihrabText>
+          </View>
+          <IconButton icon="close" label="Dismiss" onPress={closeUser} />
         </View>
 
         <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
-          <Text style={styles.h1}>Sustain your calm rhythm</Text>
+          <MihrabText variant="title">Sustain your calm rhythm</MihrabText>
           <ReasonLine reason={reason} />
           <Text style={styles.lead}>
             Memberships honour Apple&apos;s renewal rules. Trials or introductory offers that App Store Connect
@@ -339,37 +343,45 @@ export function PremiumPaywallModal({
           ) : (
             <>
               {annualPkg ? (
-                <Pressable
-                  onPress={(e) => void onBuyAnnual(e)}
-                  style={[styles.offerCard, styles.offerPrimary]}
-                  disabled={Boolean(busy)}
-                >
-                  <View style={{ flex: 1, gap: 4 }}>
-                    <Text style={styles.chipAnnual}>Annual · thoughtfully highlighted</Text>
-                    <Text style={styles.offerTitle}>{annualPkg.product.priceString ?? "Annual plan"}</Text>
-                    <Text style={styles.offerSub}>
-                      {(annualPkg.product as { description?: string }).description ?? " "}
-                    </Text>
-                  </View>
-                  {busy === "purchase-year" ? <ActivityIndicator color="#fff" /> : null}
-                </Pressable>
+                <PlanOption
+                  name="Annual"
+                  price={annualPkg.product.priceString ?? "Annual plan"}
+                  selected={planChoice === "annual"}
+                  onPress={() => setPlanChoice("annual")}
+                />
               ) : null}
-
               {monthlyPkg ? (
+                <PlanOption
+                  name="Monthly"
+                  price={monthlyPkg.product.priceString ?? "Monthly plan"}
+                  selected={planChoice === "monthly"}
+                  onPress={() => setPlanChoice("monthly")}
+                />
+              ) : null}
+              {annualPkg || monthlyPkg ? (
                 <Pressable
-                  style={styles.offerCard}
+                  accessibilityRole="button"
                   disabled={Boolean(busy)}
-                  onPress={(e) => void onBuyMonthly(e)}
+                  onPress={(e) =>
+                    void (planChoice === "annual" && annualPkg
+                      ? onBuyAnnual(e)
+                      : monthlyPkg
+                        ? onBuyMonthly(e)
+                        : undefined)
+                  }
+                  style={[
+                    styles.offerCard,
+                    styles.offerPrimary,
+                    { marginTop: spacing.sm, justifyContent: "center" },
+                  ]}
                 >
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.offerTitleSecondary}>
-                      Monthly · {monthlyPkg.product.priceString ?? "Monthly plan"}
-                    </Text>
-                    <Text style={styles.offerSubSecondary}>
-                      The same devotional breadth, paced softly month by month.
-                    </Text>
-                  </View>
-                  {busy === "purchase-month" ? <ActivityIndicator color={emerald} /> : null}
+                  {busy ? (
+                    <ActivityIndicator color="#fff" />
+                  ) : (
+                    <MihrabText style={{ color: "#fff", fontWeight: "700", textAlign: "center" }}>
+                      Continue with {planChoice === "annual" ? "annual" : "monthly"} plan
+                    </MihrabText>
+                  )}
                 </Pressable>
               ) : null}
             </>
@@ -414,38 +426,38 @@ export function PremiumPaywallModal({
           ))}
         </ScrollView>
 
-        <View style={styles.footer}>
-          <Pressable
-            style={[styles.secondaryBtn, busy !== null ? styles.secondaryDisabled : {}]}
+        <View style={[styles.footer, { borderTopColor: c.line, backgroundColor: c.bg }]}>
+          <Button
+            kind="quiet"
+            label={busy === "restore" ? "Restoring…" : "Restore purchases"}
             onPress={() => void onRestore()}
             disabled={busy !== null}
-            accessibilityRole="button"
-            accessibilityLabel="Restore purchases"
-          >
-            {busy === "restore" ? (
-              <ActivityIndicator color={emerald} />
-            ) : (
-              <Text style={styles.secondaryTxt}>Restore purchases</Text>
-            )}
-          </Pressable>
+            busy={busy === "restore"}
+          />
 
           <View style={styles.legalLinks}>
-            <Pressable onPress={() => void Linking.openURL(getLegalTermsUrl())}>
-              <Text style={styles.linkTxt}>Terms of use</Text>
-            </Pressable>
-            <Text style={styles.linkSep}>•</Text>
-            <Pressable onPress={() => void Linking.openURL(getLegalPrivacyUrl())}>
-              <Text style={styles.linkTxt}>Privacy policy</Text>
-            </Pressable>
-            <Text style={styles.linkSep}>•</Text>
-            <Pressable onPress={() => void Linking.openURL("https://apps.apple.com/account/subscriptions")}>
-              <Text style={styles.linkTxt}>Manage subscriptions</Text>
-            </Pressable>
+            <MihrabText variant="action" tone="emerald" onPress={() => void Linking.openURL(getLegalTermsUrl())}>
+              Terms of use
+            </MihrabText>
+            <MihrabText variant="action" tone="muted">
+              •
+            </MihrabText>
+            <MihrabText variant="action" tone="emerald" onPress={() => void Linking.openURL(getLegalPrivacyUrl())}>
+              Privacy policy
+            </MihrabText>
+            <MihrabText variant="action" tone="muted">
+              •
+            </MihrabText>
+            <MihrabText
+              variant="action"
+              tone="emerald"
+              onPress={() => void Linking.openURL("https://apps.apple.com/account/subscriptions")}
+            >
+              Manage subscriptions
+            </MihrabText>
           </View>
 
-          <Pressable onPress={closeUser} accessibilityRole="button" style={styles.continueFree}>
-            <Text style={styles.continueFreeTxt}>Stay on the gracious complimentary path</Text>
-          </Pressable>
+          <Button kind="text" label="Stay on the gracious complimentary path" onPress={closeUser} />
         </View>
       </SafeAreaView>
     </Modal>

@@ -44,6 +44,7 @@ export async function loadTodayForScheduling(): Promise<PrayerTodayPayload | nul
   try {
     const stored = await readMobilePrayerLocationPrefs();
     const q = prayerTodayQueryFromPrefs(stored);
+    if (!q) return null;
     const res = await fetchPrayerToday(q);
     return res && "ok" in res && res.ok ? res : null;
   } catch {

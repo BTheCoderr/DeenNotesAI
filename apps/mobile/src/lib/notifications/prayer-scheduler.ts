@@ -174,8 +174,10 @@ async function scheduleAt(
 
 async function prefetchMonthCalendar(prefs: MobilePrayerLocationPrefs | null): Promise<PrayerCalendarPayload | null> {
   const now = new Date();
+  const base = prayerTodayQueryFromPrefs(prefs);
+  if (!base) return null;
   const res = await getPrayerCalendarMonth({
-    ...prayerTodayQueryFromPrefs(prefs),
+    ...base,
     year: now.getFullYear(),
     month: now.getMonth() + 1,
   });

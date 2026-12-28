@@ -4,6 +4,10 @@ import type {
   QuranPreferenceContract,
   ReflectionLanguageCode,
 } from "../contracts/quran-preferences";
+import {
+  normalizePlaybackRate,
+  normalizeRepeatMode,
+} from "./quran/quran-playback-policy";
 
 const KEY = "deennotes.mobile.quran.prefs.v1";
 
@@ -15,6 +19,8 @@ const defaultPrefs: QuranPreferenceContract = {
   audioMaxCacheMb: 200,
   autoDownloadContinueSurah: false,
   audioQuality: "default",
+  playbackRate: 1,
+  repeatMode: "off",
 };
 
 function clampCacheMb(n: number): number {
@@ -50,6 +56,8 @@ export async function readMobileQuranPrefs(): Promise<QuranPreferenceContract> {
           ? o.autoDownloadContinueSurah
           : defaultPrefs.autoDownloadContinueSurah,
       audioQuality,
+      playbackRate: normalizePlaybackRate(o.playbackRate),
+      repeatMode: normalizeRepeatMode(o.repeatMode),
     };
   } catch {
     return { ...defaultPrefs };
