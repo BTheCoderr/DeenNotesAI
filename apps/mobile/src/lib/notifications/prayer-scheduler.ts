@@ -9,6 +9,13 @@ import type { MobilePrayerLocationPrefs } from "../mobile-prayer-prefs";
 import type { MobileReminderPrefsState } from "../prayer-reminder-storage";
 import { prayerTodayQueryFromPrefs } from "../prayer-query";
 
+import {
+  localYmd,
+  parseIsoDate,
+  toIsoDate,
+  weekdayForYmd,
+  type CalendarYmd,
+} from "../prayer/calendar-month";
 import { prayerTimingToEpochMs } from "../prayer/timing-compute";
 
 const ANDROID_CHANNEL = "deen-prayer-calm";
@@ -39,51 +46,51 @@ export async function cancelPrayerReminderNotifications(): Promise<void> {
 }
 
 type DayWindow = {
+  /** Calendar day at the prayer location. */
+  date: CalendarYmd;
   gregorianReadable: string;
   hijriMonthNum?: number;
   timingsIso: Partial<Record<PrayerName, string>>;
   timings: Record<PrayerName, string>;
 };
 
-function stripDayMs(ms: number): number {
-  const d = new Date(ms);
-  d.setHours(0, 0, 0, 0);
-  return d.getTime();
+const EXTRA_DAYS = 2;
+
+/** The day today's times belong to, read from the times themselves so it never depends on the phone's zone. */
+function payloadYmd(today: PrayerTodayPayload): CalendarYmd {
+  const iso = today.timingsIso?.Dhuhr ?? today.timingsIso?.Fajr;
+  return (iso ? parseIsoDate(iso.slice(0, 10)) : null) ?? localYmd(today.timezone);
 }
 
-function dayMatchesReadable(readable: string, targetMidnightMs: number): boolean {
-  const n = Date.parse(readable.trim());
-  if (!Number.isFinite(n)) return false;
-  return stripDayMs(n) === targetMidnightMs;
+function addDays(from: CalendarYmd, days: number): CalendarYmd {
+  const d = new Date(Date.UTC(from.year, from.month - 1, from.day + days, 12));
+  return { year: d.getUTCFullYear(), month: d.getUTCMonth() + 1, day: d.getUTCDate() };
 }
 
-function buildDayWindows(
-  today: PrayerTodayPayload,
-  cal: PrayerCalendarPayload | null,
-): DayWindow[] {
+function buildDayWindows(today: PrayerTodayPayload, months: PrayerCalendarPayload[]): DayWindow[] {
+  const first = payloadYmd(today);
   const out: DayWindow[] = [
     {
+      date: first,
       gregorianReadable: today.gregorianDateReadable,
       hijriMonthNum: today.hijriMonthNum,
       timingsIso: today.timingsIso ?? {},
       timings: today.timings,
     },
   ];
-  const anchor = new Date();
-  anchor.setHours(0, 0, 0, 0);
-  for (let i = 1; i <= 2; i++) {
-    const t = new Date(anchor);
-    t.setDate(t.getDate() + i);
-    const tgt = stripDayMs(t.getTime());
-    const row = cal?.days.find((d) => dayMatchesReadable(d.gregorianReadable, tgt));
-    if (row) {
-      out.push({
-        gregorianReadable: row.gregorianReadable,
-        hijriMonthNum: row.hijriMonthNum,
-        timingsIso: row.timingsIso ?? {},
-        timings: row.timings,
-      });
-    }
+  for (let i = 1; i <= EXTRA_DAYS; i++) {
+    const date = addDays(first, i);
+    const iso = toIsoDate(date.year, date.month, date.day);
+    const row = months.flatMap((m) => m.days).find((d) => d.gregorianIso === iso);
+    // Without full timestamps a later day would be scheduled as today.
+    if (!row?.timingsIso) continue;
+    out.push({
+      date,
+      gregorianReadable: row.gregorianReadable,
+      hijriMonthNum: row.hijriMonthNum,
+      timingsIso: row.timingsIso,
+      timings: row.timings,
+    });
   }
   return out;
 }
@@ -173,40 +180,62 @@ async function scheduleAt(
   });
 }
 
-async function prefetchMonthCalendar(prefs: MobilePrayerLocationPrefs | null): Promise<PrayerCalendarPayload | null> {
-  const now = new Date();
+/** Months that hold the days after today: usually one, two at a month end. */
+async function fetchUpcomingMonths(
+  prefs: MobilePrayerLocationPrefs | null,
+  first: CalendarYmd,
+): Promise<PrayerCalendarPayload[]> {
   const base = prayerTodayQueryFromPrefs(prefs);
-  if (!base) return null;
-  const res = await getPrayerCalendarMonth({
-    ...base,
-    year: now.getFullYear(),
-    month: now.getMonth() + 1,
-  });
-  if ("ok" in res && res.ok && res.days?.length) return res;
-  return null;
+  if (!base) return [];
+  const wanted = new Map<string, CalendarYmd>();
+  for (let i = 1; i <= EXTRA_DAYS; i++) {
+    const d = addDays(first, i);
+    wanted.set(`${d.year}-${d.month}`, d);
+  }
+  const results = await Promise.all(
+    [...wanted.values()].map(({ year, month }) =>
+      getPrayerCalendarMonth({ ...base, year, month }).catch(() => null),
+    ),
+  );
+  return results.filter((r): r is PrayerCalendarPayload => Boolean(r && r.ok && r.days?.length));
 }
 
-/** Rebuild salah + special reminders across the next ~3 locally visible days (local scheduling only). */
-export async function rescheduleLocalPrayerNotifications(input: {
+type RescheduleInput = {
   today: PrayerTodayPayload;
   prefs: MobilePrayerLocationPrefs | null;
   reminder: MobileReminderPrefsState;
   permissionGranted: boolean;
-}): Promise<void> {
-  await ensureAndroidPrayerChannel();
-  await cancelPrayerReminderNotifications();
-  if (!input.permissionGranted) return;
+};
 
-  const cal = await prefetchMonthCalendar(input.prefs).catch(() => null);
-  const days = buildDayWindows(input.today, cal);
+let latestRequest = 0;
+let queue: Promise<void> = Promise.resolve();
+
+/**
+ * Rebuild salah + special reminders across the next 3 days at the prayer location (local scheduling only).
+ * Rebuilds run one at a time, and a waiting one is dropped when a newer one arrives, so none are doubled.
+ */
+export function rescheduleLocalPrayerNotifications(input: RescheduleInput): Promise<void> {
+  const request = ++latestRequest;
+  const run = queue.then(() => (request === latestRequest ? rebuildReminders(input) : undefined));
+  queue = run.catch(() => undefined);
+  return run;
+}
+
+async function rebuildReminders(input: RescheduleInput): Promise<void> {
+  await ensureAndroidPrayerChannel();
+  if (!input.permissionGranted) {
+    await cancelPrayerReminderNotifications();
+    return;
+  }
+
+  // Fetch first, so existing reminders stay in place while the network is slow.
+  const months = await fetchUpcomingMonths(input.prefs, payloadYmd(input.today));
+  const days = buildDayWindows(input.today, months);
+  await cancelPrayerReminderNotifications();
   const lead = input.reminder.leadMinutes;
 
   for (const day of days) {
-    const salahDate = Date.parse(day.gregorianReadable);
-    const salahDow = Number.isFinite(salahDate)
-      ? new Date(salahDate).getDay()
-      : new Date().getDay();
-    const isFriday = salahDow === 5;
+    const isFriday = weekdayForYmd(day.date.year, day.date.month, day.date.day) === 5;
     const isRamadanApprox = day.hijriMonthNum === 9;
 
     for (const slot of SALAH) {
