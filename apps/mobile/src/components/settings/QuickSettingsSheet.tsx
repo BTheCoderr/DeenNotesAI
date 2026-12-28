@@ -25,6 +25,7 @@ import {
 } from "../../lib/mobile-prayer-prefs";
 import { readMobileQuranPrefs, writeMobileQuranPrefs } from "../../lib/mobile-quran-prefs";
 import { bumpPrayerNotificationSchedule } from "../../lib/notifications/prayer-schedule-signal";
+import { isPrayerLocationConfigured } from "../../contracts/prayer-location";
 import { refreshStoredDeviceLocation } from "../../lib/prayer-location";
 import { CALCULATION_METHOD_OPTIONS } from "../../lib/prayer/prayer-methods";
 import { READING_SIZE_OPTIONS } from "../../lib/reading-size-storage";
@@ -333,7 +334,10 @@ function PrayerQuickSettings({ onClose }: { onClose: () => void }) {
       if (!p) return;
       setMethod(p.method);
       setUseDevice(p.locationMode === "device");
-      setLabel([p.city, p.country].filter(Boolean).join(", ") || "No city saved yet");
+      setLabel(
+        [p.city, p.country].filter(Boolean).join(", ") ||
+          (isPrayerLocationConfigured(p) ? "Using your precise location" : "No city saved yet"),
+      );
     });
   }, []);
 
