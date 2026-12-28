@@ -1,8 +1,51 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { AYAH_NOTE_LIMIT, ayahNoteKey, localVerseKey, readAyahNote } from "@shared/ayah-note";
-import { usableDraft } from "@shared/device-library";
+import { recordingIndex, usableDraft } from "@shared/device-library";
+
+import { REFLECTION_LIBRARY_KEY } from "../reflection-library";
+import { scopedStorageKey } from "../owner-scope";
 
 export type GuestCopy = { copied: number; waiting: number };
+
+type Stored = { id: string };
+
+async function readRows(key: string): Promise<Stored[]> {
+  const parsed: unknown = JSON.parse((await AsyncStorage.getItem(key)) ?? "[]");
+  if (!Array.isArray(parsed)) throw new Error("Unreadable library");
+  return parsed.filter((row): row is Stored => !!row && typeof row === "object" && typeof (row as Stored).id === "string");
+}
+
+/** Adds the guest rows this account does not have yet. Both lists sort themselves by date when read. */
+async function addRows(from: string, to: string): Promise<number> {
+  const guest = await readRows(from);
+  if (!guest.length) return 0;
+  const mine = await readRows(to);
+  const have = new Set(mine.map((row) => row.id));
+  const fresh = guest.filter((row) => !have.has(row.id));
+  if (fresh.length) await AsyncStorage.setItem(to, JSON.stringify([...fresh, ...mine]));
+  return fresh.length;
+}
+
+/**
+ * Brings over everything kept on this phone before signing in. Plain notes are copied. Recordings move, because two
+ * lists pointing at one audio file would let a delete in one break the other.
+ */
+export async function copyGuestLibrary(owner: string): Promise<GuestCopy> {
+  const total = await copyGuestAyahNotes(owner);
+  const recordings = recordingIndex(null);
+  for (const [from, to] of [
+    [scopedStorageKey(REFLECTION_LIBRARY_KEY, null), scopedStorageKey(REFLECTION_LIBRARY_KEY, owner)],
+    [recordings, recordingIndex(owner)],
+  ]) {
+    try {
+      total.copied += await addRows(from, to);
+      if (from === recordings) await AsyncStorage.removeItem(from);
+    } catch {
+      total.waiting++;
+    }
+  }
+  return total;
+}
 
 /**
  * Ayah notes written before signing in are kept apart from the account's notes, so signing in would seem to lose them.
@@ -51,6 +94,11 @@ export async function copyGuestAyahNotes(owner: string): Promise<GuestCopy> {
 }
 
 /** Whether there is anything from before signing in worth offering to copy. */
-export async function hasGuestAyahNotes(): Promise<boolean> {
-  return (await AsyncStorage.getAllKeys()).some((key) => localVerseKey(null, key.replace(/:draft$/, "")) !== null);
+export async function hasGuestLibrary(): Promise<boolean> {
+  const keys = await AsyncStorage.getAllKeys();
+  if (keys.some((key) => localVerseKey(null, key.replace(/:draft$/, "")) !== null)) return true;
+  for (const key of [scopedStorageKey(REFLECTION_LIBRARY_KEY, null), recordingIndex(null)]) {
+    if ((await readRows(key).catch(() => [])).length) return true;
+  }
+  return false;
 }

@@ -35,13 +35,13 @@ export const dark: Palette = {
 /** Qibla screen while the phone faces the Qibla. Same in light and dark. */
 export const facing: Palette = {
   ...light, bg: "#0B4634", bg2: "#125642", ink: "#F8F2E4", muted: "#C9D6C7", line: "#2B6350",
-  fill: "#C9A45C", onFill: "#0B4634", emerald: "#F8F2E4", goldText: "#D6B570", markShade: "#DCCFAF",
+  fill: "#C9A45C", onFill: "#0B4634", emerald: "#F8F2E4", goldText: "#D6B570", markShade: "#DCCFAF", red: "#FFB4A8",
 };
 
 /** Khutbah recording screen. Same in light and dark. */
 export const recording: Palette = {
   ...light, bg: "#082F23", bg2: "#0E3E2F", ink: "#F8F2E4", muted: "#B6C7B9", line: "#1D5040",
-  emerald: "#F8F2E4", goldText: "#D6B570", mint: "#14503C", markShade: "#DCCFAF",
+  emerald: "#F8F2E4", goldText: "#D6B570", mint: "#14503C", markShade: "#DCCFAF", red: "#F0998B",
 };
 
 /** Fixed colours that do not change with appearance. */

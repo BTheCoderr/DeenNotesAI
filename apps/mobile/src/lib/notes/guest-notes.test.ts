@@ -7,10 +7,15 @@ vi.mock("@react-native-async-storage/async-storage", () => ({
     getAllKeys: async () => [...store.keys()],
     getItem: async (key: string) => store.get(key) ?? null,
     setItem: async (key: string, value: string) => void store.set(key, value),
+    removeItem: async (key: string) => void store.delete(key),
   },
 }));
 
-import { copyGuestAyahNotes, hasGuestAyahNotes } from "./guest-notes";
+vi.mock("../supabase", () => ({ supabase: null }));
+vi.mock("../today-rhythm-storage", () => ({ markTodayRhythm: vi.fn() }));
+
+import { recordingIndex } from "@shared/device-library";
+import { copyGuestAyahNotes, copyGuestLibrary, hasGuestLibrary } from "./guest-notes";
 
 const note = (body: string, updatedAt = 1000) => JSON.stringify({ version: 1, body, updatedAt });
 const mine = ayahNoteKey("me", 94, 5);
@@ -21,7 +26,7 @@ describe("copyGuestAyahNotes", () => {
 
   it("copies a note with its date and keeps the original", async () => {
     store.set(guest, note("before"));
-    expect(await hasGuestAyahNotes()).toBe(true);
+    expect(await hasGuestLibrary()).toBe(true);
     expect(await copyGuestAyahNotes("me")).toEqual({ copied: 1, waiting: 0 });
     expect(store.get(mine)).toBe(note("before"));
     expect(store.get(guest)).toBe(note("before"));
@@ -54,5 +59,23 @@ describe("copyGuestAyahNotes", () => {
     store.set(guest, "not json");
     expect(await copyGuestAyahNotes("me")).toEqual({ copied: 0, waiting: 1 });
     expect(store.has(mine)).toBe(false);
+  });
+});
+
+describe("copyGuestLibrary", () => {
+  beforeEach(() => store.clear());
+
+  it("copies plain notes, moves recordings, and is safe to run again", async () => {
+    const notes = "deennotes.mobile.reflectionLibrary.v1";
+    store.set(`${notes}.guest`, JSON.stringify([{ id: "a" }, { id: "b" }]));
+    store.set(`${notes}.me`, JSON.stringify([{ id: "b" }, { id: "c" }]));
+    store.set(recordingIndex(null), JSON.stringify([{ id: "kb_1_1" }]));
+    expect(await hasGuestLibrary()).toBe(true);
+    expect(await copyGuestLibrary("me")).toEqual({ copied: 2, waiting: 0 });
+    expect(JSON.parse(store.get(`${notes}.me`)!).map((r: { id: string }) => r.id)).toEqual(["a", "b", "c"]);
+    expect(store.has(`${notes}.guest`)).toBe(true);
+    expect(store.has(recordingIndex(null))).toBe(false);
+    expect(JSON.parse(store.get(recordingIndex("me"))!)).toEqual([{ id: "kb_1_1" }]);
+    expect(await copyGuestLibrary("me")).toEqual({ copied: 0, waiting: 0 });
   });
 });

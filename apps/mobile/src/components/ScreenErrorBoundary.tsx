@@ -1,9 +1,10 @@
 import type { ErrorInfo, ReactNode } from "react";
 import { Component } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ScrollView } from "react-native";
 
 import { captureAppIssue } from "../lib/sentry/mobile";
-import { emerald, fontSerifHeading, fontSizes, ink, minTouchTarget, muted, radii, spacing, stone } from "../theme";
+import { useTheme } from "../theme/ThemeProvider";
+import { StateMessage } from "../design-system/Status";
 
 type Props = {
   scope: string;
@@ -38,53 +39,17 @@ export class ScreenErrorBoundary extends Component<Props, State> {
 
   render(): ReactNode {
     if (this.state.error) {
-      return (
-        <View style={styles.safe} accessibilityRole="alert">
-          <ScrollView contentContainerStyle={styles.inner} accessibilityLabel={`Screen error fallback for ${this.props.scope}`}>
-            <Text style={styles.title} maxFontSizeMultiplier={1.3}>
-              {this.props.title ?? "Something unfurled too quickly"}
-            </Text>
-            <Text style={styles.body} maxFontSizeMultiplier={1.35}>
-              The screen rested so we did not crash the whole session. Retry after a breath — if it persists, reopen the
-              section from the tab bar.
-            </Text>
-            <Text style={styles.mono}>{this.props.scope}</Text>
-            <Pressable style={styles.btn} onPress={this.retry} accessibilityRole="button" accessibilityLabel="Try this screen again">
-              <Text style={styles.btnTxt}>Try again</Text>
-            </Pressable>
-          </ScrollView>
-        </View>
-      );
+      return <Fallback title={this.props.title} onRetry={this.retry} />;
     }
     return this.props.children;
   }
 }
 
-const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: stone },
-  inner: {
-    flexGrow: 1,
-    justifyContent: "center",
-    padding: spacing.xl,
-    gap: spacing.md,
-  },
-  title: {
-    fontFamily: fontSerifHeading,
-    fontSize: fontSizes.xxl,
-    fontWeight: "600",
-    color: ink,
-  },
-  body: { fontSize: fontSizes.md, color: muted, lineHeight: 24 },
-  mono: { fontSize: fontSizes.xs, color: muted },
-  btn: {
-    alignSelf: "flex-start",
-    marginTop: spacing.md,
-    backgroundColor: emerald,
-    borderRadius: radii.pill,
-    paddingHorizontal: spacing.xl,
-    paddingVertical: spacing.md,
-    minHeight: minTouchTarget,
-    justifyContent: "center",
-  },
-  btnTxt: { fontWeight: "800", fontSize: fontSizes.md, color: "#fff" },
-});
+function Fallback({ title, onRetry }: { title?: string; onRetry: () => void }) {
+  const { c } = useTheme();
+  return (
+    <ScrollView style={{ backgroundColor: c.bg }} contentContainerStyle={{ flexGrow: 1, justifyContent: "center", padding: 24 }}>
+      <StateMessage title={title ?? "This page did not open"} body="What you wrote is still kept on this phone. Try again, or go back and open it once more." action="Try again" onAction={onRetry} />
+    </ScrollView>
+  );
+}

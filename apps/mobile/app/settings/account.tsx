@@ -13,7 +13,7 @@ import { Text } from "../../src/design-system/Text";
 import { useMobileSession } from "../../src/hooks/useMobileSession";
 import { usePremium } from "../../src/hooks/usePremium";
 import { clearAllLocalPersistedAppData } from "../../src/lib/account/clear-local-user-state";
-import { copyGuestAyahNotes, hasGuestAyahNotes } from "../../src/lib/notes/guest-notes";
+import { copyGuestLibrary, hasGuestLibrary } from "../../src/lib/notes/guest-notes";
 import { logoutRevenueCatIfConfigured } from "../../src/lib/purchases/revenuecat-bootstrap";
 import { supabase } from "../../src/lib/supabase";
 import { clearWidgetSnapshot } from "../../src/lib/widget-snapshot";
@@ -36,7 +36,7 @@ export default function AccountSettingsScreen() {
   useEffect(() => {
     if (!userId) return;
     let alive = true;
-    void hasGuestAyahNotes().then((found) => { if (alive) setGuestNotes(found); }).catch(() => {});
+    void hasGuestLibrary().then((found) => { if (alive) setGuestNotes(found); }).catch(() => {});
     return () => { alive = false; };
   }, [userId]);
 
@@ -44,11 +44,11 @@ export default function AccountSettingsScreen() {
     if (!userId) return;
     setBusy(true);
     try {
-      const { copied, waiting } = await copyGuestAyahNotes(userId);
-      if (waiting) Alert.alert(copied ? `Copied ${copied}` : "Not copied yet", `${waiting === 1 ? "One ayah has" : `${waiting} ayahs have`} an unfinished draft, a full page or a note that could not be read. The originals are still on this phone.`);
-      else showToast(copied ? "Your earlier ayah notes are in this account" : "They are already here");
+      const { copied, waiting } = await copyGuestLibrary(userId);
+      if (waiting) Alert.alert(copied ? `Copied ${copied}` : "Not copied yet", `${waiting === 1 ? "One item was" : `${waiting} items were`} left where it was, because it has an unfinished draft, is full or could not be read. Nothing was lost.`);
+      else showToast(copied ? "Your earlier notes are here now" : "They are already here");
     } catch {
-      Alert.alert("Could not copy", "The originals are still on this phone. Please try again.");
+      Alert.alert("Could not copy", "Your earlier notes are still on this phone. Please try again.");
     } finally {
       setBusy(false);
     }
@@ -104,9 +104,9 @@ export default function AccountSettingsScreen() {
           {guestNotes ? (
             <>
               <Text variant="secondary" style={{ marginBottom: 10 }}>
-                Ayah notes written before you signed in are kept apart. Copy them here if they are yours.
+                Notes and recordings made before you signed in are kept apart. Bring them in if they are yours.
               </Text>
-              <Button kind="quiet" label="Bring in earlier ayah notes" onPress={() => void bringNotes()} disabled={busy} style={{ marginBottom: 10 }} />
+              <Button kind="quiet" label="Bring in earlier notes" onPress={() => void bringNotes()} disabled={busy} style={{ marginBottom: 10 }} />
             </>
           ) : null}
           <Button kind="quiet" label={"Sign out"} onPress={() => void signOut()} disabled={busy} />

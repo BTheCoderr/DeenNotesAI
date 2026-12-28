@@ -20,7 +20,7 @@ export type ReflectionLibraryItem = {
   source: "local" | "supabase";
 };
 
-const BASE = "deennotes.mobile.reflectionLibrary.v1";
+export const REFLECTION_LIBRARY_KEY = "deennotes.mobile.reflectionLibrary.v1";
 
 function sortByDateDesc(a: ReflectionLibraryItem, b: ReflectionLibraryItem): number {
   return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
@@ -32,7 +32,7 @@ async function currentOwner(): Promise<string | null> {
 }
 
 async function libraryKey(): Promise<string> {
-  return scopedStorageKey(BASE, await currentOwner());
+  return scopedStorageKey(REFLECTION_LIBRARY_KEY, await currentOwner());
 }
 
 function parseLibrary(raw: string | null): ReflectionLibraryItem[] {
@@ -65,14 +65,14 @@ function parseLibrary(raw: string | null): ReflectionLibraryItem[] {
 export async function readReflectionLibrary(): Promise<ReflectionLibraryItem[]> {
   try {
     const owner = await currentOwner();
-    const key = scopedStorageKey(BASE, owner);
+    const key = scopedStorageKey(REFLECTION_LIBRARY_KEY, owner);
     const scoped = await AsyncStorage.getItem(key);
     if (scoped) return parseLibrary(scoped);
     if (owner) return [];
-    const legacy = await AsyncStorage.getItem(BASE);
+    const legacy = await AsyncStorage.getItem(REFLECTION_LIBRARY_KEY);
     if (!legacy) return [];
     await AsyncStorage.setItem(key, legacy);
-    await AsyncStorage.removeItem(BASE);
+    await AsyncStorage.removeItem(REFLECTION_LIBRARY_KEY);
     return parseLibrary(legacy);
   } catch {
     return [];
@@ -126,5 +126,5 @@ export async function removeLocalReflection(id: string): Promise<void> {
 }
 
 export async function clearReflectionLibrary(owner: string): Promise<void> {
-  await AsyncStorage.removeItem(scopedStorageKey(BASE, owner));
+  await AsyncStorage.removeItem(scopedStorageKey(REFLECTION_LIBRARY_KEY, owner));
 }
