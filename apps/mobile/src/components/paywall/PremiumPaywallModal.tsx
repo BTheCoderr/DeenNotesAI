@@ -101,11 +101,11 @@ function ReasonLine({ reason }: { reason: PremiumGateReason | null }) {
   if (!reason || reason === "general") return null;
   const copy: Partial<Record<PremiumGateReason, string>> = {
     compose_ai_quota:
-      "You reached the tranquil limit we can offer without membership — Plus keeps your rhythm uninterrupted.",
+      "Your free AI credits are used up. Plus requests still share the daily limit across all users.",
     khutbah_recording:
-      "Local khutbah capture is stewarded thoughtfully for subscribed listeners who want continuity after jumuʼah.",
+      "Record khutbahs on this device with Plus.",
     offline_quran_audio:
-      "On-device Quran audio pacing is nurtured for uninterrupted listening journeys.",
+      "Download recitations with Plus. Online listening remains free.",
     advanced_prayer_reminders:
       "Fine-tuned lead-times and speciality reminders honour your spiritual rhythm alongside daily salah.",
     ramadan_planning:

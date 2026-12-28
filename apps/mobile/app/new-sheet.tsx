@@ -123,7 +123,7 @@ export default function NewSheetScreen() {
         <View style={styles.rowList}>
           {PRIMARY.map((row) => {
             const contract = resolveContract(row.modeId);
-            if (!contract || contract.comingSoon) return null;
+            if (!contract || (contract.id !== "record_khutbah" && contract.comingSoon)) return null;
             return (
               <Pressable
                 key={row.modeId}
