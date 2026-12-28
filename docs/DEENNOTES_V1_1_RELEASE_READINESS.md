@@ -46,7 +46,7 @@ The application is not production-ready. Automated checks passed for tests, type
 
 ## Requires external dashboard configuration
 
-- Confirm RevenueCat offerings still expose monthly `deennotes.monthly` and annual `deennotes.yearly`.
+- Confirm RevenueCat offerings still expose monthly `deennotes_premium_monthly` and annual `deennotes_premium_yearly`.
 - Confirm the entitlement identifier expected by the app.
 - Do not change live offerings until those checks are done by hand.
 

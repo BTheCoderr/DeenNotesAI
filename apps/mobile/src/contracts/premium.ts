@@ -5,10 +5,6 @@
 /** RevenueCat entitlement id (mirror in RevenueCat dashboard — default when env unset). */
 export const REVENUECAT_PREMIUM_ENTITLEMENT_FALLBACK = "DeenNotes AI Pro";
 
-/** App Store product identifiers. */
-export const PRODUCT_MONTHLY_DEENNOTES = "deennotes.monthly";
-export const PRODUCT_YEARLY_DEENNOTES = "deennotes.yearly";
-
 /** Signed-in AI generations (compose → /api/generate-note) allowed before subscribe. */
 export const FREE_AI_REFLECTION_LIMIT = 5;
 

@@ -7,8 +7,6 @@ import type { PurchasesPackage } from "react-native-purchases";
 import Purchases, { PACKAGE_TYPE } from "react-native-purchases";
 
 import {
-  PRODUCT_MONTHLY_DEENNOTES,
-  PRODUCT_YEARLY_DEENNOTES,
   type PremiumGateReason,
 } from "../../contracts/premium";
 import { Button, IconButton } from "../../design-system/Button";
@@ -103,17 +101,14 @@ async function fetchCatalog(): Promise<CatalogSnapshot> {
     const current = offers.current;
     const pkgs = current?.availablePackages ?? [];
 
+    // Chosen by package, never by product id, so store products can be renamed. Other packages, such as weekly, are not offered.
     const annual =
       current?.annual ??
-      pkgs.find((p) => (p.product?.identifier ?? "") === PRODUCT_YEARLY_DEENNOTES) ??
-      pkgs.find((p) => p.identifier === PRODUCT_YEARLY_DEENNOTES) ??
       pkgs.find((p) => p.packageType === PACKAGE_TYPE.ANNUAL) ??
       null;
 
     const monthly =
       current?.monthly ??
-      pkgs.find((p) => (p.product?.identifier ?? "") === PRODUCT_MONTHLY_DEENNOTES) ??
-      pkgs.find((p) => p.identifier === PRODUCT_MONTHLY_DEENNOTES) ??
       pkgs.find((p) => p.packageType === PACKAGE_TYPE.MONTHLY) ??
       null;
 
