@@ -42,8 +42,8 @@ const PRIMARY: readonly {
 }[] = [
   {
     modeId: "record_khutbah",
-    title: "Record audio · Khutbah",
-    subtitle: "Capture what you heard — stays on device first",
+    title: "Record a khutbah",
+    subtitle: "Save audio on this device",
   },
   {
     modeId: "youtube_lecture",
@@ -57,8 +57,8 @@ const PRIMARY: readonly {
   },
   {
     modeId: "quran_reflection",
-    title: "Quran study · Reflection",
-    subtitle: "Ayat you’re sitting with — notes & prompts",
+    title: "Quran reflection",
+    subtitle: "Write about an ayah",
   },
 ];
 
@@ -123,7 +123,7 @@ export default function NewSheetScreen() {
         <View style={styles.rowList}>
           {PRIMARY.map((row) => {
             const contract = resolveContract(row.modeId);
-            const soon = Boolean(contract?.comingSoon);
+            if (!contract || contract.comingSoon) return null;
             return (
               <Pressable
                 key={row.modeId}
@@ -142,11 +142,6 @@ export default function NewSheetScreen() {
                 <View style={styles.bigRowBody}>
                   <View style={styles.bigRowTitleLine}>
                     <Text style={styles.bigRowTitle}>{row.title}</Text>
-                    {soon ? (
-                      <View style={styles.soonBadge}>
-                        <Text style={styles.soonBadgeTxt}>Soon</Text>
-                      </View>
-                    ) : null}
                   </View>
                   <Text style={styles.bigRowSub}>{row.subtitle}</Text>
                 </View>

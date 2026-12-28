@@ -67,8 +67,8 @@ export type PremiumPaywallModalProps = {
 const LOCK_FEATURES: { icon: keyof typeof Ionicons.glyphMap; title: string; body: string }[] = [
   {
     icon: "infinite-outline",
-    title: "Deeper reflection space",
-    body: "More room for heart-work on the contemplative path you have already begun — without tight caps.",
+    title: "AI reflections",
+    body: "AI requests are subject to a shared daily limit. You can always write your own notes.",
   },
   {
     icon: "musical-notes-outline",
@@ -78,7 +78,7 @@ const LOCK_FEATURES: { icon: keyof typeof Ionicons.glyphMap; title: string; body
   {
     icon: "download-outline",
     title: "Uninterrupted listening",
-    body: "Immersive Quran audio that stays nearer on-device when travel or quiet cabins ask for steadiness.",
+    body: "Download surah audio to listen offline.",
   },
   {
     icon: "notifications-outline",

@@ -476,16 +476,14 @@ export function QuranSurahReader({
         ListHeaderComponent={(
           <View style={{ gap: spacing.md }}>
         <Animated.View style={{ opacity: headerOpacity }}>
-          <View style={styles.headerRow}>
+          {immersive ? <View style={styles.headerRow}>
             <Pressable accessibilityRole="button" onPress={() => safeBack(router, navigation, "/(tabs)/quran")} style={styles.backGhost}>
               <Text style={styles.backGhostTxt}>← Back</Text>
             </Pressable>
-            {immersive ? (
               <Pressable accessibilityRole="button" style={{ minHeight: 44, justifyContent: "center" }} onPress={() => setTranslationsRevealed((t) => !t)}>
                 <Text style={styles.toggleHint}>{translationsRevealed ? "Calm Arabic" : "Show translation"}</Text>
               </Pressable>
-            ) : null}
-          </View>
+          </View> : null}
           <Text style={immersive ? styles.h1Immersive : styles.h1}>
             {chapterMeta?.nameSimple ?? `Surah ${chapterId}`}
           </Text>
@@ -495,7 +493,7 @@ export function QuranSurahReader({
           <Text style={immersive ? styles.arImmersive : styles.ar}>{chapterMeta?.nameArabic}</Text>
           {readingModeLabel ? <Text style={styles.modeBadge}>{readingModeLabel}</Text> : null}
           {approxJuz != null ? (
-            <Text style={styles.juzHint}>Approx. Juz {approxJuz} — for Ramadan continuity later.</Text>
+            <Text style={styles.juzHint}>Approx. Juz {approxJuz}</Text>
           ) : null}
           {initialResumeAyah != null && resumeAyah != null && resumeAyah !== versesView[0]?.verseNumber ? (
             <Pressable accessibilityRole="button" style={styles.imlToggle} onPress={() => jumpToSaved(true)}>
@@ -510,7 +508,7 @@ export function QuranSurahReader({
               style={styles.imlToggle}
             >
               <Text style={styles.imlToggleTxt}>
-                {showImlaei ? "Hide simple Arabic transcript" : "Show optional simple Arabic transcript"}
+                {showImlaei ? "Hide simple Arabic" : "Show simple Arabic"}
               </Text>
             </Pressable>
           ) : null}

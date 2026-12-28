@@ -215,7 +215,7 @@ export default function SettingsIndexScreen() {
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
-        <Text style={styles.screenTitle}>Settings</Text>
+
 
         <Section title="Premium">
           <Pressable
@@ -244,18 +244,18 @@ export default function SettingsIndexScreen() {
                   <Ionicons name="sparkles" size={16} color={emerald} style={{ marginRight: 6 }} />
                   <Text style={styles.badgeTxt}>{isPremium ? "Plus · active" : "DeenNotes Plus"}</Text>
                 </View>
-                <Text style={styles.plusTitle}>My privileges</Text>
+                <Text style={styles.plusTitle}>{isPremium ? "Your membership" : "Explore Plus"}</Text>
               </View>
             </View>
             <Text style={styles.plusSub}>
               {isPremium
-                ? "Deeper reflective space and listening — paced for your journey. Thank you for supporting DeenNotes."
-                : "Unhurried listening, richer reflection flow, and gentle rhythm across prayer and Quran."}
+                ? "Thank you for supporting DeenNotes."
+                : "Download surah audio for offline listening."}
             </Text>
             {isPremium ? (
-              <Text style={styles.plusHint}>Blessed support — privileges are active</Text>
+              <Text style={styles.plusHint}>Membership active</Text>
             ) : purchasesAvailable ? (
-              <Text style={styles.plusHint}>Tap to explore Plus calmly</Text>
+              <Text style={styles.plusHint}>View plans</Text>
             ) : (
               <Text style={styles.plusHint}>{COPY_SUBSCRIPTIONS_UNAVAILABLE}</Text>
             )}
@@ -284,7 +284,7 @@ export default function SettingsIndexScreen() {
           <ChevRow
             icon="card-outline"
             title="Subscription"
-            subtitle={isPremium ? "DeenNotes Plus active" : "Review or upgrade calmly"}
+            subtitle={isPremium ? "DeenNotes Plus active" : "View plans and pricing"}
             onPress={onSubscriptionPress}
           />
           <Pressable

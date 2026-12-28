@@ -2,8 +2,7 @@
  * Rasterize web brand SVGs into Expo asset PNGs (see apps/mobile/app.json paths).
  * Run from repo root: npm run mobile:icons
  *
- * Note: this overwrites icon.png and adaptive-icon.png. If you use hand-authored app icons
- * (e.g. App Store squircles), skip this script or point ICON at an SVG that matches that art.
+ * Preserve the hand-authored full-bleed iOS icon.png.
  */
 const fs = require("fs");
 const path = require("path");
@@ -44,7 +43,6 @@ async function main() {
   fs.mkdirSync(outDir, { recursive: true });
 
   const icon1024 = rasterizeSvg(ICON, 1024);
-  await icon1024.clone().toFile(path.join(outDir, "icon.png"));
   await icon1024.clone().toFile(path.join(outDir, "adaptive-icon.png"));
 
   /** Centered foreground on solid splash background (matches app.json splash background). */

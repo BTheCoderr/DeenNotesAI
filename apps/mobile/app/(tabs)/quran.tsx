@@ -118,9 +118,11 @@ function QuranSurahListScreen() {
     <SafeAreaView style={styles.safe} edges={["top", "left", "right"]}>
       <View style={styles.topRow}>
         <Text style={styles.h1}>Quran</Text>
-        <View style={styles.topLinks}>
-          <Pressable onPress={() => router.push("/quran/reading")} style={styles.secondaryLink}>
-            <Text style={styles.secondaryTxt}>Modes</Text>
+        <SettingsGearButton href={SETTINGS_PROFILE_ROUTE} accessibilityLabel="Settings" />
+      </View>
+      <View style={styles.topLinks}>
+          <Pressable accessibilityRole="button" onPress={() => router.push("/quran/reading")} style={styles.secondaryLink}>
+            <Text style={styles.secondaryTxt}>Reading modes</Text>
           </Pressable>
           <Pressable
             onPress={() => router.push(QURAN_PREFERENCES_ROUTE)}
@@ -128,15 +130,13 @@ function QuranSurahListScreen() {
             accessibilityRole="button"
             accessibilityLabel="Quran preferences"
           >
-            <Text style={styles.secondaryTxt}>Quran preferences</Text>
+            <Text style={styles.secondaryTxt}>Preferences</Text>
           </Pressable>
-          <SettingsGearButton href={SETTINGS_PROFILE_ROUTE} accessibilityLabel="Settings" />
-        </View>
-      </View>
       <Pressable accessibilityRole="button" onPress={() => router.push("/quran/notes")}
-        style={{ minHeight: 44, justifyContent: "center", paddingHorizontal: 18 }}>
-        <Text style={styles.secondaryTxt}>My Ayah Notes  ›</Text>
+        style={{ minHeight: 44, justifyContent: "center", paddingHorizontal: 4 }}>
+        <Text style={styles.secondaryTxt}>My notes</Text>
       </Pressable>
+      </View>
       {subtitle ? <Text style={styles.note}>{subtitle}</Text> : null}
       {isOfflineListFallback ? (
         <Text style={styles.offlineRibbon}>
@@ -155,12 +155,12 @@ function QuranSurahListScreen() {
           <Text style={styles.contTitle}>
             {contSurahName} · Ayah {cont.ayah}
           </Text>
-          <Text style={styles.contSub}>Return gently to where you paused.</Text>
+          <Text style={styles.contSub}>Continue reading</Text>
         </Pressable>
       ) : (
         <View style={styles.contPlaceholder}>
           <Text style={styles.contMuted}>
-            Continue-reading stays on your device — open any surah to leave a breadcrumb ayah-by-ayah as you tap.
+            Tap an ayah to save your place on this device.
           </Text>
         </View>
       )}
@@ -224,7 +224,7 @@ function SurahRow({ chapter, onPress }: { chapter: Chapter; onPress: () => void 
         <Text style={styles.num}>{chapter.id}</Text>
         <View style={styles.rowText}>
           <Text style={styles.nameEn}>{chapter.nameSimple}</Text>
-          {chapter.translatedName ? (
+          {chapter.translatedName && !/[\u0600-\u06FF]/.test(chapter.translatedName) ? (
             <Text style={styles.sub}>{chapter.translatedName}</Text>
           ) : null}
         </View>
@@ -243,8 +243,8 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     marginBottom: spacing.xs,
   },
-  topLinks: { flexDirection: "row", alignItems: "center", gap: spacing.md },
-  secondaryLink: { paddingVertical: 8, paddingHorizontal: 6 },
+  topLinks: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between" },
+  secondaryLink: { minHeight: 44, justifyContent: "center", paddingHorizontal: 4 },
   secondaryTxt: { color: ink, fontWeight: "700", fontSize: fontSizes.sm },
   h1: {
     fontFamily: fontSerifHeading,

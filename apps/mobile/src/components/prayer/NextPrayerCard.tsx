@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import type { PrayerName, PrayerTodayPayload } from "../../api/types";
-import { formatCountdown } from "../../lib/format-time";
 import { formatNextPrayerCountdown } from "../../services/prayerTimesService";
 import {
   border,
@@ -100,7 +99,6 @@ export function NextPrayerCard({
       <Text style={styles.countLine}>
         <Text style={styles.dim}>In </Text>
         <Text style={styles.em}>{formatNextPrayerCountdown(nextMs)}</Text>
-        <Text style={styles.tick}> ({formatCountdown(nextMs)})</Text>
       </Text>
       {prayer.locationLabel ? (
         <Text style={styles.location}>{prayer.locationLabel}</Text>

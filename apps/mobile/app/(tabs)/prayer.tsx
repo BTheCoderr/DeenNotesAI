@@ -222,58 +222,6 @@ function PrayerScreen() {
           <Text style={styles.h1}>Prayer</Text>
           <SettingsGearButton href={SETTINGS_PROFILE_ROUTE} accessibilityLabel="Settings" />
         </View>
-        <Text style={styles.lead}>
-          A quiet companion for the day&apos;s rhythm — not a dashboard.
-        </Text>
-
-        <Pressable
-          style={styles.prefShortcut}
-          onPress={() => router.push(SALAH_PLANNER_ROUTE)}
-          accessibilityRole="button"
-          accessibilityLabel="Salah Planner"
-          accessibilityHint="Plan tasks around today's five prayers"
-        >
-          <View style={{ flex: 1 }}>
-            <Text style={styles.prefShortcutTitle}>Salah Planner</Text>
-            <Text style={styles.prefShortcutSub}>
-              Today&apos;s plan — tasks and reflection around each prayer window
-            </Text>
-          </View>
-          <Ionicons name="chevron-forward" size={22} color={muted} />
-        </Pressable>
-
-        <Pressable
-          style={styles.prefShortcut}
-          onPress={() => router.push(QIBLA_ROUTE)}
-          accessibilityRole="button"
-          accessibilityLabel="Qibla compass"
-          accessibilityHint="Opens the Qibla compass"
-        >
-          <View style={{ flex: 1 }}>
-            <Text style={styles.prefShortcutTitle}>Qibla compass</Text>
-            <Text style={styles.prefShortcutSub}>
-              Find the direction of prayer from where you are
-            </Text>
-          </View>
-          <Ionicons name="chevron-forward" size={22} color={muted} />
-        </Pressable>
-
-        <Pressable
-          style={styles.prefShortcut}
-          onPress={() => router.push(PRAYER_PREFERENCES_ROUTE)}
-          accessibilityRole="button"
-          accessibilityLabel="Prayer preferences"
-          accessibilityHint="Opens Prayer Preferences in Settings"
-        >
-          <View style={{ flex: 1 }}>
-            <Text style={styles.prefShortcutTitle}>Prayer preferences</Text>
-            <Text style={styles.prefShortcutSub}>
-              Times, reminders, location, and calculation — full screen in Settings
-            </Text>
-          </View>
-          <Ionicons name="chevron-forward" size={22} color={muted} />
-        </Pressable>
-
         <View style={styles.segRow}>
           {SEGMENTS.map((s) => (
             <Pressable
@@ -298,13 +246,13 @@ function PrayerScreen() {
               <View style={styles.center} accessibilityRole="progressbar">
                 <CalmPulseBlock height={88} />
                 <CalmPulseBlock height={14} style={{ width: "70%", marginTop: spacing.sm }} />
-                <Text style={styles.loadingHint}>Arranging salah windows for your locality without rush…</Text>
+                <Text style={styles.loadingHint}>Loading prayer times…</Text>
               </View>
             ) : error ? (
               <View style={styles.card}>
                 <Text style={styles.calmOfflineTitle}>Prayer times are pausing</Text>
                 <Text style={styles.calmOfflineBody}>
-                  Check your connection, or try manual city under Preferences below. Nothing is wrong with salah itself — only this fetch needs a quieter moment online.
+                  Check your connection or choose a city in Preferences.
                 </Text>
                 {__DEV__ && error instanceof Error ? (
                   <Text style={styles.bannerMeta}>{error.message}</Text>
@@ -365,6 +313,56 @@ function PrayerScreen() {
           </>
         ) : null}
 
+        {section === "today" ? <>
+        <Pressable
+          style={styles.prefShortcut}
+          onPress={() => router.push(SALAH_PLANNER_ROUTE)}
+          accessibilityRole="button"
+          accessibilityLabel="Salah Planner"
+          accessibilityHint="Plan tasks around today's five prayers"
+        >
+          <View style={{ flex: 1 }}>
+            <Text style={styles.prefShortcutTitle}>Salah Planner</Text>
+            <Text style={styles.prefShortcutSub}>
+              Today&apos;s plan — tasks and reflection around each prayer window
+            </Text>
+          </View>
+          <Ionicons name="chevron-forward" size={22} color={muted} />
+        </Pressable>
+
+        <Pressable
+          style={styles.prefShortcut}
+          onPress={() => router.push(QIBLA_ROUTE)}
+          accessibilityRole="button"
+          accessibilityLabel="Qibla compass"
+          accessibilityHint="Opens the Qibla compass"
+        >
+          <View style={{ flex: 1 }}>
+            <Text style={styles.prefShortcutTitle}>Qibla compass</Text>
+            <Text style={styles.prefShortcutSub}>
+              Find the direction of prayer from where you are
+            </Text>
+          </View>
+          <Ionicons name="chevron-forward" size={22} color={muted} />
+        </Pressable>
+
+        <Pressable
+          style={styles.prefShortcut}
+          onPress={() => router.push(PRAYER_PREFERENCES_ROUTE)}
+          accessibilityRole="button"
+          accessibilityLabel="Prayer preferences"
+          accessibilityHint="Opens Prayer Preferences in Settings"
+        >
+          <View style={{ flex: 1 }}>
+            <Text style={styles.prefShortcutTitle}>Prayer preferences</Text>
+            <Text style={styles.prefShortcutSub}>
+              Times, reminders, location, and calculation — full screen in Settings
+            </Text>
+          </View>
+          <Ionicons name="chevron-forward" size={22} color={muted} />
+        </Pressable>
+
+        </> : null}
         {section === "ramadan" ? (
           plannerUnlocked ? (
             <View style={styles.card}>
