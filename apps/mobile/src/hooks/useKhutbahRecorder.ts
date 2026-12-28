@@ -154,10 +154,10 @@ export function useKhutbahRecorder(): {
         setPermissionDenied(true);
         return;
       }
-      await pauseQuranForKhutbahRecording();
       attemptedAudioMode = true;
-      // Claim the session first, so the Quran player cannot switch it back to playback mid-start.
+      // Claim the session first, so nothing can start playing between the quiet and the recording.
       setKhutbahRecordingActive(true);
+      await pauseQuranForKhutbahRecording();
       const keepRecordingInBackground = Platform.OS === "ios" && background;
       await setAudioModeAsync({
         allowsRecording: true,

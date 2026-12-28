@@ -11,7 +11,7 @@ import {
 } from "react";
 import { AppState, type AppStateStatus } from "react-native";
 
-import { FALLBACK_MOBILE_RECITER_ID, fetchVerseAudio } from "../api/quran";
+import { FALLBACK_MOBILE_RECITER_ID, FALLBACK_MOBILE_RECITER_NAME } from "../api/quran";
 import { QuranMiniPlayerBar } from "../components/quran/QuranMiniPlayerBar";
 import {
   logAppStateTransition,
@@ -27,14 +27,16 @@ import {
   type PlayerSnapshot,
 } from "../lib/audio/managed-player";
 import {
+  claimPlayback,
   isKhutbahRecordingActive,
+  registerPlaybackPause,
   registerQuranPlaybackStop,
 } from "../lib/mobile-audio-coordinator";
 import { readMobileQuranPrefs, writeMobileQuranPrefs } from "../lib/mobile-quran-prefs";
-import { getAudioCacheRow } from "../lib/quran/audio-cache";
+import { startRecitation } from "../lib/quran/start-recitation";
+import { showToast } from "../lib/toast";
 import {
   cyclePlaybackRate,
-  cycleRepeatMode,
   cycleSleepTimer as nextSleepTimer,
   normalizePlaybackRate,
   normalizeRepeatMode,
@@ -62,7 +64,9 @@ type PlayArgs = {
 };
 
 const FRIENDLY_PLAYBACK_UNAVAILABLE =
-  "Could not play this recitation. Check your connection and try again.";
+  "This ayah did not load. Check your connection.";
+
+const RECORDING_IN_PROGRESS = "Finish the khutbah recording before listening";
 
 export type QuranPlaybackCtx = {
   reciterIdEffective: string;
@@ -94,7 +98,7 @@ export type QuranPlaybackCtx = {
   repeatMode: QuranRepeatMode;
   setPlaybackRate: (rate: QuranPlaybackRate) => Promise<void>;
   cycleSpeed: () => void;
-  cycleRepeat: () => void;
+  setRepeatMode: (mode: QuranRepeatMode) => Promise<void>;
   retryPlayback: () => Promise<void>;
   positionMs: number;
   durationMs: number | null;
@@ -110,11 +114,8 @@ const Ctx = createContext<QuranPlaybackCtx | null>(null);
 
 async function resolveReciterDisplayName(reciterId: string): Promise<string | undefined> {
   const snap = await readRecitersSnapshot();
-  if (!snap?.items?.length) return undefined;
-  const num = Number(reciterId);
-  const row = snap.items.find((r) => r.id === num || String(r.id) === reciterId);
-  if (!row) return undefined;
-  return row.translatedName ?? row.reciterName ?? row.style;
+  const row = snap?.items.find((r) => String(r.id) === reciterId);
+  return row ? (row.reciterName ?? row.translatedName) : reciterId === FALLBACK_MOBILE_RECITER_ID ? FALLBACK_MOBILE_RECITER_NAME : undefined;
 }
 
 /**
@@ -396,10 +397,6 @@ export function QuranPlaybackProvider({ children }: { children: ReactNode }) {
     void writeMobileQuranPrefs({ repeatMode: mode });
   }, []);
 
-  const cycleRepeat = useCallback(() => {
-    void setRepeatMode(cycleRepeatMode(repeatModeRef.current));
-  }, [setRepeatMode]);
-
   const stop = useCallback(async () => {
     setPlaying(false);
     setCurrent(null);
@@ -425,8 +422,8 @@ export function QuranPlaybackProvider({ children }: { children: ReactNode }) {
 
   const playVerse = useCallback(
     async (args: PlayArgs) => {
-      if (isKhutbahRecordingActive()) {
-        setPlaybackError("Pause khutbah recording before listening to Quran recitation.");
+      if (!(await claimPlayback("quran"))) {
+        showToast(RECORDING_IN_PROGRESS);
         return;
       }
       const request = ++playRequestRef.current;
@@ -449,7 +446,7 @@ export function QuranPlaybackProvider({ children }: { children: ReactNode }) {
         setRepeatModeState(repeat);
 
         const reciterLabel =
-          (await resolveReciterDisplayName(reciter)) ?? `Reciter ${reciter}`;
+          await resolveReciterDisplayName(reciter);
 
         let resumeMs: number | undefined;
         if (args.resumeFromStorage) {
@@ -464,33 +461,36 @@ export function QuranPlaybackProvider({ children }: { children: ReactNode }) {
           }
         }
 
-        const row = await getAudioCacheRow(reciter, args.surahId, args.ayah);
-        logProductEvent("quran_listen_start", {
-          playback_source: row?.status === "ready" && row.localUri ? "cache" : "stream",
-        });
-        try {
-          if (row?.status === "ready" && row.localUri) {
-            if (!(await attachSound(request, row.localUri, resumeMs))) return;
-          } else {
-            const meta = await fetchVerseAudio(args.surahId, args.ayah, reciter);
-            if (!(await attachSound(request, meta.audioUrl, resumeMs))) return;
-          }
-        } catch {
-          if (playRequestRef.current !== request) return;
-          setPlaybackError(FRIENDLY_PLAYBACK_UNAVAILABLE);
-          setPlaying(false);
-          setCurrent(null);
-          await unload("playVerse_failed");
-          return;
-        }
-
-        setCurrent({
+        const track = {
           surahId: args.surahId,
           ayah: args.ayah,
           verseCount: args.verseCount,
           chapterTitle: args.chapterTitle,
           reciterLabel,
-        });
+        };
+        try {
+          const started = await startRecitation({
+            reciterId: reciter,
+            surah: args.surahId,
+            ayah: args.ayah,
+            play: (uri) => attachSound(request, uri, resumeMs),
+            stillWanted: () => playRequestRef.current === request,
+            onSource: (playback_source) => logProductEvent("quran_listen_start", { playback_source }),
+          });
+          if (!started) return;
+        } catch {
+          if (playRequestRef.current !== request) return;
+          await unload("playVerse_failed");
+          // Keep the place, so the message shows and Retry or Play picks up at this ayah.
+          setPlaybackError(FRIENDLY_PLAYBACK_UNAVAILABLE);
+          setPlaying(false);
+          setPositionMs(0);
+          setDurationMs(null);
+          setCurrent(track);
+          return;
+        }
+
+        setCurrent(track);
         void writeLastRecitation({
           reciterId: reciter,
           surahId: args.surahId,
@@ -541,13 +541,20 @@ export function QuranPlaybackProvider({ children }: { children: ReactNode }) {
         });
       return;
     }
+    if (!(await claimPlayback("quran"))) {
+      showToast(RECORDING_IN_PROGRESS);
+      return;
+    }
     try {
       await applyQuranAudioSession();
+      if (playerRef.current !== p) return;
       p.play();
     } catch {
       setPlaybackError(FRIENDLY_PLAYBACK_UNAVAILABLE);
     }
   }, [clearPlaybackError, playVerse, reciterIdEffective]);
+
+  useEffect(() => registerPlaybackPause("quran", pause), [pause]);
 
   const nextVerse = useCallback(async () => {
     if (!current) return;
@@ -601,6 +608,15 @@ export function QuranPlaybackProvider({ children }: { children: ReactNode }) {
     setReciterIdEffective(reciterId);
     void writeMobileQuranPrefs({ reciterId });
     if (!c) return;
+    if (!playerRef.current?.snapshot()?.playing) {
+      // Paused: drop the old reciter's audio and stay quiet. Play loads this ayah in the new voice.
+      await unload("reciter_changed");
+      setPositionMs(0);
+      setDurationMs(null);
+      const reciterLabel = await resolveReciterDisplayName(reciterId);
+      setCurrent((now) => (now ? { ...now, reciterLabel } : now));
+      return;
+    }
     await playVerse({
       surahId: c.surahId,
       ayah: c.ayah,
@@ -608,7 +624,7 @@ export function QuranPlaybackProvider({ children }: { children: ReactNode }) {
       chapterTitle: c.chapterTitle,
       reciterId,
     });
-  }, [playVerse]);
+  }, [playVerse, unload]);
 
   const hasActiveMiniStrip = Boolean(current) && !miniStripDismissed;
 
@@ -634,7 +650,7 @@ export function QuranPlaybackProvider({ children }: { children: ReactNode }) {
       repeatMode,
       setPlaybackRate,
       cycleSpeed,
-      cycleRepeat,
+      setRepeatMode,
       retryPlayback,
       positionMs,
       durationMs,
@@ -666,7 +682,7 @@ export function QuranPlaybackProvider({ children }: { children: ReactNode }) {
       repeatMode,
       setPlaybackRate,
       cycleSpeed,
-      cycleRepeat,
+      setRepeatMode,
       retryPlayback,
       positionMs,
       durationMs,

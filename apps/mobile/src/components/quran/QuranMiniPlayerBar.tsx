@@ -1,263 +1,90 @@
-import { usePathname } from "expo-router";
-import { useEffect, useState } from "react";
+import { usePathname, useRouter } from "expo-router";
 import { ActivityIndicator, Pressable, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { FALLBACK_MOBILE_RECITER_ID } from "../../api/quran";
-import type { RecitationResourceDto } from "../../api/types";
 import type { QuranPlaybackCtx } from "../../context/QuranPlaybackContext";
-import { IconButton, PlayButton } from "../../design-system/Button";
-import { Icon } from "../../design-system/Icon";
+import { Button, IconButton, PlayButton } from "../../design-system/Button";
+import { Segmented } from "../../design-system/Fields";
+import { Scrubber } from "../../design-system/Khutbah";
+import { Row } from "../../design-system/Row";
 import { Sheet } from "../../design-system/Sheet";
+import { ErrorNote } from "../../design-system/Status";
 import { Text } from "../../design-system/Text";
-import { mobileTabFloatingBottomOffset } from "../../lib/layout/tab-bar";
-import {
-  formatPlaybackRate,
-  QURAN_PLAYBACK_RATES,
-  repeatModeLabel,
-  sleepTimerLabel,
-} from "../../lib/quran/quran-playback-policy";
-import { readRecitersSnapshot } from "../../lib/reciters-snapshot-storage";
+import { aboveTabBar } from "../../lib/layout/tab-bar";
+import { formatPlaybackRate, sleepTimerLabel, type QuranRepeatMode } from "../../lib/quran/quran-playback-policy";
+import { ayahReference } from "../../lib/quran/surah-names";
 import { useTheme } from "../../theme/ThemeProvider";
 
-function formatMs(ms: number): string {
-  const total = Math.max(0, Math.round(ms / 1000));
-  const m = Math.floor(total / 60);
-  const s = total % 60;
-  return `${m}:${String(s).padStart(2, "0")}`;
-}
+const TABS = new Set(["/", "/quran", "/prayer", "/reflect"]);
+const REPEAT: { id: QuranRepeatMode; label: string }[] = [
+  { id: "off", label: "Off" },
+  { id: "ayah", label: "Ayah" },
+  { id: "surah", label: "Surah" },
+];
 
-/**
- * Docked Mihrab mini-player — uses live CDN verse audio via QuranPlaybackContext (not prototype timers).
- */
+/** One quiet row in the reader and above the tab bar. Everything else is in the sheet it opens. */
 export function QuranMiniPlayerBar(v: QuranPlaybackCtx) {
   const insets = useSafeAreaInsets();
+  const router = useRouter();
   const { c, gutter } = useTheme();
   const pathname = usePathname();
   const inReader = /^\/quran\/\d+/.test(pathname);
-  const [reciters, setReciters] = useState<RecitationResourceDto[]>([]);
+  const { current, playing, busy, playbackError } = v;
 
-  const {
-    current,
-    playing,
-    busy,
-    pause,
-    resume,
-    stop,
-    nextVerse,
-    prevVerse,
-    hasActiveMiniStrip,
-    playbackError,
-    retryPlayback,
-    playbackRate,
-    repeatMode,
-    cycleSpeed,
-    cycleRepeat,
-    setPlaybackRate,
-    positionMs,
-    durationMs,
-    seekToMs,
-    playerExpanded,
-    setPlayerExpanded,
-    sleepMinutes,
-    cycleSleepTimer,
-    switchReciter,
-    reciterIdEffective,
-  } = v;
+  // Writing, recording and settings pages have their own controls at the bottom.
+  if (!current || !v.hasActiveMiniStrip || (!inReader && !TABS.has(pathname))) return null;
 
-  useEffect(() => {
-    if (!playerExpanded) return;
-    void readRecitersSnapshot().then((snap) => setReciters(snap?.items ?? []));
-  }, [playerExpanded]);
-
-  if (!current || !hasActiveMiniStrip) return null;
-
-  const bottom = inReader ? insets.bottom + 8 : mobileTabFloatingBottomOffset(insets.bottom, 0);
-  const title = current.chapterTitle?.trim() || `Surah ${current.surahId}`;
-  const sub = [`Ayah ${current.ayah}`, current.reciterLabel].filter(Boolean).join(" · ");
-  const progress = durationMs && durationMs > 0 ? Math.min(1, positionMs / durationMs) : 0;
+  const title = ayahReference(current.surahId, current.ayah);
+  const reciter = current.reciterLabel ?? "Recitation";
+  const toggle = () => void (playing ? v.pause() : v.resume());
 
   return (
     <>
-      <View
-        pointerEvents="box-none"
-        style={{
-          position: "absolute",
-          left: 0,
-          right: 0,
-          bottom: 0,
-          paddingHorizontal: gutter,
-          paddingBottom: bottom,
-        }}
-      >
-        <View
-          style={{
-            borderTopWidth: 1,
-            borderTopColor: c.line,
-            backgroundColor: c.bg,
-            paddingTop: 8,
-            paddingBottom: 8,
-            gap: 8,
-            borderRadius: 12,
-            shadowColor: "#000",
-            shadowOpacity: 0.08,
-            shadowRadius: 6,
-            shadowOffset: { width: 0, height: -1 },
-          }}
-        >
-          <View style={{ height: 3, backgroundColor: c.line, borderRadius: 2, overflow: "hidden" }}>
-            <View style={{ width: `${Math.round(progress * 100)}%`, height: 3, backgroundColor: c.fill }} />
-          </View>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-            <PlayButton
-              playing={playing}
-              disabled={busy}
-              onPress={() => void (playing ? pause() : resume())}
-            />
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={`Open recitation player, ${title}, ayah ${current.ayah}`}
-              onPress={() => setPlayerExpanded(true)}
-              style={{ flex: 1, minWidth: 0, minHeight: 44, justifyContent: "center" }}
-            >
-              <Text numberOfLines={1} style={{ fontWeight: "600" }}>
-                {title}
-              </Text>
-              <Text variant="small" numberOfLines={1}>
-                {sub}
-              </Text>
+      <View style={{ position: "absolute", left: 0, right: 0, bottom: inReader ? 0 : aboveTabBar(insets.bottom), paddingHorizontal: gutter, paddingTop: 8, paddingBottom: inReader ? 8 + insets.bottom : 8, backgroundColor: c.bg, borderTopWidth: 1, borderTopColor: c.line }}>
+        {playbackError ? <Text variant="small" accessibilityRole="alert" style={{ color: c.red, marginBottom: 8 }}>{playbackError}</Text> : null}
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+          <PlayButton playing={playing} disabled={busy} onPress={toggle} />
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`${title}, ${reciter}`}
+            accessibilityHint="Opens repeat, sleep timer and reciter"
+            onPress={() => v.setPlayerExpanded(true)}
+            style={{ flex: 1, minWidth: 0, minHeight: 48, justifyContent: "center" }}
+          >
+            <Text variant="rowTitle" numberOfLines={1}>{title}</Text>
+            <Text variant="rowSub" numberOfLines={1}>{reciter}</Text>
+          </Pressable>
+          {busy ? <ActivityIndicator color={c.emerald} accessibilityLabel="Loading" /> : playbackError ? (
+            <Button kind="text" label="Try again" onPress={() => void v.retryPlayback()} />
+          ) : (
+            <Pressable accessibilityRole="button" accessibilityLabel={`Speed ${formatPlaybackRate(v.playbackRate)}`} onPress={v.cycleSpeed} style={{ minHeight: 44, minWidth: 44, alignItems: "center", justifyContent: "center" }}>
+              <Text variant="action" tone="emerald">{formatPlaybackRate(v.playbackRate)}</Text>
             </Pressable>
-            {busy ? <ActivityIndicator color={c.emerald} /> : null}
-            <IconButton icon="close" label="Stop recitation" onPress={() => void stop()} />
-          </View>
-
-          {playbackError ? (
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 4 }}>
-              <Text variant="small" style={{ flex: 1, color: c.red }} accessibilityRole="alert">
-                {playbackError}
-              </Text>
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => void retryPlayback()}
-                style={{ minHeight: 44, justifyContent: "center" }}
-              >
-                <Text tone="emerald" style={{ fontWeight: "700" }}>
-                  Retry
-                </Text>
-              </Pressable>
-            </View>
-          ) : null}
-
-          <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-            <View style={{ flexDirection: "row", alignItems: "center" }}>
-              <IconButton
-                icon="back"
-                label="Previous ayah"
-                onPress={() => void prevVerse()}
-                iconSize={20}
-              />
-              <IconButton
-                icon="next"
-                label="Next ayah"
-                onPress={() => void nextVerse()}
-                iconSize={20}
-              />
-            </View>
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={`Playback speed ${formatPlaybackRate(playbackRate)}`}
-                onPress={() => cycleSpeed()}
-                style={{ minHeight: 44, minWidth: 52, alignItems: "center", justifyContent: "center" }}
-              >
-                <Text variant="action" tone="emerald">
-                  {formatPlaybackRate(playbackRate)}
-                </Text>
-              </Pressable>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={repeatModeLabel(repeatMode)}
-                onPress={() => cycleRepeat()}
-                style={{ minHeight: 44, minWidth: 44, alignItems: "center", justifyContent: "center" }}
-              >
-                <Icon
-                  name={repeatMode === "off" ? "circle" : "flag"}
-                  size={22}
-                  color={repeatMode === "off" ? c.muted : c.emerald}
-                />
-              </Pressable>
-            </View>
-          </View>
+          )}
+          <IconButton icon="close" label="Stop recitation" onPress={() => void v.stop()} />
         </View>
       </View>
 
-      <Sheet open={playerExpanded} title="Recitation" onClose={() => setPlayerExpanded(false)}>
-        <View style={{ gap: 14, paddingBottom: 12 }}>
-          <Text variant="subheading">{title}</Text>
-          <Text variant="secondary">{sub}</Text>
-          <Pressable
-            accessibilityRole="adjustable"
-            accessibilityLabel="Seek recitation"
-            onPress={(event) => {
-              if (!durationMs) return;
-              const x = event.nativeEvent.locationX;
-              void seekToMs(Math.round((x / 280) * durationMs));
+      <Sheet open={v.playerExpanded} title={title} onClose={() => v.setPlayerExpanded(false)}>
+        <Scrubber label="Place in this ayah" position={v.positionMs} duration={v.durationMs ?? 0} onSeek={(ms) => void v.seekToMs(ms)} />
+        <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 28, marginVertical: 14 }}>
+          <IconButton icon="back" label="Previous ayah" disabled={current.ayah <= 1} onPress={() => void v.prevVerse()} />
+          <PlayButton large playing={playing} disabled={busy} onPress={toggle} />
+          <IconButton icon="next" label="Next ayah" disabled={current.ayah >= current.verseCount} onPress={() => void v.nextVerse()} />
+        </View>
+        {playbackError ? <ErrorNote>{playbackError}</ErrorNote> : null}
+        <Text variant="rowTitle" style={{ marginTop: 8, marginBottom: 8 }}>Repeat</Text>
+        <Segmented label="Repeat" options={REPEAT} value={v.repeatMode} onChange={(mode) => void v.setRepeatMode(mode)} />
+        <View style={{ marginTop: 14 }}>
+          <Row first title={sleepTimerLabel(v.sleepMinutes)} trailing={null} onPress={v.cycleSleepTimer} />
+          <Row
+            title="Reciter"
+            sub={reciter}
+            onPress={() => {
+              v.setPlayerExpanded(false);
+              router.push("/settings/recitation");
             }}
-            style={{ height: 28, justifyContent: "center" }}
-          >
-            <View style={{ height: 4, backgroundColor: c.line, borderRadius: 2 }}>
-              <View style={{ width: `${Math.round(progress * 100)}%`, height: 4, backgroundColor: c.fill }} />
-            </View>
-          </Pressable>
-          <Text variant="small">{formatMs(positionMs)} / {durationMs ? formatMs(durationMs) : "—"}</Text>
-          <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 18 }}>
-            <IconButton icon="back" label="Previous ayah" onPress={() => void prevVerse()} />
-            <PlayButton large playing={playing} disabled={busy} onPress={() => void (playing ? pause() : resume())} />
-            <IconButton icon="next" label="Next ayah" onPress={() => void nextVerse()} />
-          </View>
-          <Text variant="rowTitle">Playback speed</Text>
-          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-            {QURAN_PLAYBACK_RATES.map((rate) => (
-              <Pressable
-                key={rate}
-                accessibilityRole="button"
-                accessibilityState={{ selected: playbackRate === rate }}
-                onPress={() => void setPlaybackRate(rate)}
-                style={{ minHeight: 44, paddingHorizontal: 12, justifyContent: "center" }}
-              >
-                <Text tone={playbackRate === rate ? "emerald" : "ink"}>{formatPlaybackRate(rate)}</Text>
-              </Pressable>
-            ))}
-          </View>
-          <Pressable accessibilityRole="button" onPress={() => cycleRepeat()} style={{ minHeight: 44, justifyContent: "center" }}>
-            <Text tone="emerald">{repeatModeLabel(repeatMode)}</Text>
-          </Pressable>
-          <Pressable accessibilityRole="button" onPress={() => cycleSleepTimer()} style={{ minHeight: 44, justifyContent: "center" }}>
-            <Text tone="emerald">{sleepTimerLabel(sleepMinutes)}</Text>
-          </Pressable>
-          <Text variant="rowTitle">Reciter</Text>
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => void switchReciter(FALLBACK_MOBILE_RECITER_ID)}
-            style={{ minHeight: 44, justifyContent: "center" }}
-          >
-            <Text tone={reciterIdEffective === FALLBACK_MOBILE_RECITER_ID ? "emerald" : "ink"}>Default reciter</Text>
-          </Pressable>
-          {reciters.slice(0, 12).map((row) => {
-            const id = String(row.id);
-            return (
-              <Pressable
-                key={id}
-                accessibilityRole="button"
-                onPress={() => void switchReciter(id)}
-                style={{ minHeight: 44, justifyContent: "center" }}
-              >
-                <Text tone={reciterIdEffective === id ? "emerald" : "ink"}>
-                  {row.reciterName ?? row.translatedName ?? `Reciter ${id}`}
-                </Text>
-              </Pressable>
-            );
-          })}
+          />
         </View>
       </Sheet>
     </>

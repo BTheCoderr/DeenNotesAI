@@ -38,6 +38,7 @@ import { apiUrl } from "../../lib/apiBase";
 import { useQuranPlayback } from "../../context/QuranPlaybackContext";
 import { surahName } from "../../lib/quran/surah-names";
 import { estimateJuz } from "../../lib/quran/juz-meta";
+import { showToast } from "../../lib/toast";
 import { cacheVerseAudioIfNeeded, prefetchAyahWindow } from "../../lib/quran/audio-cache";
 import type { QuranPreferenceContract } from "../../contracts/quran-preferences";
 import { markTodayRhythm } from "../../lib/today-rhythm-storage";
@@ -302,17 +303,30 @@ export function QuranSurahReader({
     }
     if (!effectivePayload?.verses?.length || !prefs || downloadBusy) return;
     setDownloadBusy(true);
+    let saved = 0;
+    let missed = 0;
+    let outcome = "";
     try {
       for (const v of effectivePayload.verses) {
-        await cacheVerseAudioIfNeeded({
+        const result = await cacheVerseAudioIfNeeded({
           reciterId: reciter,
           surah: chapterId,
           ayah: v.verseNumber,
           audioWifiOnly: wifiOnly,
           maxCacheMb: maxMb,
         });
+        if (result.skippedWifi) {
+          outcome = "Waiting for Wi-Fi. You can change this in Settings.";
+          break;
+        }
+        if (result.ok) {
+          saved++;
+          missed = 0;
+        } else if (result.error !== "in_flight" && ++missed >= 3) break;
         await new Promise((r) => setTimeout(r, 50));
       }
+      const total = effectivePayload.verses.length;
+      showToast(outcome || (saved === total ? "The recitation is saved on this phone" : `Saved ${saved} of ${total} ayahs. Tap again to finish.`));
     } finally {
       setDownloadBusy(false);
     }
@@ -627,7 +641,7 @@ export function QuranSurahReader({
         contentContainerStyle={{
           paddingHorizontal: gutter,
           paddingTop: immersive ? 8 : 4,
-          paddingBottom: hasActiveMiniStrip ? 220 : 160,
+          paddingBottom: hasActiveMiniStrip ? 160 : 100,
         }}
         showsVerticalScrollIndicator={false}
         viewabilityConfig={viewability}
