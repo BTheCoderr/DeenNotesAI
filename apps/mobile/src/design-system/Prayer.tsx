@@ -1,5 +1,5 @@
 import { useMemo, useState, type ReactNode } from "react";
-import { Pressable, TextInput, View } from "react-native";
+import { Pressable, TextInput, View, useWindowDimensions } from "react-native";
 import Svg, { Circle, G, Path, Text as SvgText } from "react-native-svg";
 import { useTheme } from "../theme/ThemeProvider";
 import { fixed, font, size } from "../theme/tokens";
@@ -76,10 +76,12 @@ type PrayerRowProps = { name: string; time: string; state: "past" | "next" | "la
 /** Sunrise has no `reminder`, so it shows no bell. */
 export function PrayerRow({ name, time, state, reminder }: PrayerRowProps) {
   const { c } = useTheme();
+  // On most iPhones the design's row height leaves Isha just under the tab bar.
+  const tall = useWindowDimensions().height >= 900;
   const tone = state === "next" ? "emerald" : state === "past" ? "muted" : "ink";
   const weight = state === "next" ? { fontWeight: "700" as const } : null;
   return (
-    <View style={{ flexDirection: "row", alignItems: "center", gap: 12, minHeight: size.prayerRow, borderTopWidth: 1, borderTopColor: c.line }}>
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 12, minHeight: tall ? size.prayerRow : 47, borderTopWidth: 1, borderTopColor: c.line }}>
       <Text tone={tone} style={[{ flex: 1, fontSize: 17 }, weight]}>{name}</Text>
       <Text variant={"listTime"} tone={tone} style={state === "next" ? { fontFamily: font.serifMedium } : null}>{time}</Text>
       {reminder ? (

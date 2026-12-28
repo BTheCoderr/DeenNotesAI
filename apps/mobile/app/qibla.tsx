@@ -8,7 +8,7 @@ import { CityPicker } from "../src/components/prayer/CityPicker";
 import { ScreenErrorBoundary } from "../src/components/ScreenErrorBoundary";
 import { HeaderBar } from "../src/design-system/Chrome";
 import { QiblaDial } from "../src/design-system/Prayer";
-import { ErrorNote, Skeleton } from "../src/design-system/Status";
+import { Skeleton } from "../src/design-system/Status";
 import { Text } from "../src/design-system/Text";
 import { useDeviceHeading } from "../src/hooks/useDeviceHeading";
 import { safeBack } from "../src/lib/navigation/safe-back";
@@ -101,9 +101,9 @@ function QiblaPage({ place, unresolved, bearing, heading, title, facing, problem
               {distanceToKaabaKm(place.latitude, place.longitude).toLocaleString("en-US")} km to Makkah from {place.label}
             </Text>
             {heading == null ? (
-              <View style={{ alignSelf: "stretch" }}>
-                <ErrorNote>{problem ?? "The compass is not answering yet. The dial shows north at the top until it does."}</ErrorNote>
-              </View>
+              <Text variant="secondary" center accessibilityLiveRegion="polite">
+                {problem ?? "The compass is not answering yet. The dial shows north at the top until it does."}
+              </Text>
             ) : (
               <Text variant="small" center style={{ marginTop: 14 }}>
                 {problem ?? "Hold the phone flat. Uses true north. Move away from metal if the dial drifts."}

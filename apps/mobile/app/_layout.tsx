@@ -10,7 +10,7 @@ import { useFonts } from "expo-font";
 
 import { MihrabLaunchGate } from "../src/components/MihrabLaunchGate";
 import { ToastHost } from "../src/components/ToastHost";
-import { OfflineRibbon } from "../src/components/OfflineRibbon";
+import { OfflineNotice } from "../src/components/OfflineNotice";
 import { MobileMonitoringBootstrap } from "../src/components/MobileMonitoringBootstrap";
 import { PrayerEngineEffects } from "../src/components/PrayerEngineEffects";
 import { ProductLifecycleAnalytics } from "../src/components/ProductLifecycleAnalytics";
@@ -70,9 +70,8 @@ function RootLayoutInner() {
         <WidgetSnapshotEffects />
         <SessionBootstrap />
         <StatusBar style={appearance === "dark" ? "light" : "dark"} />
-        <View style={{ flex: 1 }}>
-          <OfflineRibbon />
           <View style={{ flex: 1 }}>
+            <OfflineNotice />
             <QuranPlaybackProvider>
               <MihrabLaunchGate>
               <Stack screenOptions={{ headerShown: false }}>
@@ -108,7 +107,6 @@ function RootLayoutInner() {
               </MihrabLaunchGate>
             </QuranPlaybackProvider>
           </View>
-        </View>
       </NetworkStatusProvider>
       </PremiumProvider>
     </QueryClientProvider>

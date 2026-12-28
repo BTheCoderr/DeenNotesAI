@@ -1,4 +1,4 @@
-import { useFocusEffect, useRouter } from "expo-router";
+import { useLocalSearchParams, useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
 import { FlatList, RefreshControl, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -53,7 +53,7 @@ function ReflectScreenInner() {
   const [local, setLocal] = useState<NoteEntry[] | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [search, setSearch] = useState("");
-  const [filter, setFilter] = useState<NoteFilter>("all");
+  const [filter, setFilter] = useState<NoteFilter>(useLocalSearchParams<{ show?: string }>().show === "ayah" ? "ayah" : "all");
 
   const reload = useCallback(async () => {
     if (!auth.ready) return;

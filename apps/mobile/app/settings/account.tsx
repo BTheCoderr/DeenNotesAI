@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Alert } from "react-native";
 
 import { SignInForm } from "../../src/components/account/SignInForm";
@@ -13,6 +13,7 @@ import { Text } from "../../src/design-system/Text";
 import { useMobileSession } from "../../src/hooks/useMobileSession";
 import { usePremium } from "../../src/hooks/usePremium";
 import { clearAllLocalPersistedAppData } from "../../src/lib/account/clear-local-user-state";
+import { copyGuestAyahNotes, hasGuestAyahNotes } from "../../src/lib/notes/guest-notes";
 import { logoutRevenueCatIfConfigured } from "../../src/lib/purchases/revenuecat-bootstrap";
 import { supabase } from "../../src/lib/supabase";
 import { clearWidgetSnapshot } from "../../src/lib/widget-snapshot";
@@ -28,7 +29,30 @@ export default function AccountSettingsScreen() {
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleteTyping, setDeleteTyping] = useState("");
   const [deleting, setDeleting] = useState(false);
+  const [guestNotes, setGuestNotes] = useState(false);
   const email = auth.session?.user.email ?? null;
+  const userId = auth.session?.user.id ?? null;
+
+  useEffect(() => {
+    if (!userId) return;
+    let alive = true;
+    void hasGuestAyahNotes().then((found) => { if (alive) setGuestNotes(found); }).catch(() => {});
+    return () => { alive = false; };
+  }, [userId]);
+
+  async function bringNotes() {
+    if (!userId) return;
+    setBusy(true);
+    try {
+      const { copied, waiting } = await copyGuestAyahNotes(userId);
+      if (waiting) Alert.alert(copied ? `Copied ${copied}` : "Not copied yet", `${waiting === 1 ? "One ayah has" : `${waiting} ayahs have`} an unfinished draft, a full page or a note that could not be read. The originals are still on this phone.`);
+      else showToast(copied ? "Your earlier ayah notes are in this account" : "They are already here");
+    } catch {
+      Alert.alert("Could not copy", "The originals are still on this phone. Please try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function signOut() {
     if (!supabase) return;
@@ -77,7 +101,15 @@ export default function AccountSettingsScreen() {
           <Text variant="secondary" style={{ marginTop: 6, marginBottom: 18 }}>
             Signed in on this phone. Your AI reflections are kept in this account. Notes and recordings stay on the phone.
           </Text>
-          <Button kind="quiet" label={busy ? "Signing out…" : "Sign out"} onPress={() => void signOut()} disabled={busy} />
+          {guestNotes ? (
+            <>
+              <Text variant="secondary" style={{ marginBottom: 10 }}>
+                Ayah notes written before you signed in are kept apart. Copy them here if they are yours.
+              </Text>
+              <Button kind="quiet" label="Bring in earlier ayah notes" onPress={() => void bringNotes()} disabled={busy} style={{ marginBottom: 10 }} />
+            </>
+          ) : null}
+          <Button kind="quiet" label={"Sign out"} onPress={() => void signOut()} disabled={busy} />
           <Button kind="destructive" label="Delete account" onPress={() => setDeleteOpen(true)} style={{ marginTop: 8 }} />
         </>
       ) : auth.ready ? (
