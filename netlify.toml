@@ -19,7 +19,7 @@
   package = "@netlify/plugin-nextjs"
 
 [build.environment]
-  NODE_VERSION = "20"
+  NODE_VERSION = "22"
   SECRETS_SCAN_OMIT_KEYS = "NEXT_PUBLIC_SUPABASE_ANON_KEY,NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,AI_PROVIDER,OPENAI_MODEL,ANTHROPIC_MODEL,GROQ_MODEL"
 
 # Netlify rebuild marker: 2026-09-30 portfolio refresh
