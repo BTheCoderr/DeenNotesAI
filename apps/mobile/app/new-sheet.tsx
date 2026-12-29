@@ -14,7 +14,7 @@ import { readContinueReading, type ContinueReadingState } from "../src/lib/quran
 import { useTheme } from "../src/theme/ThemeProvider";
 import { fixed, radius } from "../src/theme/tokens";
 
-/** Three ways to keep something. All of them work without an account and without AI. */
+/** Ways to keep something. All but the last work without an account and without AI. */
 export default function NewSheetScreen() {
   const router = useRouter();
   const navigation = useNavigation();
@@ -36,7 +36,7 @@ export default function NewSheetScreen() {
 
   const close = () => safeBack(router, navigation, "/(tabs)");
   const go = (href: Href) => router.replace(href);
-  const lead = (icon: "book" | "pen" | "mic") => <Icon name={icon} color={c.goldText} />;
+  const lead = (icon: "book" | "pen" | "mic" | "scroll") => <Icon name={icon} color={c.goldText} />;
 
   return (
     <View style={{ flex: 1, justifyContent: "flex-end" }} accessibilityViewIsModal>
@@ -62,6 +62,7 @@ export default function NewSheetScreen() {
           />
           <Row title="A note" sub="Type or paste anything" leading={lead("pen")} onPress={() => go("/compose/plain_note")} />
           <Row title="A khutbah" sub={recordingLocked ? "Part of Plus. Record it, and mark moments" : "Record it, and mark moments as you listen"} leading={lead("mic")} onPress={() => go("/recordings")} />
+          <Row title="A reflection with AI" sub={isPremium ? "Shaped from a few words of yours" : "Shaped from a few words of yours. Five are free with an account"} leading={lead("scroll")} onPress={() => go("/compose/paste_notes")} />
         </ScrollView>
       </View>
     </View>

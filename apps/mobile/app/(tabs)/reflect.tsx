@@ -160,6 +160,9 @@ function ReflectScreenInner() {
   const footer = (
     <View style={{ paddingHorizontal: gutter, borderTopWidth: shown.length ? 1 : 0, borderTopColor: c.line }}>
       <Row first title="Khutbah Studio" sub="Record, mark and listen back" leading={<Icon name="mic" color={c.goldText} />} onPress={() => router.push("/recordings")} />
+      {signedIn ? (
+        <Row title="Shape a reflection with AI" sub="Start with a few words of yours" leading={<Icon name="scroll" color={c.goldText} />} onPress={() => router.push("/compose/paste_notes")} />
+      ) : null}
       {auth.ready && !signedIn && supabase ? (
         <Row title="Create a free account" sub="Includes five AI reflections, saved for you" leading={<Icon name="person" color={c.goldText} />} onPress={() => router.push("/login?mode=create")} />
       ) : null}
