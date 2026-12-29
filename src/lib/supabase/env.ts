@@ -39,9 +39,10 @@ export function getSupabaseBrowserConfig(): { url: string; anonKey: string } {
 }
 
 /**
- * Server-only optional secret for admin scripts or future server routes.
+ * Server-only key for the AI limit and account deletion.
+ * Supabase's current secret key (sb_secret_…) wins over the older service_role key.
  * Never expose as NEXT_PUBLIC_* or import from Client Components.
  */
 export function getSupabaseServiceRoleKey(): string | undefined {
-  return process.env.SUPABASE_SERVICE_ROLE_KEY?.trim() || undefined;
+  return process.env.SUPABASE_SECRET_KEY?.trim() || process.env.SUPABASE_SERVICE_ROLE_KEY?.trim() || undefined;
 }

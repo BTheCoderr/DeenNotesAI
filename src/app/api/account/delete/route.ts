@@ -15,7 +15,7 @@ export async function OPTIONS(request: NextRequest) {
 
 /**
  * Authenticated account deletion (mobile bearer or web cookies).
- * Requires `SUPABASE_SERVICE_ROLE_KEY` on the server — set in Netlify / Vercel env.
+ * Requires `SUPABASE_SECRET_KEY` (or the older `SUPABASE_SERVICE_ROLE_KEY`) on the server — set in Netlify / Vercel env.
  * Removes application rows for the user, then deletes the auth user record.
  */
 export async function DELETE(request: NextRequest) {
@@ -66,10 +66,8 @@ export async function DELETE(request: NextRequest) {
     const { error: authErr } = await admin.auth.admin.deleteUser(uid);
     if (authErr) throw authErr;
   } catch (err) {
-    const message = err instanceof Error ? err.message : "Deletion failed.";
-    if (process.env.NODE_ENV === "development") {
-      console.error("[api/account/delete]", err);
-    }
+    const { status, code } = (err ?? {}) as { status?: number; code?: string };
+    console.error("Account deletion failed:", status ?? "no status", code ?? "no code");
     return NextResponse.json(
       { error: "We could not finish deleting your account. Please try again or contact support." },
       { status: 500, headers: cors },
