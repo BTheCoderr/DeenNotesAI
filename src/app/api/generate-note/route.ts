@@ -94,7 +94,9 @@ export async function POST(request: NextRequest) {
   let reservation;
   try {
     reservation = await reserveGeneration(user.id);
-  } catch {
+  } catch (e) {
+    // These messages never hold a key, an account id or the person's words.
+    console.error("AI access check failed:", e instanceof Error ? e.message : "unknown");
     reservation = null;
   }
   if (!reservation) return NextResponse.json(

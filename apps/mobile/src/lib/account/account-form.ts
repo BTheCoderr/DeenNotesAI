@@ -8,6 +8,14 @@ export function accountFormProblem(mode: "signIn" | "create", email: string, pas
   return null;
 }
 
+/**
+ * Supabase answers a sign-up for an address that already has an account as if it
+ * worked, but sends no email. The only sign is a user with no identities.
+ */
+export function alreadyHasAccount(user: { identities?: unknown[] | null } | null | undefined): boolean {
+  return Array.isArray(user?.identities) && user.identities.length === 0;
+}
+
 /** Plain words for what went wrong. Network and server messages are never shown as they come. */
 export function accountErrorText(error: unknown): string {
   const { name, status, code } = (error ?? {}) as { name?: string; status?: number; code?: string };

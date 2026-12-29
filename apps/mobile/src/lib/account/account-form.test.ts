@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { accountErrorText, accountFormProblem } from "./account-form";
+import { accountErrorText, accountFormProblem, alreadyHasAccount } from "./account-form";
 
 describe("account form", () => {
   it("asks for what is missing", () => {
@@ -14,5 +14,17 @@ describe("account form", () => {
     expect(accountErrorText(new TypeError("Failed to fetch"))).toMatch(/connection/);
     expect(accountErrorText({ status: 400, code: "invalid_credentials" })).toMatch(/do not match/);
     expect(accountErrorText({ status: 500, message: "pq: relation" })).not.toMatch(/pq/);
+  });
+});
+
+describe("alreadyHasAccount", () => {
+  it("spots the answer Supabase gives for an address that is taken", () => {
+    expect(alreadyHasAccount({ identities: [] })).toBe(true);
+  });
+
+  it("lets a new account through", () => {
+    expect(alreadyHasAccount({ identities: [{ provider: "email" }] })).toBe(false);
+    expect(alreadyHasAccount({})).toBe(false);
+    expect(alreadyHasAccount(null)).toBe(false);
   });
 });
