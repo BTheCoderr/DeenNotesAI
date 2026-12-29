@@ -3,6 +3,7 @@ import { View } from "react-native";
 
 import { IconButton } from "../../design-system/Button";
 import { useTheme } from "../../theme/ThemeProvider";
+import { PlusButton } from "./PlusButton";
 
 type Props = {
   leading: ReactNode;
@@ -25,6 +26,7 @@ export function AppScreenHeader({ leading, onSettings, settingsLabel = "Settings
       }}
     >
       <View style={{ flex: 1, paddingRight: 8 }}>{leading}</View>
+      <PlusButton />
       <IconButton icon="gear" label={settingsLabel} onPress={onSettings} />
     </View>
   );

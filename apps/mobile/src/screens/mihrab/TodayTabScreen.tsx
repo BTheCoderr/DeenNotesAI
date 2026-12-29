@@ -10,6 +10,7 @@ import { AyahReflectionSheet } from "../../components/quran/AyahReflectionSheet"
 import { Button } from "../../design-system/Button";
 import { Mark } from "../../design-system/Mark";
 import { PrayerLine } from "../../design-system/Prayer";
+import { Icon } from "../../design-system/Icon";
 import { Row, Section } from "../../design-system/Row";
 import { Ornament, RibbonTick, Skeleton } from "../../design-system/Status";
 import { ArabicText, Text, TranslationText } from "../../design-system/Text";
@@ -287,6 +288,14 @@ export function TodayTabScreen({ prayer, prayerLoading, noLocation, now, reading
     }
   }
 
+  const sections = visibleTodaySections(dashboard).filter((id) => id !== "unfinishedReflection" || hasDraft);
+  /** Always on the page, so nobody has to find AI by typing a note first. */
+  const shapeRow = (
+    <View style={{ marginTop: 18 }}>
+      <Row first title="Shape a reflection with AI" sub="Start with a few words of yours" leading={<Icon name="scroll" color={c.goldText} />} onPress={() => router.push("/compose/paste_notes")} />
+    </View>
+  );
+
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }} edges={["top", "left", "right"]}>
       <AppScreenHeader leading={<Mark height={38} />} onSettings={() => router.push(SETTINGS_PROFILE_ROUTE)} />
@@ -295,11 +304,13 @@ export function TodayTabScreen({ prayer, prayerLoading, noLocation, now, reading
         showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={c.emerald} />}
       >
-        {visibleTodaySections(dashboard).filter((id) => id !== "unfinishedReflection" || hasDraft).map((id, index) => (
+        {sections.map((id, index) => (
           <View key={id} style={{ marginTop: index === 0 || id === "prayer" ? 0 : 26 }}>
             {renderSection(id)}
+            {id === "continueReading" ? shapeRow : null}
           </View>
         ))}
+        {sections.includes("continueReading") ? null : shapeRow}
         <Button kind="text" label="Arrange this page" onPress={() => router.push("/settings/customize-today")} style={{ marginTop: 24 }} />
       </ScrollView>
       {writing && reading && place.verse ? (
