@@ -7,7 +7,7 @@ import { Button } from "../../design-system/Button";
 import { SearchField } from "../../design-system/Fields";
 import { ErrorNote } from "../../design-system/Status";
 import { Text } from "../../design-system/Text";
-import { accountErrorText, accountFormProblem } from "../../lib/account/account-form";
+import { accountErrorText, accountFormProblem, alreadyHasAccount } from "../../lib/account/account-form";
 import { CANONICAL_SITE_ORIGIN, PASSWORD_RESET_URL } from "../../lib/legal-urls";
 import { getLegalPrivacyUrl, getLegalTermsUrl } from "../../lib/purchases/expo-extra";
 import { usePremium } from "../../hooks/usePremium";
@@ -46,6 +46,11 @@ export function SignInForm({ onSignedIn, onLater, onMode, startWith = "signIn" }
         const { data, error: refused } = await supabase.auth.signUp({ ...details, options: { emailRedirectTo: `${CANONICAL_SITE_ORIGIN}/login` } });
         if (refused) setError(accountErrorText(refused));
         else if (data.session) setReady(true);
+        else if (alreadyHasAccount(data.user)) {
+          setPassword("");
+          switchTo("signIn");
+          setError("You already have an account with that email. Sign in, or reset your password if you forgot it.");
+        }
         else {
           setPassword("");
           setSentTo(details.email);
@@ -77,7 +82,7 @@ export function SignInForm({ onSignedIn, onLater, onMode, startWith = "signIn" }
     return (
       <View style={{ gap: 12 }}>
         <Text variant="note">Check your email</Text>
-        <Text variant="secondary">If {sentTo} is new to DeenNotes, a confirmation link is on its way. Open it, then come back and sign in. If you already have an account, sign in instead.</Text>
+        <Text variant="secondary">We sent a link to {sentTo}. Open it, then come back and sign in. If it is not there in a few minutes, look in your spam folder.</Text>
         <Button label="Go to sign in" onPress={() => switchTo("signIn")} />
       </View>
     );
