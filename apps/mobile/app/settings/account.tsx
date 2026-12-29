@@ -1,8 +1,9 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
-import { Alert } from "react-native";
+import { Alert, View } from "react-native";
 
+import { EmailUpdatesRow } from "../../src/components/account/EmailUpdatesRow";
 import { SignInForm } from "../../src/components/account/SignInForm";
 import { deleteAccountOnServer } from "../../src/api/deleteAccount";
 import { COPY_ACCOUNT_DELETE_UNAVAILABLE } from "../../src/contracts/review-user-copy";
@@ -108,6 +109,11 @@ export default function AccountSettingsScreen() {
               </Text>
               <Button kind="quiet" label="Bring in earlier notes" onPress={() => void bringNotes()} disabled={busy} style={{ marginBottom: 10 }} />
             </>
+          ) : null}
+          {auth.session ? (
+            <View style={{ marginBottom: 14 }}>
+              <EmailUpdatesRow key={auth.session.user.id} user={auth.session.user} />
+            </View>
           ) : null}
           <Button kind="quiet" label={"Sign out"} onPress={() => void signOut()} disabled={busy} />
           <Button kind="destructive" label="Delete account" onPress={() => setDeleteOpen(true)} style={{ marginTop: 8 }} />

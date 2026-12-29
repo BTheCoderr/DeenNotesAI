@@ -5,9 +5,11 @@ import { View } from "react-native";
 import { COPY_ACCOUNT_SYNC_UNAVAILABLE } from "../../contracts/review-user-copy";
 import { Button } from "../../design-system/Button";
 import { SearchField } from "../../design-system/Fields";
+import { Row } from "../../design-system/Row";
 import { ErrorNote } from "../../design-system/Status";
 import { Text } from "../../design-system/Text";
 import { accountErrorText, accountFormProblem, alreadyHasAccount } from "../../lib/account/account-form";
+import { emailUpdatesChoice } from "../../lib/account/email-updates";
 import { CANONICAL_SITE_ORIGIN, PASSWORD_RESET_URL } from "../../lib/legal-urls";
 import { getLegalPrivacyUrl, getLegalTermsUrl } from "../../lib/purchases/expo-extra";
 import { usePremium } from "../../hooks/usePremium";
@@ -25,6 +27,8 @@ export function SignInForm({ onSignedIn, onLater, onMode, startWith = "signIn" }
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [sentTo, setSentTo] = useState<string | null>(null);
+  /** Off until someone turns it on. It never affects whether the account is made. */
+  const [news, setNews] = useState(false);
   const creating = mode === "create";
 
   function switchTo(next: Mode) {
@@ -43,7 +47,7 @@ export function SignInForm({ onSignedIn, onLater, onMode, startWith = "signIn" }
     const details = { email: email.trim(), password: password.trim() };
     try {
       if (creating) {
-        const { data, error: refused } = await supabase.auth.signUp({ ...details, options: { emailRedirectTo: `${CANONICAL_SITE_ORIGIN}/login` } });
+        const { data, error: refused } = await supabase.auth.signUp({ ...details, options: { emailRedirectTo: `${CANONICAL_SITE_ORIGIN}/login`, data: emailUpdatesChoice(news) } });
         if (refused) setError(accountErrorText(refused));
         else if (data.session) setReady(true);
         else if (alreadyHasAccount(data.user)) {
@@ -98,6 +102,7 @@ export function SignInForm({ onSignedIn, onLater, onMode, startWith = "signIn" }
           <SearchField icon={false} label="Email" placeholder="Email" autoCapitalize="none" autoCorrect={false} keyboardType="email-address" textContentType="username" autoComplete="email" returnKeyType="next" value={email} onChangeText={setEmail} editable={!busy} />
           <SearchField icon={false} label="Password" placeholder="Password" secureTextEntry textContentType={creating ? "newPassword" : "password"} autoComplete={creating ? "new-password" : "current-password"} returnKeyType="go" value={password} onChangeText={setPassword} onSubmitEditing={() => void submit()} editable={!busy} />
           {creating ? <Text variant="small">At least 8 characters.</Text> : null}
+          {creating ? <Row first kind="switch" title="Email me news about DeenNotes" sub="Optional. You can turn it off in Account" value={news} disabled={busy} onPress={() => setNews(!news)} /> : null}
           {error ? <ErrorNote>{error}</ErrorNote> : null}
           <Button label={creating ? "Create account" : "Sign in"} onPress={() => void submit()} disabled={busy} busy={busy} />
           <Button kind="text" label={creating ? "I already have an account" : "Create an account"} onPress={() => switchTo(creating ? "signIn" : "create")} disabled={busy} />
