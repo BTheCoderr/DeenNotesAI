@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 
+import { authLink, FormError, PasswordField, SubmitButton } from "@/components/auth/fields";
 import { createClient } from "@/lib/supabase/client";
 
 export function ResetPasswordForm() {
@@ -41,9 +42,11 @@ export function ResetPasswordForm() {
 
   if (saved) {
     return (
-      <div className="space-y-4 rounded-2xl border border-black/5 bg-surface p-6 shadow-card" role="status">
-        <p className="text-ink">Your new password is saved. You can go back to the app and sign in.</p>
-        <Link href="/app" className="text-accent font-medium hover:underline">
+      <div className="space-y-4 border-t border-line pt-6" role="status">
+        <p className="leading-relaxed text-ink">
+          Your new password is saved. You can go back to the app and sign in.
+        </p>
+        <Link href="/app" className={authLink}>
           Continue on the website
         </Link>
       </div>
@@ -51,34 +54,25 @@ export function ResetPasswordForm() {
   }
 
   return (
-    <form onSubmit={onSubmit} className="space-y-4 rounded-2xl border border-black/5 bg-surface p-6 shadow-card">
-      <div>
-        <label htmlFor="new-password" className="block text-sm font-medium text-ink mb-1.5">
-          New password
-        </label>
-        <input
-          id="new-password"
-          type="password"
-          autoComplete="new-password"
-          required
-          minLength={8}
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          className="w-full rounded-xl border border-black/10 bg-background px-3 py-2.5 text-ink outline-none focus:ring-2 focus:ring-accent/30"
-        />
-        <p className="mt-1 text-xs text-muted">At least 8 characters.</p>
-      </div>
+    <form onSubmit={onSubmit} className="space-y-5">
+      <PasswordField
+        label="New password"
+        hint="At least 8 characters."
+        autoComplete="new-password"
+        required
+        minLength={8}
+        value={password}
+        onChange={setPassword}
+      />
       {error ? (
-        <p className="text-sm text-red-700" role="alert">
+        <FormError>
           {error}{" "}
           <Link href="/forgot-password" className="underline">
             Get a new link
           </Link>
-        </p>
+        </FormError>
       ) : null}
-      <button type="submit" disabled={saving} className="w-full rounded-full bg-accent text-white font-semibold py-3 hover:bg-accent-hover disabled:opacity-60 transition-colors">
-        {saving ? "Saving…" : "Save new password"}
-      </button>
+      <SubmitButton busy={saving}>{saving ? "Saving…" : "Save new password"}</SubmitButton>
     </form>
   );
 }

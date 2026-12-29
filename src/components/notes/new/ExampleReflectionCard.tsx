@@ -13,7 +13,7 @@ export function ExampleReflectionCard() {
         id="today-reflection-title"
         className="font-display text-sm font-medium text-[#0B4634]/85"
       >
-        Today&apos;s Reflection
+        An example reflection
       </h2>
 
       <div className="space-y-6">

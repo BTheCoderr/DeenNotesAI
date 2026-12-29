@@ -23,7 +23,7 @@ export default function ContactPage() {
           We&apos;d love to hear from you.
         </h1>
         <p className="mt-4 text-sm text-muted leading-relaxed max-w-lg mx-auto sm:mx-0">
-          Share beta feedback, ask about Quran Foundation onboarding, or say salām — every thoughtful message informs the roadmap.
+          Tell us what is working, what isn’t, or what you’d like next.
         </p>
       </header>
 
@@ -41,23 +41,23 @@ export default function ContactPage() {
             </p>
           ) : (
             <p className="mt-3 text-muted">
-              Set{" "}
-              <code className="rounded bg-background px-1.5 py-0.5 text-xs">
-                NEXT_PUBLIC_BETA_FEEDBACK_EMAIL
-              </code>{" "}
-              in your deployment environment so this field displays publicly.
+              Our contact address isn&apos;t available right now. Please check back soon.
             </p>
           )}
         </section>
 
-        <h2 className="mt-10 font-display text-lg font-medium text-ink">
-          Feedback
-        </h2>
-        <p className="mt-2 text-muted text-[0.8rem]">
-          The form prepares an email draft in your mail app — no message is stored on our servers from this step alone.
-        </p>
+        {email ? (
+          <>
+            <h2 className="mt-10 font-display text-lg font-medium text-ink">
+              Feedback
+            </h2>
+            <p className="mt-2 text-muted text-[0.8rem]">
+              The form prepares an email draft in your mail app — no message is stored on our servers from this step alone.
+            </p>
 
-        <ContactForm supportEmail={email} />
+            <ContactForm supportEmail={email} />
+          </>
+        ) : null}
       </div>
     </PublicArticleLayout>
   );

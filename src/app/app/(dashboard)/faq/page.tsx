@@ -30,7 +30,7 @@ function FaqAccordion() {
     },
     {
       q: "How do I give feedback?",
-      a: "Use Feedback in Settings to email the beta team—we read every heartfelt note.",
+      a: "Use Feedback in Settings to email us.",
     },
   ];
 

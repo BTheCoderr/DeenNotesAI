@@ -20,9 +20,7 @@ import {
   useTranslationCatalog,
 } from "@/features/quran/hooks/useQuranData";
 import {
-  readOfflineReadingPrepIntent,
   readPreferredQuranEncTranslationKey,
-  writeOfflineReadingPrepIntent,
 } from "@/lib/browser/quranenc-preference";
 import {
   readPreferredReciterResourceId,
@@ -71,7 +69,6 @@ export function SurahReaderScreen({ surahNumber, highlightAyah }: Props) {
   const [selectedQuranEncKey, setSelectedQuranEncKey] = useState<string | null>(
     null,
   );
-  const [offlinePrepIntent, setOfflinePrepIntent] = useState(false);
   const [tafsirAyah, setTafsirAyah] = useState<{ s: number; a: number } | null>(
     null,
   );
@@ -87,7 +84,6 @@ export function SurahReaderScreen({ surahNumber, highlightAyah }: Props) {
   useEffect(() => {
     const stored = readPreferredQuranEncTranslationKey();
     setSelectedQuranEncKey(stored ? stored : null);
-    setOfflinePrepIntent(readOfflineReadingPrepIntent());
   }, []);
 
   const {
@@ -465,30 +461,17 @@ export function SurahReaderScreen({ surahNumber, highlightAyah }: Props) {
             </p>
           </div>
           <div className="flex shrink-0 items-center gap-1">
-            <label className="hidden sm:flex items-center gap-1.5 rounded-full border border-line bg-background/90 px-2 py-1.5 text-xs font-semibold text-muted cursor-pointer select-none">
-              <input
-                type="checkbox"
-                className="accent-accent rounded border-line"
-                checked={offlinePrepIntent}
-                onChange={(e) => {
-                  const on = e.target.checked;
-                  writeOfflineReadingPrepIntent(on);
-                  setOfflinePrepIntent(on);
-                }}
-              />
-              Offline prep
-            </label>
             <button
               type="button"
               onClick={() => setFocusMode((r) => !r)}
-              className="rounded-full border border-line bg-background/95 px-2.5 py-2 text-xs font-semibold text-goldText shadow-sm hover:border-accent/30 transition-colors"
+              className="rounded-full border border-line bg-background/95 px-2.5 py-2 text-xs font-semibold text-accent hover:border-accent/30 transition-colors"
             >
               {focusMode ? "Comfort" : "Focus"}
             </button>
             <button
               type="button"
               onClick={() => setReadingMode((r) => !r)}
-              className="rounded-full border border-line bg-background/95 px-2.5 py-2 text-xs font-semibold text-goldText shadow-sm hover:border-accent/30 transition-colors"
+              className="rounded-full border border-line bg-background/95 px-2.5 py-2 text-xs font-semibold text-accent hover:border-accent/30 transition-colors"
             >
               {readingMode ? "Standard" : "Immerse"}
             </button>
@@ -532,9 +515,8 @@ export function SurahReaderScreen({ surahNumber, highlightAyah }: Props) {
             className="flex flex-wrap items-center justify-between gap-2 rounded-[1.25rem] border border-line bg-mint/30 px-4 py-3 text-sm"
           >
             <span className="text-muted">
-              Gentle anchor at{" "}
-              <strong className="text-ink">ayah {mushafMemory.cont.ayah}</strong> — follow the thread
-              you left.
+              You stopped at{" "}
+              <strong className="text-ink">ayah {mushafMemory.cont.ayah}</strong>.
             </span>
             <span className="text-xs font-bold text-accent whitespace-nowrap">Go →</span>
           </Link>
@@ -554,33 +536,6 @@ export function SurahReaderScreen({ surahNumber, highlightAyah }: Props) {
             </span>
             <span className="text-xs font-bold text-accent whitespace-nowrap">Listen again →</span>
           </Link>
-        ) : null}
-
-        <label className="sm:hidden flex items-center justify-between gap-3 rounded-[1.25rem] border border-line bg-surface px-4 py-3 text-sm">
-          <span className="text-muted leading-snug">
-            <strong className="text-ink">Download for offline reading</strong>
-            <span className="block text-xs mt-0.5">
-              Saves your intent for a future sync job — packs are not written yet.
-            </span>
-          </span>
-          <input
-            type="checkbox"
-            className="h-5 w-5 accent-accent rounded border-line shrink-0"
-            checked={offlinePrepIntent}
-            onChange={(e) => {
-              const on = e.target.checked;
-              writeOfflineReadingPrepIntent(on);
-              setOfflinePrepIntent(on);
-            }}
-            aria-label="Prepare surah packs for offline reading"
-          />
-        </label>
-
-        {offlinePrepIntent ? (
-          <p className="rounded-2xl border border-accent/20 bg-accent-soft/25 px-4 py-3 text-xs text-ink/90">
-            Offline prep is on — we will hydrate translation JSON, Mushaf glyphs, and permitted
-            QuranEnc audio pointers when the background sync ships (Expo-friendly).
-          </p>
         ) : null}
 
         {qeOverlayError ? (

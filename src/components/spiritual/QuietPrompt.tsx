@@ -31,7 +31,7 @@ export function QuietPrompt() {
   return (
     <section className="rounded-[1.25rem] border border-line bg-surface px-5 py-5 space-y-3">
       <p className="text-xs font-semibold text-muted">
-        Heart · optional
+        Optional
       </p>
       <p className="font-display text-lg font-medium text-ink leading-snug">
         How is your heart today?

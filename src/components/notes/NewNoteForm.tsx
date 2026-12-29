@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 
 import { NewNoteAyahSuggestion } from "@/components/notes/NewNoteAyahSuggestion";
+import { PlusPanel } from "@/components/marketing/PlusPanel";
 import { NOTE_TYPE_LABELS } from "@/lib/constants";
 import type { NoteTypeEnum } from "@/lib/database.types";
 import { NEW_NOTE_USE_CASES } from "@/lib/note-samples";
@@ -16,8 +17,6 @@ const noteTypes: NoteTypeEnum[] = [
   "halaqa",
   "personal_reminder",
 ];
-
-const FORM_ID = "new-note-form";
 
 type NewNoteFormProps = {
   initialNoteType?: NoteTypeEnum;
@@ -47,11 +46,13 @@ export function NewNoteForm({
   }, [reflectionSeed]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [freeUsesSpent, setFreeUsesSpent] = useState(false);
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     setLoading(true);
     setError(null);
+    setFreeUsesSpent(false);
     try {
       const res = await fetch("/api/generate-note", {
         method: "POST",
@@ -59,9 +60,9 @@ export function NewNoteForm({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ noteType, rawInput }),
       });
-      let data: { noteId?: string; error?: string } = {};
+      let data: { noteId?: string; code?: string; error?: string } = {};
       try {
-        data = (await res.json()) as { noteId?: string; error?: string };
+        data = (await res.json()) as { noteId?: string; code?: string; error?: string };
       } catch {
         /* non-JSON body */
       }
@@ -69,6 +70,11 @@ export function NewNoteForm({
         setLoading(false);
         const next = encodeURIComponent(safeAppPath(pathname ?? "/app/new"));
         router.push(`/login?next=${next}`);
+        return;
+      }
+      if (data.code === "AI_QUOTA") {
+        setFreeUsesSpent(true);
+        setLoading(false);
         return;
       }
       if (!res.ok) {
@@ -103,7 +109,7 @@ export function NewNoteForm({
             Start simple. Paste whatever you remember — messy notes are fine.
           </p>
         ) : null}
-        <form id={FORM_ID} onSubmit={onSubmit} className="space-y-5">
+        <form onSubmit={onSubmit} className="space-y-5">
         <div className="space-y-2">
           <label
             htmlFor="reflection-input"
@@ -174,6 +180,14 @@ export function NewNoteForm({
           </div>
         </div>
 
+        <button
+          type="submit"
+          disabled={loading || !rawInput.trim()}
+          className="min-h-[54px] w-full rounded-full bg-accent font-display text-lg text-onAccent transition-colors hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-45"
+        >
+          {loading ? "Creating…" : "Create reflection"}
+        </button>
+
         {error ? (
           <p
             role="alert"
@@ -182,21 +196,17 @@ export function NewNoteForm({
             {error}
           </p>
         ) : null}
+          {freeUsesSpent ? (
+            <div role="alert">
+              <PlusPanel
+                title="You’ve used your five free AI reflections"
+                body="Your words are still here. Plus gives you more AI help, and you can join it in the iPhone app."
+              />
+            </div>
+          ) : null}
         </form>
       </section>
 
-      <div className="fixed bottom-0 left-0 right-0 z-40 border-t border-line bg-stone-50/95 backdrop-blur-md pt-3 shadow-[0_-4px_24px_-2px_rgba(0,0,0,0.06)]">
-        <div className="max-w-md mx-auto px-4 pt-1 pb-[calc(1rem+env(safe-area-inset-bottom,0px))]">
-          <button
-            type="submit"
-            form={FORM_ID}
-            disabled={loading || !rawInput.trim()}
-            className="w-full rounded-xl bg-emerald-600 text-white font-semibold py-3.5 text-base shadow-md shadow-emerald-900/15 transition hover:bg-emerald-700 disabled:opacity-45 disabled:shadow-none disabled:cursor-not-allowed"
-          >
-            {loading ? "Creating…" : "Create reflection"}
-          </button>
-        </div>
-      </div>
     </>
   );
 }

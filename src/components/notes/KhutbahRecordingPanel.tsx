@@ -160,7 +160,7 @@ export function KhutbahRecordingPanel({ noteId, className }: Props) {
             Khutbah / lecture capture
           </p>
           <p className="mt-1 text-sm text-muted leading-relaxed max-w-prose">
-            Timestamps anchor emotional beats — tap during recording, then jump back while replaying.
+            Mark a moment while you record, then jump back to it later.
             Audio stays on this device until you export.
           </p>
         </div>

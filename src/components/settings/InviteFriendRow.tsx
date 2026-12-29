@@ -9,14 +9,12 @@ export function InviteFriendRow() {
   const [hint, setHint] = useState<string | null>(null);
 
   async function onInvite() {
-    const url =
-      typeof window !== "undefined"
-        ? `${window.location.origin}/app`
-        : "https://deennotesai.netlify.app/app";
+    // The home page works for everyone; /app would ask a new person to sign in.
+    const url = window.location.origin;
 
     const sharePayload = {
       title: "DeenNotes",
-      text: "Organize khutbah and lecture reflections (not rulings)—try DeenNotes.",
+      text: "I use DeenNotes to read Quran, follow prayer times and keep notes from khutbahs.",
       url,
     };
     setHint(null);

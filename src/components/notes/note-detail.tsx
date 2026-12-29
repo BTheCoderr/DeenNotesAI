@@ -205,7 +205,6 @@ export function NoteDetailScreen({ note }: { note: NoteDetailPayload }) {
   return (
     <>
       <article className="relative isolate pb-[calc(9.75rem+env(safe-area-inset-bottom))] md:pb-36">
-        <div className="pointer-events-none absolute -inset-x-16 top-[-4rem] h-48 bg-[radial-gradient(ellipse_at_50%_-20%,rgba(11,70,52,0.12),transparent_65%)]" />
 
         <div className="relative flex items-start justify-between gap-3">
           <Link
@@ -240,9 +239,6 @@ export function NoteDetailScreen({ note }: { note: NoteDetailPayload }) {
                 timeStyle: "short",
               })}
             </time>
-            <span className="rounded-full border border-accent/15 bg-accent/6 px-3 py-1.5 text-accent font-bold">
-              Gentle archive
-            </span>
           </div>
 
           {mergedQuranRefs.length ? (

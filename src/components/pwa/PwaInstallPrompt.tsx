@@ -2,13 +2,15 @@
 
 import { useEffect, useState } from "react";
 
+import { AppStoreCta } from "@/components/marketing/AppStoreCta";
+
 type InstallPromptEvent = Event & {
   prompt: () => Promise<void>;
   userChoice?: Promise<{ outcome: "accepted" | "dismissed" }>;
 };
 
 /**
- * Chromium may fire `beforeinstallprompt`; iOS relies on Share → Add to Home Screen — gentle copy either way.
+ * On iPhone and iPad this points to the App Store. Elsewhere, Chromium may offer a home screen shortcut.
  */
 
 export function PwaInstallPrompt() {
@@ -77,35 +79,33 @@ export function PwaInstallPrompt() {
   }
 
   return (
-    <aside className="mb-6 rounded-[1.35rem] border border-accent/22 bg-accent-soft/30 px-5 py-4 text-sm text-ink">
-      <p className="font-display font-medium text-emerald-950">Keep DeenNotes close</p>
-      {event ? (
-        <p className="text-muted mt-2 leading-relaxed">
-          Add this quiet companion to your home screen — familiar routes wherever the browser allows.
-        </p>
-      ) : (
-        <p className="text-muted mt-2 leading-relaxed">
-          On iPhone or iPad use{" "}
-          <span className="font-semibold text-emerald-900">Share → Add to Home Screen</span> for a softer
-          full-screen frame.
-        </p>
-      )}
-      <div className="flex flex-wrap gap-2 mt-4">
+    <aside className="mb-6 rounded-[20px] bg-recessed px-5 py-5 text-ink">
+      <p className="font-display text-xl text-accent">
+        {event ? "Keep DeenNotes close" : "DeenNotes is on your iPhone too"}
+      </p>
+      <p className="mt-2 leading-relaxed text-ink">
+        {event
+          ? "Add it to your home screen to open it like an app."
+          : "The app adds prayer reminders, the Qibla and khutbah recording. Sign in with this same account."}
+      </p>
+      <div className="mt-4 flex flex-wrap items-center gap-2">
         {event ? (
           <button
             type="button"
             onClick={() => void promptInstall()}
-            className="rounded-full bg-emerald-950 px-5 py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-emerald-900"
+            className="min-h-[48px] rounded-full bg-accent px-6 font-display text-onAccent hover:bg-accent-hover"
           >
-            Install or add shortcut
+            Add to home screen
           </button>
-        ) : null}
+        ) : (
+          <AppStoreCta />
+        )}
         <button
           type="button"
           onClick={dismiss}
-          className="rounded-full border border-line px-4 py-2.5 text-xs font-semibold text-muted hover:text-ink"
+          className="min-h-[48px] px-4 text-sm font-medium text-accent hover:underline"
         >
-          Maybe later
+          Not now
         </button>
       </div>
     </aside>

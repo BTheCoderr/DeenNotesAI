@@ -9,7 +9,7 @@ export function BetaFeedbackCta({ className }: { className?: string }) {
         "inline-flex items-center gap-2 text-sm font-semibold text-accent hover:underline"
       }
     >
-      Testing DeenNotes? Send feedback
+      Send feedback
     </a>
   );
 }

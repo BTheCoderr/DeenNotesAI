@@ -63,43 +63,26 @@ export function SurahListScreen() {
 
   return (
     <div className="space-y-6 pb-28">
-      <header className="relative overflow-hidden rounded-[1.75rem] border border-line bg-gradient-to-br from-mint/50 via-accent-soft/35 to-background px-[1.15rem] py-8 shadow-card">
-        <div
-          className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,rgba(11,70,52,0.18),transparent_55%)] motion-reduce:opacity-70"
-          aria-hidden
-        />
-        <div
-          className="pointer-events-none absolute -left-14 bottom-[-40%] h-48 w-48 rounded-full bg-accent/8 blur-3xl motion-reduce:hidden"
-          aria-hidden
-        />
-        <div className="relative">
-          <p className="text-xs font-semibold text-goldText">
-            Al-Qurʼān al-Karīm
-          </p>
-          <h1 className="font-display text-[1.75rem] sm:text-[2rem] font-medium text-accent mt-3 leading-[1.15] tracking-tight">
-            A calm reader
-          </h1>
-          <p className="text-sm text-muted mt-3 max-w-prose leading-relaxed">
-            Immerse in Arabic typography, layered translation, tafsir, and audio—all
-            structured to mirror future mobile parity.
-          </p>
+      <header>
+        <div className="flex items-center justify-between gap-4">
+          <h1 className="font-display text-4xl text-accent">Quran</h1>
           <Link
             href="/app/quran/settings"
-            className="mt-4 inline-flex text-xs font-bold text-accent underline-offset-4 hover:underline"
+            className="py-3 text-sm font-medium text-accent underline-offset-4 hover:underline"
           >
-            Quran preferences →
+            Preferences
           </Link>
-          <label className="sr-only" htmlFor="surah-quran-search">
-            Search surahs
-          </label>
-          <input
-            id="surah-quran-search"
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            placeholder="Find by surah number or English name…"
-            className="mt-6 w-full rounded-2xl border border-line bg-surface/95 px-4 py-3.5 text-[0.9375rem] text-ink shadow-inner outline-none transition-shadow focus:border-accent/35 focus:ring-2 focus:ring-accent/20"
-          />
         </div>
+        <label className="sr-only" htmlFor="surah-quran-search">
+          Search surahs
+        </label>
+        <input
+          id="surah-quran-search"
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          placeholder="Surah name or number"
+          className="mt-4 w-full rounded-[18px] border border-transparent bg-recessed px-4 py-3.5 text-[0.9375rem] text-ink outline-none transition-shadow focus:border-accent/35 focus:ring-2 focus:ring-accent/20"
+        />
       </header>
 
       {offlineHelp ? (

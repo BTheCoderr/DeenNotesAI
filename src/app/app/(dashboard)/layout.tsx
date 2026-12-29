@@ -31,6 +31,25 @@ export default async function AppSectionLayout({
         </Link>
         <DesktopAppNav />
         <div className="flex-1 min-h-[1rem]" aria-hidden />
+        {user ? null : (
+          <div className="border-t border-line pt-5">
+            <p className="text-sm leading-relaxed text-muted">
+              Save reflections with a free account.
+            </p>
+            <Link
+              href="/signup"
+              className="mt-3 flex min-h-[44px] items-center justify-center rounded-full bg-accent text-sm font-medium text-onAccent hover:bg-accent-hover"
+            >
+              Sign up free
+            </Link>
+            <Link
+              href="/login"
+              className="mt-1 flex min-h-[44px] items-center justify-center text-sm font-medium text-accent hover:underline"
+            >
+              Sign in
+            </Link>
+          </div>
+        )}
         <Link
           href="/app/settings"
           className="inline-flex items-center gap-2 rounded-full px-3 py-2 text-sm font-medium text-muted hover:text-accent hover:bg-accent-soft/40 transition-colors"
@@ -51,9 +70,14 @@ export default async function AppSectionLayout({
               <DeenNotesLogo size="sm" />
             </Link>
             <div className="flex items-center gap-2 min-w-0">
-              <span className="text-xs text-muted truncate max-w-[7rem] sm:max-w-[40%]">
-                {user?.email}
-              </span>
+              {user ? null : (
+                <Link
+                  href="/signup"
+                  className="shrink-0 rounded-full bg-accent px-4 py-2.5 text-sm font-medium text-onAccent hover:bg-accent-hover"
+                >
+                  Sign up free
+                </Link>
+              )}
               <Link
                 href="/app/settings"
                 aria-label="Settings"

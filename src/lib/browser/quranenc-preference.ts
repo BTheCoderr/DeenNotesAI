@@ -19,24 +19,3 @@ export function writePreferredQuranEncTranslationKey(key: string | null) {
     /* quota */
   }
 }
-
-const OFFLINE_KEY = "deennotes.quran.offline_prep_intent";
-
-export function readOfflineReadingPrepIntent(): boolean {
-  if (typeof window === "undefined") return false;
-  try {
-    return localStorage.getItem(OFFLINE_KEY) === "1";
-  } catch {
-    return false;
-  }
-}
-
-export function writeOfflineReadingPrepIntent(on: boolean) {
-  if (typeof window === "undefined") return;
-  try {
-    if (on) localStorage.setItem(OFFLINE_KEY, "1");
-    else localStorage.removeItem(OFFLINE_KEY);
-  } catch {
-    /* ignore */
-  }
-}

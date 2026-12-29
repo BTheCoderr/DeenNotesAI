@@ -4,13 +4,16 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 
-import { createClient } from "@/lib/supabase/client";
+import { authLink, FormError, PasswordField, SubmitButton, TextField } from "@/components/auth/fields";
+import { authMessage } from "@/lib/auth-messages";
 import { safeAppPath } from "@/lib/safe-app-path";
+import { createClient } from "@/lib/supabase/client";
 
 export function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const next = safeAppPath(searchParams.get("next"));
+  const requested = searchParams.get("next");
+  const linkFailed = searchParams.get("error") === "auth";
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -21,85 +24,62 @@ export function LoginForm() {
     e.preventDefault();
     setLoading(true);
     setError(null);
-    const supabase = createClient();
-    const { error: signError } = await supabase.auth.signInWithPassword({
-      email,
-      password,
-    });
-    if (signError) {
-      if (process.env.NODE_ENV === "development") {
-        const e = signError as Error & { status?: number };
-        console.log("[deennotes login]", {
-          name: e.name,
-          message: e.message,
-          status: typeof e.status === "number" ? e.status : undefined,
-        });
+    try {
+      const { error: refused } = await createClient().auth.signInWithPassword({
+        email: email.trim(),
+        password,
+      });
+      if (refused) {
+        setError(authMessage(refused));
+        setLoading(false);
+        return;
       }
-      setError(signError.message);
+    } catch {
+      setError(authMessage({}));
       setLoading(false);
       return;
     }
-    router.replace(next);
+    router.replace(safeAppPath(requested));
     router.refresh();
   }
 
   return (
-    <form
-      onSubmit={onSubmit}
-      className="space-y-4 rounded-2xl border border-black/5 bg-surface p-6 shadow-card"
-    >
-      {searchParams.get("error") === "auth" ? (
-        <p className="text-sm text-red-700 bg-red-50 rounded-lg px-3 py-2">
-          Sign-in link expired or was invalid. Try again.
-        </p>
+    <form onSubmit={onSubmit} className="space-y-5">
+      {linkFailed && !error ? (
+        <FormError>
+          We couldn’t finish with that link. If you were confirming your email, it may already be
+          done, so try signing in. If you were resetting your password, ask for a new link.
+        </FormError>
       ) : null}
-      <div>
-        <label className="block text-sm font-medium text-ink mb-1.5">
-          Email
-        </label>
-        <input
-          type="email"
-          autoComplete="email"
-          required
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          className="w-full rounded-xl border border-black/10 bg-background px-3 py-2.5 text-ink outline-none focus:ring-2 focus:ring-accent/30"
-        />
-      </div>
-      <div>
-        <label className="block text-sm font-medium text-ink mb-1.5">
-          Password
-        </label>
-        <input
-          type="password"
-          autoComplete="current-password"
-          required
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          className="w-full rounded-xl border border-black/10 bg-background px-3 py-2.5 text-ink outline-none focus:ring-2 focus:ring-accent/30"
-        />
-      </div>
-      {error ? (
-        <p className="text-sm text-red-700" role="alert">
-          {error}
-        </p>
-      ) : null}
-      <button
-        type="submit"
-        disabled={loading}
-        className="w-full rounded-full bg-accent text-white font-semibold py-3 hover:bg-accent-hover disabled:opacity-60 transition-colors"
-      >
-        {loading ? "Signing in…" : "Sign in"}
-      </button>
-      <p className="text-sm text-center">
-        <Link href="/forgot-password" className="text-accent font-medium hover:underline">
+      <TextField
+        label="Email"
+        type="email"
+        autoComplete="email"
+        required
+        value={email}
+        onChange={setEmail}
+      />
+      <PasswordField
+        label="Password"
+        autoComplete="current-password"
+        required
+        value={password}
+        onChange={setPassword}
+      />
+      {error ? <FormError>{error}</FormError> : null}
+      <SubmitButton busy={loading}>{loading ? "Signing in…" : "Sign in"}</SubmitButton>
+      <p className="text-center">
+        <Link href="/forgot-password" className={authLink}>
           Forgot your password?
         </Link>
       </p>
-      <p className="text-sm text-muted text-center">
-        No account?{" "}
-        <Link href="/signup" className="text-accent font-medium hover:underline">
-          Create one
+      <p className="border-t border-line pt-5 text-center text-muted">
+        New here?{" "}
+        <Link
+          href={requested ? `/signup?next=${encodeURIComponent(safeAppPath(requested))}` : "/signup"}
+          className={authLink}
+        >
+          Create a free account
         </Link>
       </p>
     </form>

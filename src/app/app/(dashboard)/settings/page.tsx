@@ -58,13 +58,15 @@ export default function SettingsHubPage() {
           ← Today
         </Link>
         <h1 className="font-display text-3xl font-medium text-accent">Settings</h1>
-        <p className="text-muted text-sm mt-2 leading-relaxed">
-          Preferences live here — the bottom bar stays simple: Reflect, Today, New, Quran, Prayer.
-        </p>
       </div>
 
       <div className="space-y-3">
         <RowLink href="/app/settings/account" title="Account" subtitle="Email and profile" />
+        <RowLink
+          href="/#plus"
+          title="DeenNotes Plus"
+          subtitle="What it adds, and how to join in the iPhone app"
+        />
         <RowLink
           href="/app/prayer/settings"
           title="Prayer preferences"
@@ -79,11 +81,6 @@ export default function SettingsHubPage() {
           href="/app/quran/settings"
           title="Quran preferences"
           subtitle="Language, translation, tafsir, reciter"
-        />
-        <RowLink
-          href="/app/settings/reflection"
-          title="Reflection preferences"
-          subtitle="Prompts and tone — placeholder"
         />
         <RowLink
           href="/app/settings/share-cards"

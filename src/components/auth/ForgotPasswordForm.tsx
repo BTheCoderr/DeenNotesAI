@@ -1,7 +1,9 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 
+import { authLink, FormError, SubmitButton, TextField } from "@/components/auth/fields";
 import { createClient } from "@/lib/supabase/client";
 
 export function ForgotPasswordForm() {
@@ -23,36 +25,33 @@ export function ForgotPasswordForm() {
 
   if (state === "sent") {
     return (
-      <p className="space-y-4 rounded-2xl border border-black/5 bg-surface p-6 shadow-card" role="status">
+      <p className="border-t border-line pt-6 leading-relaxed text-ink" role="status">
         If there is an account for {email.trim()}, a link is on its way. Open it in this same browser.
       </p>
     );
   }
 
   return (
-    <form onSubmit={onSubmit} className="space-y-4 rounded-2xl border border-black/5 bg-surface p-6 shadow-card">
-      <div>
-        <label htmlFor="reset-email" className="block text-sm font-medium text-ink mb-1.5">
-          Email
-        </label>
-        <input
-          id="reset-email"
-          type="email"
-          autoComplete="email"
-          required
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          className="w-full rounded-xl border border-black/10 bg-background px-3 py-2.5 text-ink outline-none focus:ring-2 focus:ring-accent/30"
-        />
-      </div>
+    <form onSubmit={onSubmit} className="space-y-5">
+      <TextField
+        label="Email"
+        type="email"
+        autoComplete="email"
+        required
+        value={email}
+        onChange={setEmail}
+      />
       {state === "failed" ? (
-        <p className="text-sm text-red-700" role="alert">
-          The link could not be sent. Wait a little and try again.
-        </p>
+        <FormError>The link could not be sent. Wait a little and try again.</FormError>
       ) : null}
-      <button type="submit" disabled={state === "sending"} className="w-full rounded-full bg-accent text-white font-semibold py-3 hover:bg-accent-hover disabled:opacity-60 transition-colors">
+      <SubmitButton busy={state === "sending"}>
         {state === "sending" ? "Sending…" : "Email me a link"}
-      </button>
+      </SubmitButton>
+      <p className="text-center">
+        <Link href="/login" className={authLink}>
+          Back to sign in
+        </Link>
+      </p>
     </form>
   );
 }

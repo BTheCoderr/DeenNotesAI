@@ -27,7 +27,7 @@ export function labelForNoteType(type: string): string {
 /** Optional: set NEXT_PUBLIC_BETA_FEEDBACK_EMAIL in .env for a direct recipient. */
 export function betaFeedbackMailto(): string {
   const to = process.env.NEXT_PUBLIC_BETA_FEEDBACK_EMAIL?.trim() ?? "";
-  const subject = encodeURIComponent("DeenNotes beta feedback");
+  const subject = encodeURIComponent("DeenNotes feedback");
   const body = encodeURIComponent(
     "Hi DeenNotes team,\n\nHere is my feedback:\n\n",
   );

@@ -43,14 +43,6 @@ type Props = {
   recent: DashboardRecentNote[];
 };
 
-function greetingLine() {
-  const h = new Date().getHours();
-  if (h >= 4 && h < 12) return "Assalamu alaikum · gentle morning";
-  if (h >= 12 && h < 17) return "Assalamu alaikum · midday pause";
-  if (h >= 17 && h < 22) return "Assalamu alaikum · softer evening";
-  return "Assalamu alaikum · night's quiet";
-}
-
 export function DashboardHome({ latest, recent }: Props) {
   const { openNewNoteMenu } = useNewNoteMenu();
   const reduceMotion = useReducedMotion();
@@ -97,11 +89,8 @@ export function DashboardHome({ latest, recent }: Props) {
       >
         <motion.header variants={fadeUpVariants(!!reduceMotion)} className="space-y-3">
           <h1 className="font-display text-[1.9rem] md:text-[2rem] font-medium text-accent leading-tight tracking-tight">
-            {greetingLine()}
+            Assalamu alaikum
           </h1>
-          <p className="text-[0.8rem] text-muted leading-relaxed max-w-md">
-            {APP_DISCLAIMER}
-          </p>
         </motion.header>
 
         <motion.div variants={fadeUpVariants(!!reduceMotion)} className="space-y-5">
@@ -136,7 +125,7 @@ export function DashboardHome({ latest, recent }: Props) {
             <SectionHeading
               eyebrow="Quran"
               title="Today&apos;s ayah"
-              description="One verse anchor — open the mushaf gently when ready."
+              description="One ayah to read today."
               className="space-y-1.5 [&_h2]:text-[1.1rem]"
             />
             <div className="mt-5 flex flex-wrap items-center gap-3">
@@ -145,7 +134,7 @@ export function DashboardHome({ latest, recent }: Props) {
                 href={`/app/quran/${anchor.surah}/${anchor.ayah}`}
                 className="rounded-full bg-emerald-950 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-900 transition-colors"
               >
-                Read in calm mode →
+                Read it
               </Link>
             </div>
           </GlassPanel>
@@ -154,7 +143,7 @@ export function DashboardHome({ latest, recent }: Props) {
         <motion.section variants={fadeUpVariants(!!reduceMotion)} className="space-y-4">
           <GlassPanel className="p-5 md:p-6 border-line">
             <SectionHeading
-              eyebrow="Quran continuity"
+              eyebrow="Your place"
               title="Continue reading"
               description={
                 continueRead?.surah
@@ -162,8 +151,8 @@ export function DashboardHome({ latest, recent }: Props) {
                       continueRead.ayah ? ` · Ayah ${continueRead.ayah}` : ""
                     }`
                   : lastAyah
-                    ? `Recently glanced ${lastAyah.surah}:${lastAyah.ayah}`
-                    : "Open any surah once — we quietly hold your place on this device."
+                    ? `Last opened ${lastAyah.surah}:${lastAyah.ayah}`
+                    : "Open a surah and we’ll keep your place on this device."
               }
               className="space-y-1.5 [&_h2]:text-[1.1rem]"
             />
@@ -195,7 +184,7 @@ export function DashboardHome({ latest, recent }: Props) {
             <SectionHeading
               eyebrow="Reflect"
               title="Recent reflection"
-              description="Warm recall — novelty can wait."
+              description="The last one you made."
             />
             <Link
               href={`/app/notes/${latest.id}`}
@@ -229,7 +218,7 @@ export function DashboardHome({ latest, recent }: Props) {
                 Begin a reflection when you&apos;re ready
               </p>
               <p className="text-sm text-muted mt-2 leading-relaxed">
-                Thoughts do not need to be polished — this is just a peaceful shelf on your phone.
+                A line or two is enough.
               </p>
             </button>
           </motion.div>
