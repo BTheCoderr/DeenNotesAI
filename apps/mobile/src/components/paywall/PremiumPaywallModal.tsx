@@ -3,7 +3,7 @@ import { useRouter } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import { Modal, Pressable, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import type { PurchasesPackage } from "react-native-purchases";
+import type { PurchasesOffering, PurchasesPackage } from "react-native-purchases";
 import Purchases, { PACKAGE_TYPE } from "react-native-purchases";
 
 import {
@@ -20,6 +20,7 @@ import {
   logTrialSignalsFromCustomerInfo,
 } from "../../lib/analytics/mobile-product-events";
 import { getLegalPrivacyUrl, getLegalTermsUrl } from "../../lib/purchases/expo-extra";
+import { createImpressionTracker, startingPlan, type PaywallPlan } from "../../lib/purchases/paywall-experiment";
 import {
   COPY_PREVIEW_PRICING,
   COPY_PREVIEW_PURCHASE_DISABLED,
@@ -77,6 +78,8 @@ type CatalogSnapshot = {
   state: "preview" | "no_iap" | "sdk_unready" | "offerings_error" | "offerings_empty" | "ready";
   annual: PurchasesPackage | null;
   monthly: PurchasesPackage | null;
+  /** The offering on screen. Set only when its plans can be shown. */
+  offering: PurchasesOffering | null;
 };
 
 async function fetchCatalog(): Promise<CatalogSnapshot> {
@@ -85,15 +88,15 @@ async function fetchCatalog(): Promise<CatalogSnapshot> {
     purchasesAvailable: isRevenueCatAvailable(),
   });
   if (preview) {
-    return { state: "preview", annual: null, monthly: null };
+    return { state: "preview", annual: null, monthly: null, offering: null };
   }
   if (!isRevenueCatAvailable()) {
-    return { state: "no_iap", annual: null, monthly: null };
+    return { state: "no_iap", annual: null, monthly: null, offering: null };
   }
 
   await configureRevenueCatBootstrap();
   if (!isPurchasesConfigured()) {
-    return { state: "sdk_unready", annual: null, monthly: null };
+    return { state: "sdk_unready", annual: null, monthly: null, offering: null };
   }
 
   try {
@@ -113,11 +116,11 @@ async function fetchCatalog(): Promise<CatalogSnapshot> {
       null;
 
     if (!annual && !monthly) {
-      return { state: "offerings_empty", annual: null, monthly: null };
+      return { state: "offerings_empty", annual: null, monthly: null, offering: null };
     }
-    return { state: "ready", annual, monthly };
+    return { state: "ready", annual, monthly, offering: current };
   } catch {
-    return { state: "offerings_error", annual: null, monthly: null };
+    return { state: "offerings_error", annual: null, monthly: null, offering: null };
   }
 }
 
@@ -141,9 +144,14 @@ function PaywallBody({
     "idle" | "loading" | "preview" | "no_iap" | "sdk_unready" | "offerings_error" | "offerings_empty" | "ready"
   >("idle");
   const [offeringsBusy, setOfferingsBusy] = useState(false);
-  const [planChoice, setPlanChoice] = useState<"annual" | "monthly">("annual");
+  const [offering, setOffering] = useState<PurchasesOffering | null>(null);
+  /** Null until someone taps a plan, so a slow load never overrides their choice. */
+  const [planTapped, setPlanTapped] = useState<PaywallPlan | null>(null);
+  const [impressions] = useState(() =>
+    createImpressionTracker((shown: PurchasesOffering) => Purchases.trackCustomPaywallImpression({ offering: shown })),
+  );
   const { c, gutter } = useTheme();
-  const { isPremium } = usePremium();
+  const { isPremium, loading: premiumLoading } = usePremium();
   const insets = useSafeAreaInsets();
 
   function finalize(kind: PaywallOutcome) {
@@ -153,6 +161,7 @@ function PaywallBody({
   const applyCatalog = useCallback((result: CatalogSnapshot) => {
     setAnnualPkg(result.annual);
     setMonthlyPkg(result.monthly);
+    setOffering(result.offering);
     setCatalogState(result.state);
     setOfferingsBusy(false);
   }, []);
@@ -163,6 +172,7 @@ function PaywallBody({
     setCatalogState("loading");
     setAnnualPkg(null);
     setMonthlyPkg(null);
+    setOffering(null);
     applyCatalog(await fetchCatalog());
   }, [applyCatalog]);
 
@@ -182,6 +192,11 @@ function PaywallBody({
   const annualPrice = preview ? DEV_PREVIEW_ANNUAL_PRICE : annualPkg?.product.priceString;
   const monthlyPrice = preview ? DEV_PREVIEW_MONTHLY_PRICE : monthlyPkg?.product.priceString;
   const canShowPlans = preview || shownCatalog === "ready";
+
+  useEffect(() => {
+    if (!visible) impressions.closed();
+    else if (shownCatalog === "ready" && !premiumLoading) impressions.shown(offering, isPremium);
+  }, [visible, shownCatalog, offering, isPremium, premiumLoading, impressions]);
 
   async function onBuy(kind: "annual" | "monthly") {
     if (preview) {
@@ -250,13 +265,14 @@ function PaywallBody({
 
   const loading = offeringsBusy || shownCatalog === "loading" || shownCatalog === "idle";
   // One plan may be missing from the store. Always act on the one that is really shown.
-  const plan: "annual" | "monthly" = planChoice === "annual" ? (annualPrice ? "annual" : "monthly") : monthlyPrice ? "monthly" : "annual";
+  const planChoice = planTapped ?? startingPlan(offering?.identifier);
+  const plan: PaywallPlan = planChoice === "annual" ? (annualPrice ? "annual" : "monthly") : monthlyPrice ? "monthly" : "annual";
   const planPrice = plan === "annual" ? `${annualPrice} a year` : `${monthlyPrice} a month`;
   const intro = !preview && Boolean((plan === "annual" ? annualPkg : monthlyPkg)?.product.introPrice);
   const line = reason ? REASON_LINE[reason] : undefined;
 
-  function choose(next: "annual" | "monthly") {
-    setPlanChoice(next);
+  function choose(next: PaywallPlan) {
+    setPlanTapped(next);
     logProductEvent("subscription_plan_selected", { plan: next });
   }
 
