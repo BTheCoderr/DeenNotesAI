@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 
+import { ProviderButtons } from "@/components/auth/ProviderButtons";
 import { authLink, FormError, PasswordField, SubmitButton, TextField } from "@/components/form-fields";
 import { authMessage } from "@/lib/auth-messages";
 import { safeAppPath } from "@/lib/safe-app-path";
@@ -14,6 +15,7 @@ export function LoginForm() {
   const searchParams = useSearchParams();
   const requested = searchParams.get("next");
   const openedElsewhere = searchParams.get("notice") === "opened-elsewhere";
+  const providerFailed = searchParams.get("error") === "provider";
   const linkFailed = searchParams.get("error") === "auth";
 
   const [email, setEmail] = useState("");
@@ -52,6 +54,9 @@ export function LoginForm() {
           resetting your password, open the link in the browser where you asked for it.
         </p>
       ) : null}
+      {providerFailed && !error ? (
+        <FormError>Sign-in wasn’t finished. Try again, or use your email and password.</FormError>
+      ) : null}
       {linkFailed && !error ? (
         <FormError>
           We couldn’t finish with that link. If you were confirming your email, it may already be
@@ -80,6 +85,7 @@ export function LoginForm() {
           Forgot your password?
         </Link>
       </p>
+      <ProviderButtons next={safeAppPath(requested)} />
       <p className="border-t border-line pt-5 text-center text-muted">
         New here?{" "}
         <Link

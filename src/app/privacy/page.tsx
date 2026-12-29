@@ -69,6 +69,9 @@ export default function PrivacyPolicyPage() {
               <strong className="text-ink">Account &amp; session:</strong> identifiers such as email, user id, authentication tokens/cookies necessary to keep you logged in safely.
             </li>
             <li>
+              <strong className="text-ink">Apple or Google sign-in:</strong> if you choose one of these where it is offered, that company tells us your email address, and may share your name and picture. We never see your password for it.
+            </li>
+            <li>
               <strong className="text-ink">News emails:</strong> we email news about DeenNotes only to people who ticked that box, and we store your choice and when you made it with your account. You can turn it off at any time in account settings. We still send emails your account needs, such as confirming your address or resetting your password.
             </li>
             <li>
