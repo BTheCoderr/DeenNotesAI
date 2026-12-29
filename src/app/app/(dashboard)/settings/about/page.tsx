@@ -16,8 +16,8 @@ export default function AboutSettingsPage() {
         >
           ← Settings
         </Link>
-        <h1 className="font-display text-3xl font-semibold text-ink">About DeenNotes</h1>
-        <p className="text-accent text-xs font-semibold uppercase tracking-wider mt-2">
+        <h1 className="font-display text-3xl font-medium text-accent">About DeenNotes</h1>
+        <p className="text-goldText text-xs font-semibold mt-2">
           Beta — DeenNotes AI
         </p>
       </div>
@@ -28,7 +28,7 @@ export default function AboutSettingsPage() {
         {APP_DISCLAIMER}
       </section>
       <p className="text-xs text-muted">
-        Lovingly crafted mobile-first UX with emerald (#127A63), mint (#CFE8E0), stone (#F6F4F0), and calm serif headlines.
+        Lovingly crafted mobile-first UX with emerald (#0B4634), mint (#E3EDDF), stone (#FBF7EC), and calm serif headlines.
       </p>
     </div>
   );

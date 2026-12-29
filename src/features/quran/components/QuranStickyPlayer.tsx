@@ -89,7 +89,7 @@ export function QuranStickyPlayer({
       animate={{ opacity: 1, y: 0, scale: 1 }}
       transition={rm ? { duration: 0 } : { type: "spring", stiffness: 380, damping: 28 }}
       className={cn(
-        "fixed z-[46] mx-auto flex w-[min(100%,28rem)] max-w-[calc(100vw-2rem)] flex-col gap-2 rounded-2xl border border-black/[0.08] bg-surface/95 p-3 shadow-card backdrop-blur-md",
+        "fixed z-[46] mx-auto flex w-[min(100%,28rem)] max-w-[calc(100vw-2rem)] flex-col gap-2 rounded-2xl border border-line bg-surface/95 p-3 shadow-card backdrop-blur-md",
         "left-1/2 -translate-x-1/2",
         "bottom-[calc(5.25rem+env(safe-area-inset-bottom))] md:bottom-8 md:right-8 md:left-auto md:translate-x-0",
       )}
@@ -120,7 +120,7 @@ export function QuranStickyPlayer({
           aria-label={playing ? "Pause audio" : "Play audio"}
         >
           {loading ? (
-            <span className="h-4 w-4 rounded-full border-2 border-white/40 border-t-white animate-spin motion-reduce:animate-none" />
+            <span className="h-4 w-4 rounded-full border-2 border-line border-t-white animate-spin motion-reduce:animate-none" />
           ) : playing ? (
             <PauseIcon />
           ) : (
@@ -129,7 +129,7 @@ export function QuranStickyPlayer({
         </button>
 
         <div className="min-w-0 flex-1">
-          <p className="truncate font-display text-sm font-semibold text-ink">
+          <p className="truncate font-display text-sm font-medium text-ink">
             {label}
           </p>
           <p className="truncate text-[0.65rem] text-muted">
@@ -161,7 +161,7 @@ export function QuranStickyPlayer({
           {attributionLine}
         </p>
       ) : (
-        <p className="text-[0.58rem] text-muted text-center uppercase tracking-wide">
+        <p className="text-xs text-muted text-center ">
           Player shell — waveform & seek bar can wire to real duration in Expo
         </p>
       )}

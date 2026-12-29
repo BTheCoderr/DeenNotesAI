@@ -19,11 +19,11 @@ export default function PrivacyPolicyPage() {
 
   return (
     <PublicArticleLayout narrow>
-      <header className="border-b border-black/[0.06] pb-8">
-        <p className="text-[0.65rem] font-bold uppercase tracking-[0.2em] text-accent">
+      <header className="border-b border-line pb-8">
+        <p className="text-xs font-semibold text-goldText">
           Trust &amp; data
         </p>
-        <h1 className="mt-3 font-display text-3xl font-semibold tracking-tight text-ink sm:text-4xl">
+        <h1 className="mt-3 font-display text-3xl font-medium tracking-tight text-accent sm:text-4xl">
           Privacy policy
         </h1>
         <p className="mt-3 text-sm text-muted">
@@ -33,7 +33,7 @@ export default function PrivacyPolicyPage() {
 
       <div className="mt-10 space-y-10 text-sm leading-relaxed text-ink/90">
         <section className="space-y-3">
-          <h2 className="font-display text-lg font-semibold text-ink">
+          <h2 className="font-display text-lg font-medium text-ink">
             Who we are
           </h2>
           <p>
@@ -42,7 +42,7 @@ export default function PrivacyPolicyPage() {
         </section>
 
         <section className="space-y-3">
-          <h2 className="font-display text-lg font-semibold text-ink">
+          <h2 className="font-display text-lg font-medium text-ink">
             Your notes stay yours
           </h2>
           <p>
@@ -55,7 +55,7 @@ export default function PrivacyPolicyPage() {
         </section>
 
         <section className="space-y-3">
-          <h2 className="font-display text-lg font-semibold text-ink">
+          <h2 className="font-display text-lg font-medium text-ink">
             How we protect access
           </h2>
           <p>
@@ -64,7 +64,7 @@ export default function PrivacyPolicyPage() {
         </section>
 
         <section className="space-y-3">
-          <h2 className="font-display text-lg font-semibold text-ink">
+          <h2 className="font-display text-lg font-medium text-ink">
             Information we process
           </h2>
           <ul className="list-disc space-y-2 pl-5 marker:text-accent">
@@ -84,7 +84,7 @@ export default function PrivacyPolicyPage() {
         </section>
 
         <section className="space-y-3">
-          <h2 className="font-display text-lg font-semibold text-ink">
+          <h2 className="font-display text-lg font-medium text-ink">
             Cookies &amp; authentication
           </h2>
           <p>
@@ -93,7 +93,7 @@ export default function PrivacyPolicyPage() {
         </section>
 
         <section className="space-y-3">
-          <h2 className="font-display text-lg font-semibold text-ink">
+          <h2 className="font-display text-lg font-medium text-ink">
             Analytics
           </h2>
           <p>
@@ -102,7 +102,7 @@ export default function PrivacyPolicyPage() {
         </section>
 
         <section className="space-y-3">
-          <h2 className="font-display text-lg font-semibold text-ink">
+          <h2 className="font-display text-lg font-medium text-ink">
             Qur&apos;an Foundation &amp; related APIs
           </h2>
           <p>
@@ -111,7 +111,7 @@ export default function PrivacyPolicyPage() {
         </section>
 
         <section className="space-y-3">
-          <h2 className="font-display text-lg font-semibold text-ink">
+          <h2 className="font-display text-lg font-medium text-ink">
             AI services
           </h2>
           <p>
@@ -120,7 +120,7 @@ export default function PrivacyPolicyPage() {
         </section>
 
         <section className="space-y-3">
-          <h2 className="font-display text-lg font-semibold text-ink">
+          <h2 className="font-display text-lg font-medium text-ink">
             Retention &amp; deletion
           </h2>
           <p>
@@ -129,7 +129,7 @@ export default function PrivacyPolicyPage() {
         </section>
 
         <section className="space-y-3">
-          <h2 className="font-display text-lg font-semibold text-ink">
+          <h2 className="font-display text-lg font-medium text-ink">
             Children
           </h2>
           <p>
@@ -138,7 +138,7 @@ export default function PrivacyPolicyPage() {
         </section>
 
         <section className="space-y-3">
-          <h2 className="font-display text-lg font-semibold text-ink">
+          <h2 className="font-display text-lg font-medium text-ink">
             International users
           </h2>
           <p>
@@ -147,7 +147,7 @@ export default function PrivacyPolicyPage() {
         </section>
 
         <section className="space-y-3">
-          <h2 className="font-display text-lg font-semibold text-ink">
+          <h2 className="font-display text-lg font-medium text-ink">
             Contact
           </h2>
           <p>

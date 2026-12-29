@@ -21,7 +21,7 @@ export default async function SavedShareCardsSettingsPage() {
         >
           ← Settings
         </Link>
-        <h1 className="font-display text-3xl font-semibold text-ink">
+        <h1 className="font-display text-3xl font-medium text-accent">
           Saved share cards
         </h1>
         <p className="text-muted text-sm mt-2 leading-relaxed">
@@ -34,7 +34,7 @@ export default async function SavedShareCardsSettingsPage() {
           Couldn&apos;t load cards. Refresh and try again.
         </p>
       ) : !cards?.length ? (
-        <div className="rounded-3xl border border-dashed border-black/12 px-6 py-14 text-center bg-surface/80">
+        <div className="rounded-3xl border border-dashed border-line px-6 py-14 text-center bg-surface/80">
           <p className="font-semibold text-ink">Nothing saved yet</p>
           <p className="text-sm text-muted mt-3 max-w-sm mx-auto leading-relaxed">
             Open a reflection, preview the reminder card, and tap Save to keep it here alongside your originals.
@@ -51,7 +51,7 @@ export default async function SavedShareCardsSettingsPage() {
           {cards.map((c) => (
             <li
               key={c.id}
-              className="rounded-2xl border border-black/[0.06] bg-surface p-5 shadow-sm"
+              className="rounded-2xl border border-line bg-surface p-5 shadow-sm"
             >
               {c.deen_note_id ? (
                 <Link

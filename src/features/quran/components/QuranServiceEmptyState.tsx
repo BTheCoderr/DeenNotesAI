@@ -29,7 +29,7 @@ export function QuranServiceEmptyState({
     <div
       role="status"
       className={cn(
-        "relative overflow-hidden rounded-[1.5rem] border border-black/[0.07] bg-gradient-to-br from-mint/40 via-surface to-accent-soft/30 px-5 py-7 shadow-card",
+        "relative overflow-hidden rounded-[1.5rem] border border-line bg-gradient-to-br from-mint/40 via-surface to-accent-soft/30 px-5 py-7 shadow-card",
         className,
       )}
     >
@@ -39,10 +39,10 @@ export function QuranServiceEmptyState({
       />
       <div className="relative space-y-4">
         <div>
-          <p className="text-[0.62rem] font-bold uppercase tracking-[0.22em] text-accent">
+          <p className="text-xs font-semibold text-goldText">
             Calm reconnect
           </p>
-          <h2 className="font-display text-lg sm:text-xl font-semibold text-ink mt-2 leading-snug tracking-tight">
+          <h2 className="font-display text-lg sm:text-xl font-medium text-ink mt-2 leading-snug tracking-tight">
             {title}
           </h2>
           <p className="text-sm text-muted leading-relaxed mt-2 max-w-prose">
@@ -67,7 +67,7 @@ export function QuranServiceEmptyState({
           <Link
             href="/app/new"
             className={cn(
-              "rounded-full border border-black/[0.1] bg-surface px-5 py-2 text-xs font-bold text-accent",
+              "rounded-full border border-line bg-surface px-5 py-2 text-xs font-bold text-accent",
               "hover:border-accent/30 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent",
             )}
           >

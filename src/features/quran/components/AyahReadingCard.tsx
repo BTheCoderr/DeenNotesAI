@@ -116,11 +116,11 @@ export function AyahReadingCard({
         highlighted && !reduceMotion
           ? {
               boxShadow:
-                "0 16px 48px rgba(18,122,99,0.14), 0 0 0 1px rgba(18,122,99,0.12)",
+                "0 16px 48px rgba(11,70,52,0.14), 0 0 0 1px rgba(11,70,52,0.12)",
             }
           : {
               boxShadow:
-                "0 1px 2px rgba(28, 27, 24, 0.05), 0 4px 14px rgba(28, 27, 24, 0.04)",
+                "0 1px 2px rgba(20, 38, 31, 0.05), 0 4px 14px rgba(20, 38, 31, 0.04)",
             }
       }
       transition={{ duration: reduceMotion ? 0 : 0.52, ease: [0.22, 1, 0.36, 1] }}
@@ -128,7 +128,7 @@ export function AyahReadingCard({
         "scroll-mt-[5.65rem] rounded-[1.35rem] border px-[1.1rem] py-5 transition-colors duration-ds will-change-transform",
         highlighted
           ? "border-accent/35 bg-gradient-to-br from-mint/40 via-accent-soft/25 to-surface ring-2 ring-accent/15 motion-safe:scale-[1.008] motion-reduce:scale-100"
-          : "border-black/[0.06] bg-surface hover:border-accent/20 motion-safe:hover:-translate-y-0.5 motion-reduce:transform-none",
+          : "border-line bg-surface hover:border-accent/20 motion-safe:hover:-translate-y-0.5 motion-reduce:transform-none",
       )}
     >
       <div className="flex justify-between gap-2 items-start">
@@ -138,7 +138,7 @@ export function AyahReadingCard({
         <div className="flex items-center gap-1">
           <Link
             href={`/app/quran/${surahNumber}/${verse.verseNumber}`}
-            className="rounded-full px-2 py-1 text-[0.65rem] font-semibold text-muted uppercase tracking-wide hover:bg-mint/40 hover:text-accent"
+            className="rounded-full px-2 py-1 text-xs font-semibold text-muted hover:bg-mint/40 hover:text-accent"
           >
             Focus
           </Link>
@@ -163,7 +163,7 @@ export function AyahReadingCard({
 
       {reflectionScaffoldDataset ? (
         <p
-          className="mt-3 rounded-xl border border-accent/18 bg-accent-soft/25 px-3 py-2 text-[0.58rem] font-bold uppercase tracking-[0.12em] text-accent/95 leading-snug"
+          className="mt-3 rounded-xl border border-accent/18 bg-accent-soft/25 px-3 py-2 text-xs font-semibold text-goldText leading-snug"
           role="note"
         >
           Practice layout · Arabic below is placeholder text, not manuscript Qur’an
@@ -172,11 +172,11 @@ export function AyahReadingCard({
 
       <p
         className={cn(
-          "text-right text-ink font-normal",
+          "text-right font-arabic font-normal text-ink",
           reflectionScaffoldDataset ? "mt-3" : "mt-4",
           readingMode
-            ? "text-[1.44rem] sm:text-[1.58rem] leading-[2.42] tracking-[0.022em]"
-            : "text-[1.2rem] sm:text-[1.35rem] leading-[2.18] tracking-[0.015em]",
+            ? "text-[1.75rem] sm:text-[1.95rem] leading-[2.3]"
+            : "text-[1.5rem] sm:text-[1.7rem] leading-[2.15]",
           focusMode &&
             !readingMode &&
             "[word-spacing:0.06em] sm:[word-spacing:0.07em]",
@@ -195,8 +195,8 @@ export function AyahReadingCard({
       {!focusMode ? (
         <div className="mt-5 space-y-4">
           {quranEncBlock?.translation ? (
-            <div className="rounded-2xl border border-black/[0.07] bg-mint/20 px-3.5 py-3">
-              <p className="text-[0.62rem] font-bold uppercase tracking-[0.16em] text-accent">
+            <div className="rounded-2xl border border-line bg-mint/20 px-3.5 py-3">
+              <p className="text-xs font-semibold text-goldText">
                 QuranEnc (verbatim)
               </p>
               <p className="text-[0.65rem] text-muted mt-1">{quranEncBlock.metaLine}</p>
@@ -204,7 +204,7 @@ export function AyahReadingCard({
                 {quranEncBlock.translation}
               </p>
               {quranEncBlock.footnotes?.trim() ? (
-                <p className="mt-3 text-xs leading-relaxed text-ink/75 border-t border-black/[0.06] pt-3 whitespace-pre-wrap">
+                <p className="mt-3 text-xs leading-relaxed text-ink/75 border-t border-line pt-3 whitespace-pre-wrap">
                   {quranEncBlock.footnotes}
                 </p>
               ) : null}
@@ -212,7 +212,7 @@ export function AyahReadingCard({
           ) : null}
           {verse.translations?.[0]?.text ? (
             <div>
-              <p className="text-[0.62rem] font-bold uppercase tracking-[0.14em] text-muted mb-1.5">
+              <p className="text-xs font-semibold text-muted mb-1.5">
                 {translationAttribution}
               </p>
               <p className="text-sm leading-[1.7] text-ink/85 border-l-2 border-accent/25 pl-3">
@@ -226,7 +226,7 @@ export function AyahReadingCard({
           ) : null}
         </div>
       ) : (
-        <p className="mt-3 text-[0.65rem] text-muted uppercase tracking-[0.12em]">
+        <p className="mt-3 text-xs text-muted ">
           Translation paused in focus · tap Translate to soften back in
         </p>
       )}
@@ -247,7 +247,7 @@ export function AyahReadingCard({
               "rounded-full border px-3.5 py-2 text-xs font-semibold transition-colors",
               hasFavorite
                 ? "border-accent/40 bg-accent/12 text-accent"
-                : "border-black/12 bg-background text-ink hover:bg-mint/35",
+                : "border-line bg-background text-ink hover:bg-mint/35",
             )}
           >
             {hasFavorite ? "Favorited" : "Favorite"}
@@ -263,7 +263,7 @@ export function AyahReadingCard({
               "rounded-full border px-3.5 py-2 text-xs font-semibold transition-colors",
               hasMarker
                 ? "border-accent/40 bg-mint/50 text-accent"
-                : "border-black/12 bg-background text-ink hover:bg-mint/35",
+                : "border-line bg-background text-ink hover:bg-mint/35",
             )}
           >
             {hasMarker ? "Ribboned" : "Ribbon"}
@@ -282,7 +282,7 @@ export function AyahReadingCard({
           <button
             type="button"
             onClick={onPinTafsirMoment}
-            className="rounded-full border border-black/12 bg-background px-3 py-2 text-[0.7rem] font-semibold text-muted hover:text-accent transition-colors"
+            className="rounded-full border border-line bg-background px-3 py-2 text-[0.7rem] font-semibold text-muted hover:text-accent transition-colors"
           >
             Pin tafsir
           </button>
@@ -297,14 +297,14 @@ export function AyahReadingCard({
         <button
           type="button"
           onClick={() => void handleShare()}
-          className="rounded-full border border-black/12 bg-background px-4 py-2 text-xs font-semibold text-ink hover:bg-mint/35 transition-colors"
+          className="rounded-full border border-line bg-background px-4 py-2 text-xs font-semibold text-ink hover:bg-mint/35 transition-colors"
         >
           Share ayah
         </button>
         <button
           type="button"
           onClick={() => void handleCopy()}
-          className="rounded-full border border-black/12 bg-background px-4 py-2 text-xs font-semibold text-ink hover:bg-mint/35 transition-colors"
+          className="rounded-full border border-line bg-background px-4 py-2 text-xs font-semibold text-ink hover:bg-mint/35 transition-colors"
         >
           Copy
         </button>

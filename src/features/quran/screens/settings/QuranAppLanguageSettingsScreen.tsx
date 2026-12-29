@@ -36,7 +36,7 @@ export function QuranAppLanguageSettingsScreen() {
         <Link href="/app/quran" className="text-xs font-bold text-accent hover:underline">
           ← Back to Quran
         </Link>
-        <h2 className="font-display text-[1.65rem] font-semibold text-ink">Language</h2>
+        <h2 className="font-display text-[1.65rem] font-medium text-ink">Language</h2>
         <p className="text-sm text-muted leading-relaxed">
           Reflection language nudges prompts and summaries toward a tone you recognize. QuranEnc
           translation is paired separately so scholars’ renderings stay clearly attributed.
@@ -45,8 +45,8 @@ export function QuranAppLanguageSettingsScreen() {
       <QuranSettingsSubnav active="/app/quran/settings/language" />
       <QuranSettingsPrinciple />
 
-      <label className="block space-y-2 rounded-2xl border border-black/[0.06] bg-surface p-4">
-        <span className="text-[0.7rem] font-bold uppercase tracking-wide text-muted">
+      <label className="block space-y-2 rounded-2xl border border-line bg-surface p-4">
+        <span className="text-xs font-semibold text-muted">
           App reflection language
         </span>
         <select
@@ -56,7 +56,7 @@ export function QuranAppLanguageSettingsScreen() {
             setRefl(next);
             writeReflectionLocale(next);
           }}
-          className="w-full rounded-xl border border-black/[0.08] bg-background px-3 py-3 text-sm font-medium"
+          className="w-full rounded-xl border border-line bg-background px-3 py-3 text-sm font-medium"
         >
           {REFLECTION_LANGUAGE_OPTIONS.map((o) => (
             <option key={o.code} value={o.code}>
@@ -66,8 +66,8 @@ export function QuranAppLanguageSettingsScreen() {
         </select>
       </label>
 
-      <div className="rounded-2xl border border-black/[0.06] bg-surface p-4 space-y-3">
-        <p id="qe-lang-bundle" className="font-display text-sm font-semibold">
+      <div className="rounded-2xl border border-line bg-surface p-4 space-y-3">
+        <p id="qe-lang-bundle" className="font-display text-sm font-medium">
           QuranEnc translation pairing
         </p>
         {loading ? <p className="text-sm text-muted">Loading QuranEnc catalogs…</p> : null}

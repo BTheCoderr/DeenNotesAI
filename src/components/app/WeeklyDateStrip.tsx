@@ -17,7 +17,7 @@ export function WeeklyDateStrip() {
   const todayKey = today.toDateString();
 
   return (
-    <div className="rounded-2xl border border-black/6 bg-mint/35 px-3 py-3">
+    <div className="rounded-2xl border border-line bg-mint/35 px-3 py-3">
       <div className="flex justify-between gap-1 text-center">
         {Array.from({ length: 7 }, (_, i) => {
           const d = new Date(start);
@@ -25,7 +25,7 @@ export function WeeklyDateStrip() {
           const isToday = d.toDateString() === todayKey;
           return (
             <div key={d.toISOString()} className="flex-1 min-w-0">
-              <p className="text-[0.65rem] font-semibold text-muted uppercase tracking-wide">
+              <p className="text-xs font-semibold text-muted ">
                 {dayLabels[i]}
               </p>
               <div

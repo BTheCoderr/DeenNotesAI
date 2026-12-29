@@ -1,14 +1,16 @@
 import type { MetadataRoute } from "next";
 
+import { SITE_DESCRIPTION } from "@/lib/site";
+
 /** PWA manifest — standalone shell; `/app` default entry when installed. */
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
     id: "/",
-    name: "DeenNotes AI · Islamic reflection companion",
+    name: "DeenNotes AI",
     short_name: "DeenNotes",
     description:
-      "Calm Quran reading, salah rhythm, Hijri grounding, and local-first reflections.",
+      SITE_DESCRIPTION,
     lang: "en",
     dir: "ltr",
     start_url: "/app",
@@ -16,8 +18,8 @@ export default function manifest(): MetadataRoute.Manifest {
     display: "standalone",
     display_override: ["standalone", "minimal-ui"],
     orientation: "portrait-primary",
-    background_color: "#F6F4F0",
-    theme_color: "#127A63",
+    background_color: "#FBF7EC",
+    theme_color: "#0B4634",
     categories: ["lifestyle", "education", "productivity"],
     icons: [
       {
@@ -27,9 +29,9 @@ export default function manifest(): MetadataRoute.Manifest {
         purpose: "any",
       },
       {
-        src: "/icon.svg",
-        sizes: "any",
-        type: "image/svg+xml",
+        src: "/brand/app-icon-512.png",
+        sizes: "512x512",
+        type: "image/png",
         purpose: "maskable",
       },
     ],

@@ -1,7 +1,6 @@
 import Link from "next/link";
 
 import { NavSettingsIcon } from "@/components/app/AppTabIcons";
-import { DeenNotesCompactLogo } from "@/components/brand/DeenNotesCompactLogo";
 import { DeenNotesLogo } from "@/components/brand/DeenNotesLogo";
 import { DesktopAppNav } from "@/components/DesktopAppNav";
 import { MobileAppNav } from "@/components/MobileAppNav";
@@ -22,13 +21,13 @@ export default async function AppSectionLayout({
   return (
     <DashboardProviders>
       <div className="min-h-dvh bg-background flex flex-col md:flex-row">
-      <aside className="hidden md:flex md:flex-col md:w-56 md:shrink-0 border-r border-black/5 bg-surface p-6 gap-6 min-h-dvh">
+      <aside className="hidden md:flex md:flex-col md:w-56 md:shrink-0 border-r border-line bg-surface p-6 gap-6 min-h-dvh">
         <Link
           href="/app"
           aria-label="DeenNotes — Dashboard home"
           className="rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
         >
-          <DeenNotesLogo size="md" className="items-start" />
+          <DeenNotesLogo size="md" />
         </Link>
         <DesktopAppNav />
         <div className="flex-1 min-h-[1rem]" aria-hidden />
@@ -42,14 +41,14 @@ export default async function AppSectionLayout({
       </aside>
 
       <div className="flex-1 flex flex-col min-w-0">
-        <header className="sticky top-0 z-30 border-b border-black/5 bg-background/90 backdrop-blur-md md:hidden pt-[env(safe-area-inset-top)]">
+        <header className="sticky top-0 z-30 border-b border-line bg-background/90 backdrop-blur-md md:hidden pt-[env(safe-area-inset-top)]">
           <div className="max-w-2xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
             <Link
               href="/app"
               aria-label="DeenNotes — Dashboard home"
               className="rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent min-w-0 shrink"
             >
-              <DeenNotesCompactLogo size="md" />
+              <DeenNotesLogo size="sm" />
             </Link>
             <div className="flex items-center gap-2 min-w-0">
               <span className="text-xs text-muted truncate max-w-[7rem] sm:max-w-[40%]">
@@ -58,7 +57,7 @@ export default async function AppSectionLayout({
               <Link
                 href="/app/settings"
                 aria-label="Settings"
-                className="shrink-0 rounded-full border border-black/8 p-2 text-muted hover:text-accent hover:border-accent/25 transition-colors"
+                className="shrink-0 rounded-full border border-line p-2 text-muted hover:text-accent hover:border-accent/25 transition-colors"
               >
                 <NavSettingsIcon className="h-5 w-5" />
               </Link>

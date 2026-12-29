@@ -31,7 +31,7 @@ export function QuranTranslationSettingsScreen() {
         >
           ← Back to Quran
         </Link>
-        <h2 className="font-display text-[1.65rem] font-semibold text-ink">Quran translation</h2>
+        <h2 className="font-display text-[1.65rem] font-medium text-ink">Quran translation</h2>
         <p className="text-sm text-muted leading-relaxed">
           QuranEnc multilingual packs include translator attribution in each row. Pick the meaning
           language you want beside the Arabic.
@@ -45,8 +45,8 @@ export function QuranTranslationSettingsScreen() {
           {error}
         </p>
       ) : null}
-      <div className="rounded-2xl border border-black/[0.06] bg-surface p-4">
-        <p id="qe-set-label" className="font-display text-sm font-semibold mb-3">
+      <div className="rounded-2xl border border-line bg-surface p-4">
+        <p id="qe-set-label" className="font-display text-sm font-medium mb-3">
           QuranEnc translations
         </p>
         {languages.length ? (

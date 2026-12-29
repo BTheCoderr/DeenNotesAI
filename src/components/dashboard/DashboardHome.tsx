@@ -96,7 +96,7 @@ export function DashboardHome({ latest, recent }: Props) {
         variants={staggerContainerVariants(!!reduceMotion)}
       >
         <motion.header variants={fadeUpVariants(!!reduceMotion)} className="space-y-3">
-          <h1 className="font-display text-[1.9rem] md:text-[2rem] font-semibold text-ink leading-tight tracking-tight">
+          <h1 className="font-display text-[1.9rem] md:text-[2rem] font-medium text-accent leading-tight tracking-tight">
             {greetingLine()}
           </h1>
           <p className="text-[0.8rem] text-muted leading-relaxed max-w-md">
@@ -118,7 +118,7 @@ export function DashboardHome({ latest, recent }: Props) {
               href={`/app/notes/${resumeId}`}
               className="block rounded-2xl border border-accent/20 bg-accent-soft/35 px-5 py-4 text-left shadow-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent motion-safe:active:scale-[0.995]"
             >
-              <p className="text-[0.65rem] font-bold uppercase tracking-[0.18em] text-accent">
+              <p className="text-xs font-semibold text-goldText">
                 Continue reflection
               </p>
               <p className="text-sm text-muted mt-2 leading-relaxed">
@@ -132,7 +132,7 @@ export function DashboardHome({ latest, recent }: Props) {
         ) : null}
 
         <motion.section variants={fadeUpVariants(!!reduceMotion)} className="space-y-4">
-          <GlassPanel className="p-5 md:p-6 border-black/[0.06]">
+          <GlassPanel className="p-5 md:p-6 border-line">
             <SectionHeading
               eyebrow="Quran"
               title="Today&apos;s ayah"
@@ -152,7 +152,7 @@ export function DashboardHome({ latest, recent }: Props) {
         </motion.section>
 
         <motion.section variants={fadeUpVariants(!!reduceMotion)} className="space-y-4">
-          <GlassPanel className="p-5 md:p-6 border-black/[0.06]">
+          <GlassPanel className="p-5 md:p-6 border-line">
             <SectionHeading
               eyebrow="Quran continuity"
               title="Continue reading"
@@ -182,7 +182,7 @@ export function DashboardHome({ latest, recent }: Props) {
               ) : null}
               <Link
                 href="/app/quran"
-                className="inline-flex rounded-full border border-black/12 px-4 py-2 text-xs font-semibold text-ink hover:bg-background"
+                className="inline-flex rounded-full border border-line px-4 py-2 text-xs font-semibold text-ink hover:bg-background"
               >
                 Browse surahs
               </Link>
@@ -199,12 +199,12 @@ export function DashboardHome({ latest, recent }: Props) {
             />
             <Link
               href={`/app/notes/${latest.id}`}
-              className="block rounded-2xl border border-black/[0.06] bg-surface p-5 md:p-6 shadow-sm outline-none ring-offset-2 focus-visible:ring-2 focus-visible:ring-accent hover:border-accent/20 transition-colors"
+              className="block rounded-2xl border border-line bg-surface p-5 md:p-6 shadow-sm outline-none ring-offset-2 focus-visible:ring-2 focus-visible:ring-accent hover:border-accent/20 transition-colors"
             >
-              <span className="inline-flex rounded-full border border-accent/25 bg-mint/35 px-2.5 py-0.5 text-[0.65rem] font-bold uppercase tracking-wide text-accent">
+              <span className="inline-flex rounded-full border border-accent/25 bg-mint/35 px-2.5 py-0.5 text-xs font-semibold text-goldText">
                 {labelForNoteType(latest.note_type)}
               </span>
-              <p className="font-display text-lg font-semibold text-ink mt-3 line-clamp-2">
+              <p className="font-display text-lg font-medium text-ink mt-3 line-clamp-2">
                 {latest.title}
               </p>
               {continueTeaser ? (
@@ -225,7 +225,7 @@ export function DashboardHome({ latest, recent }: Props) {
               onClick={() => openNewNoteMenu()}
               className="w-full rounded-2xl border border-dashed border-accent/35 bg-accent-soft/20 px-5 py-6 text-left hover:bg-accent-soft/40 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
             >
-              <p className="font-display text-lg font-semibold text-ink">
+              <p className="font-display text-lg font-medium text-ink">
                 Begin a reflection when you&apos;re ready
               </p>
               <p className="text-sm text-muted mt-2 leading-relaxed">
@@ -243,7 +243,7 @@ export function DashboardHome({ latest, recent }: Props) {
                 <li key={n.id}>
                   <Link
                     href={`/app/notes/${n.id}`}
-                    className="flex justify-between gap-3 rounded-xl border border-black/[0.06] bg-background/80 px-4 py-3 text-sm font-display font-semibold text-ink hover:border-accent/22"
+                    className="flex justify-between gap-3 rounded-xl border border-line bg-background/80 px-4 py-3 text-sm font-display font-medium text-ink hover:border-accent/22"
                   >
                     <span className="line-clamp-1">{n.title}</span>
                     <span className="text-[0.65rem] text-muted tabular-nums shrink-0">

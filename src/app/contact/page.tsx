@@ -15,11 +15,11 @@ export default function ContactPage() {
 
   return (
     <PublicArticleLayout narrow>
-      <header className="border-b border-black/[0.06] pb-8 text-center sm:text-left">
-        <p className="text-[0.65rem] font-bold uppercase tracking-[0.2em] text-accent">
+      <header className="border-b border-line pb-8 text-center sm:text-left">
+        <p className="text-xs font-semibold text-goldText">
           Hello
         </p>
-        <h1 className="mt-3 font-display text-3xl font-semibold tracking-tight text-ink sm:text-4xl">
+        <h1 className="mt-3 font-display text-3xl font-medium tracking-tight text-accent sm:text-4xl">
           We&apos;d love to hear from you.
         </h1>
         <p className="mt-4 text-sm text-muted leading-relaxed max-w-lg mx-auto sm:mx-0">
@@ -29,7 +29,7 @@ export default function ContactPage() {
 
       <div className="mt-10 text-sm leading-relaxed text-ink/90">
         <section className="rounded-2xl border border-accent/20 bg-gradient-to-br from-mint/35 to-surface p-5 shadow-sm">
-          <h2 className="font-display text-lg font-semibold text-ink">Email</h2>
+          <h2 className="font-display text-lg font-medium text-ink">Email</h2>
           {email ? (
             <p className="mt-3">
               <a
@@ -50,7 +50,7 @@ export default function ContactPage() {
           )}
         </section>
 
-        <h2 className="mt-10 font-display text-lg font-semibold text-ink">
+        <h2 className="mt-10 font-display text-lg font-medium text-ink">
           Feedback
         </h2>
         <p className="mt-2 text-muted text-[0.8rem]">

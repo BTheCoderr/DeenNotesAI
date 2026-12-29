@@ -45,11 +45,11 @@ export function TranslationPickerSheet({
       <div className="flex justify-center pt-2 pb-1 md:hidden">
         <span className="h-1 w-10 rounded-full bg-black/15" aria-hidden />
       </div>
-      <div className="border-b border-black/[0.06] px-5 py-4 flex items-center justify-between gap-3 shrink-0">
+      <div className="border-b border-line px-5 py-4 flex items-center justify-between gap-3 shrink-0">
         <div>
           <h2
             id="translation-sheet-title"
-            className="font-display text-lg font-semibold text-ink"
+            className="font-display text-lg font-medium text-ink"
           >
             Translations
           </h2>
@@ -61,14 +61,14 @@ export function TranslationPickerSheet({
         <button
           type="button"
           onClick={onClose}
-          className="shrink-0 rounded-full border border-black/10 px-3 py-1.5 text-xs font-semibold text-muted hover:bg-mint/40 hover:text-accent"
+          className="shrink-0 rounded-full border border-line px-3 py-1.5 text-xs font-semibold text-muted hover:bg-mint/40 hover:text-accent"
         >
           Done
         </button>
       </div>
       <ul className="flex-1 overflow-y-auto overscroll-contain px-3 py-2 pb-[max(1rem,env(safe-area-inset-bottom))] space-y-1">
         <li className="pb-1">
-          <p className="text-[0.62rem] font-bold uppercase tracking-[0.22em] text-accent px-4">
+          <p className="text-xs font-semibold text-goldText px-4">
             Quran Foundation
           </p>
         </li>
@@ -113,7 +113,7 @@ export function TranslationPickerSheet({
                     : "text-ink/90 hover:bg-mint/30 font-medium",
                 )}
               >
-                <span className="text-xs uppercase tracking-wide text-muted">
+                <span className="text-xs text-muted">
                   {t.languageName ?? "—"}
                 </span>
                 <span className="block mt-0.5">{t.name ?? t.id}</span>
@@ -121,7 +121,7 @@ export function TranslationPickerSheet({
             </li>
           ))}
         <li className="pt-5 pb-1">
-          <p className="text-[0.62rem] font-bold uppercase tracking-[0.22em] text-accent px-4">
+          <p className="text-xs font-semibold text-goldText px-4">
             QuranEnc (multilingual)
           </p>
           <p className="text-[0.65rem] text-muted px-4 mt-1 leading-relaxed">

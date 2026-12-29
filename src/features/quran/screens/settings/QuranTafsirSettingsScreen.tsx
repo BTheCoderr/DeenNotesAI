@@ -56,7 +56,7 @@ export function QuranTafsirSettingsScreen() {
         <Link href="/app/quran" className="text-xs font-bold text-accent hover:underline">
           ← Back to Quran
         </Link>
-        <h2 className="font-display text-[1.65rem] font-semibold text-ink">Tafsir source</h2>
+        <h2 className="font-display text-[1.65rem] font-medium text-ink">Tafsir source</h2>
         <p className="text-sm text-muted leading-relaxed">
           Choose which tafsir resource the reader prefers when available from our Quran Foundation
           connection. Reflection only — not a fatwa substitute.
@@ -86,11 +86,11 @@ export function QuranTafsirSettingsScreen() {
                   "w-full rounded-2xl border px-4 py-4 text-left transition",
                   picked
                     ? "border-emerald-900/35 bg-emerald-950/[0.05]"
-                    : "border-black/[0.06] bg-white/90 hover:border-emerald-900/18",
+                    : "border-line bg-surface hover:border-emerald-900/18",
                   typeof id !== "number" && "opacity-60 cursor-not-allowed",
                 )}
               >
-                <p className="font-display text-[0.95rem] font-semibold text-ink">{t.name}</p>
+                <p className="font-display text-[0.95rem] font-medium text-ink">{t.name}</p>
                 <p className="text-[0.8rem] text-muted mt-1">
                   {[t.authorName, t.languageName].filter(Boolean).join(" · ")}
                   {typeof id === "number" ? ` · id ${id}` : ""}

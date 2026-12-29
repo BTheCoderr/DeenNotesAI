@@ -29,15 +29,15 @@ export function PublicArticleLayout({ children, narrow }: Props) {
         className="pointer-events-none absolute -right-[20%] top-24 h-72 w-72 rounded-full bg-accent/12 blur-[100px] motion-reduce:opacity-60"
         aria-hidden
       />
-      <header className="relative z-10 border-b border-black/[0.05] bg-background/85 backdrop-blur-md supports-[backdrop-filter]:bg-background/70">
+      <header className="relative z-10 border-b border-line bg-background/85 backdrop-blur-md supports-[backdrop-filter]:bg-background/70">
         <div className="mx-auto flex max-w-3xl flex-col gap-4 px-4 py-6 sm:flex-row sm:items-center sm:justify-between sm:gap-8">
           <Link
             href="/"
-            className="font-display text-lg font-semibold tracking-tight text-ink hover:text-accent transition-colors"
+            className="font-display text-lg font-medium tracking-tight text-ink hover:text-accent transition-colors"
           >
             DeenNotes AI
           </Link>
-          <nav className="flex flex-wrap gap-x-4 gap-y-2 text-xs font-semibold uppercase tracking-[0.12em] text-muted">
+          <nav className="flex flex-wrap gap-x-4 gap-y-2 text-xs font-semibold text-muted">
             {NAV.map(({ href, label }) => (
               <Link
                 key={href}
@@ -59,7 +59,7 @@ export function PublicArticleLayout({ children, narrow }: Props) {
       >
         <article
           className={cn(
-            "rounded-[1.65rem] border border-black/[0.06] bg-surface/90 p-6 shadow-[0_20px_60px_-24px_rgba(18,122,99,0.25)] backdrop-blur-sm sm:p-10",
+            "rounded-[1.65rem] border border-line bg-surface/90 p-6 shadow-[0_20px_60px_-24px_rgba(11,70,52,0.25)] backdrop-blur-sm sm:p-10",
             "motion-safe:animate-quran-soft-in motion-reduce:animate-none",
           )}
         >

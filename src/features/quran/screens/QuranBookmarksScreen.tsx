@@ -62,7 +62,7 @@ export function QuranBookmarksScreen() {
           ← Surahs
         </Link>
         <div className="text-right space-y-1 max-w-[14rem]">
-          <p className="font-display text-2xl font-semibold text-ink">Bookmarks</p>
+          <p className="font-display text-2xl font-medium text-ink">Bookmarks</p>
           <p className="text-xs text-muted leading-relaxed">
             Private on this browser — serenity first, sync can arrive later beside your scholar notes.
           </p>
@@ -82,15 +82,15 @@ export function QuranBookmarksScreen() {
               <motion.li
                 key={b.id}
                 variants={animatedListItemVariants(!!reduceMotion)}
-                className="flex items-start justify-between gap-3 rounded-2xl border border-black/[0.06] bg-surface/90 px-3.5 py-3"
+                className="flex items-start justify-between gap-3 rounded-2xl border border-line bg-surface/90 px-3.5 py-3"
               >
                 <div className="min-w-0">
-                  <p className="text-[0.65rem] font-bold uppercase tracking-wide text-accent">
+                  <p className="text-xs font-semibold text-goldText">
                     {KIND_LABELS[b.kind]}
                   </p>
                   <Link
                     href={`/app/quran/${b.surah}/${b.ayah}`}
-                    className="font-display text-sm font-semibold text-ink hover:text-accent"
+                    className="font-display text-sm font-medium text-ink hover:text-accent"
                   >
                     Surah {b.surah} · Ayah {b.ayah}
                   </Link>
@@ -145,7 +145,7 @@ export function QuranBookmarksScreen() {
               return (
                 <PremiumCard key={surahNum} elevated="sm" className="p-5 space-y-3">
                   <div className="flex items-center justify-between gap-3 flex-wrap">
-                    <p className="font-display font-semibold text-ink">{title}</p>
+                    <p className="font-display font-medium text-ink">{title}</p>
                     <Link
                       href={`/app/quran/${surahNum}`}
                       className="text-xs font-bold text-accent hover:underline"
@@ -158,11 +158,11 @@ export function QuranBookmarksScreen() {
                       <li
                         key={b.id}
                         className={cn(
-                          "flex items-start justify-between gap-3 rounded-xl border border-black/[0.05] bg-background/80 px-3 py-2.5",
+                          "flex items-start justify-between gap-3 rounded-xl border border-line bg-background/80 px-3 py-2.5",
                         )}
                       >
                         <div className="min-w-0">
-                          <p className="text-[0.62rem] font-bold uppercase tracking-wide text-muted">
+                          <p className="text-xs font-semibold text-muted">
                             {KIND_LABELS[b.kind]} · Ayah {b.ayah}
                           </p>
                           {b.reflection ? (

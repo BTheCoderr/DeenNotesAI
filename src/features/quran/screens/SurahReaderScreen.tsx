@@ -448,7 +448,7 @@ export function SurahReaderScreen({ surahNumber, highlightAyah }: Props) {
         audioTarget ? "pb-[10.5rem] md:pb-40" : "pb-28 md:pb-10",
       )}
     >
-      <div className="sticky top-0 z-30 -mx-1 border-b border-black/[0.06] bg-background/88 px-1 py-3 backdrop-blur-lg supports-[backdrop-filter]:bg-background/75">
+      <div className="sticky top-0 z-30 -mx-1 border-b border-line bg-background/88 px-1 py-3 backdrop-blur-lg supports-[backdrop-filter]:bg-background/75">
         <div className="flex items-center justify-between gap-2">
           <Link
             href="/app/quran"
@@ -457,18 +457,18 @@ export function SurahReaderScreen({ surahNumber, highlightAyah }: Props) {
             ← Surahs
           </Link>
           <div className="min-w-0 flex-1 text-center px-1">
-            <p className="text-[0.65rem] font-bold uppercase tracking-[0.14em] text-accent">
+            <p className="text-xs font-semibold text-goldText">
               Quran
             </p>
-            <p className="font-display text-base sm:text-lg font-semibold text-ink truncate">
+            <p className="font-display text-base sm:text-lg font-medium text-ink truncate">
               {surahTitle}
             </p>
           </div>
           <div className="flex shrink-0 items-center gap-1">
-            <label className="hidden sm:flex items-center gap-1.5 rounded-full border border-black/10 bg-background/90 px-2 py-1.5 text-[0.58rem] font-semibold uppercase tracking-wide text-muted cursor-pointer select-none">
+            <label className="hidden sm:flex items-center gap-1.5 rounded-full border border-line bg-background/90 px-2 py-1.5 text-xs font-semibold text-muted cursor-pointer select-none">
               <input
                 type="checkbox"
-                className="accent-accent rounded border-black/20"
+                className="accent-accent rounded border-line"
                 checked={offlinePrepIntent}
                 onChange={(e) => {
                   const on = e.target.checked;
@@ -481,14 +481,14 @@ export function SurahReaderScreen({ surahNumber, highlightAyah }: Props) {
             <button
               type="button"
               onClick={() => setFocusMode((r) => !r)}
-              className="rounded-full border border-black/12 bg-background/95 px-2.5 py-2 text-[0.62rem] font-bold uppercase tracking-wide text-accent shadow-sm hover:border-accent/30 transition-colors"
+              className="rounded-full border border-line bg-background/95 px-2.5 py-2 text-xs font-semibold text-goldText shadow-sm hover:border-accent/30 transition-colors"
             >
               {focusMode ? "Comfort" : "Focus"}
             </button>
             <button
               type="button"
               onClick={() => setReadingMode((r) => !r)}
-              className="rounded-full border border-black/12 bg-background/95 px-2.5 py-2 text-[0.65rem] font-bold uppercase tracking-wide text-accent shadow-sm hover:border-accent/30 transition-colors"
+              className="rounded-full border border-line bg-background/95 px-2.5 py-2 text-xs font-semibold text-goldText shadow-sm hover:border-accent/30 transition-colors"
             >
               {readingMode ? "Standard" : "Immerse"}
             </button>
@@ -529,7 +529,7 @@ export function SurahReaderScreen({ surahNumber, highlightAyah }: Props) {
         mushafMemory.cont.ayah !== highlightAyah ? (
           <Link
             href={`/app/quran/${surahNumber}/${mushafMemory.cont.ayah}`}
-            className="flex flex-wrap items-center justify-between gap-2 rounded-[1.25rem] border border-black/[0.08] bg-mint/30 px-4 py-3 text-sm"
+            className="flex flex-wrap items-center justify-between gap-2 rounded-[1.25rem] border border-line bg-mint/30 px-4 py-3 text-sm"
           >
             <span className="text-muted">
               Gentle anchor at{" "}
@@ -543,7 +543,7 @@ export function SurahReaderScreen({ surahNumber, highlightAyah }: Props) {
         {mushafMemory.listen?.surah ? (
           <Link
             href={`/app/quran/${mushafMemory.listen.surah}/${mushafMemory.listen.ayah}`}
-            className="flex flex-wrap items-center justify-between gap-2 rounded-[1.25rem] border border-black/[0.07] bg-surface px-4 py-3 shadow-elev-1 text-sm"
+            className="flex flex-wrap items-center justify-between gap-2 rounded-[1.25rem] border border-line bg-surface px-4 py-3 shadow-elev-1 text-sm"
           >
             <span className="text-muted">
               Last recitation rested at{" "}
@@ -556,7 +556,7 @@ export function SurahReaderScreen({ surahNumber, highlightAyah }: Props) {
           </Link>
         ) : null}
 
-        <label className="sm:hidden flex items-center justify-between gap-3 rounded-[1.25rem] border border-black/[0.08] bg-surface px-4 py-3 text-sm">
+        <label className="sm:hidden flex items-center justify-between gap-3 rounded-[1.25rem] border border-line bg-surface px-4 py-3 text-sm">
           <span className="text-muted leading-snug">
             <strong className="text-ink">Download for offline reading</strong>
             <span className="block text-xs mt-0.5">
@@ -565,7 +565,7 @@ export function SurahReaderScreen({ surahNumber, highlightAyah }: Props) {
           </span>
           <input
             type="checkbox"
-            className="h-5 w-5 accent-accent rounded border-black/20 shrink-0"
+            className="h-5 w-5 accent-accent rounded border-line shrink-0"
             checked={offlinePrepIntent}
             onChange={(e) => {
               const on = e.target.checked;
@@ -594,7 +594,7 @@ export function SurahReaderScreen({ surahNumber, highlightAyah }: Props) {
       </div>
 
       {!readingMode && !focusMode ? (
-        <div className="relative overflow-hidden rounded-[1.35rem] border border-black/[0.07] bg-gradient-to-br from-accent-soft/35 via-mint/30 to-surface px-4 py-5 shadow-card">
+        <div className="relative overflow-hidden rounded-[1.35rem] border border-line bg-gradient-to-br from-accent-soft/35 via-mint/30 to-surface px-4 py-5 shadow-card">
           <div
             className="pointer-events-none absolute -right-8 top-0 h-32 w-32 rounded-full bg-accent/10 blur-3xl motion-reduce:opacity-0"
             aria-hidden
@@ -609,7 +609,7 @@ export function SurahReaderScreen({ surahNumber, highlightAyah }: Props) {
         type="button"
         onClick={() => setTranslationSheetOpen(true)}
         className={cn(
-          "md:hidden fixed left-4 z-[44] flex items-center gap-2 rounded-full border border-white/55 bg-surface/95 px-4 py-2.5 shadow-elev-2 backdrop-blur-md ring-4 ring-background/85 text-xs font-bold text-accent",
+          "md:hidden fixed left-4 z-[44] flex items-center gap-2 rounded-full border border-line bg-surface/95 px-4 py-2.5 shadow-elev-2 backdrop-blur-md ring-4 ring-background/85 text-xs font-bold text-accent",
           floatBottom,
         )}
       >
@@ -725,7 +725,7 @@ export function SurahReaderScreen({ surahNumber, highlightAyah }: Props) {
 
       <div className="space-y-3 px-0.5 pb-4">
         {selectedQuranEncKey ? (
-          <p className="text-[0.68rem] text-muted leading-relaxed border-t border-black/[0.06] pt-4">
+          <p className="text-[0.68rem] text-muted leading-relaxed border-t border-line pt-4">
             {QURANENC_ATTRIBUTION_LINE}{" "}
             <a
               href={QURANENC_TERMS_URL}

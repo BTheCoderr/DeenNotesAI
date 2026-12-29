@@ -156,7 +156,7 @@ export function KhutbahRecordingPanel({ noteId, className }: Props) {
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-[0.62rem] font-bold uppercase tracking-[0.2em] text-accent">
+          <p className="text-xs font-semibold text-goldText">
             Khutbah / lecture capture
           </p>
           <p className="mt-1 text-sm text-muted leading-relaxed max-w-prose">
@@ -187,7 +187,7 @@ export function KhutbahRecordingPanel({ noteId, className }: Props) {
             <button
               type="button"
               onClick={() => stopRecording()}
-              className="rounded-full border border-black/14 bg-background px-5 py-2 text-sm font-semibold text-ink"
+              className="rounded-full border border-line bg-background px-5 py-2 text-sm font-semibold text-ink"
             >
               Stop
             </button>
@@ -222,7 +222,7 @@ export function KhutbahRecordingPanel({ noteId, className }: Props) {
       ) : null}
 
       {url ? (
-        <div className="mt-5 space-y-3 rounded-2xl border border-black/[0.06] bg-surface/90 p-4">
+        <div className="mt-5 space-y-3 rounded-2xl border border-line bg-surface/90 p-4">
           <audio
             ref={audioRef}
             src={url}
@@ -259,7 +259,7 @@ export function KhutbahRecordingPanel({ noteId, className }: Props) {
 
       {playing && blob ? (
         <div className="fixed inset-x-0 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-[45] px-4 max-w-lg mx-auto pointer-events-none">
-          <div className="pointer-events-auto rounded-2xl border border-white/55 bg-surface/95 px-4 py-2 text-xs text-muted shadow-elev-2 backdrop-blur-md flex items-center justify-between gap-2">
+          <div className="pointer-events-auto rounded-2xl border border-line bg-surface/95 px-4 py-2 text-xs text-muted shadow-elev-2 backdrop-blur-md flex items-center justify-between gap-2">
             <span className="font-semibold text-ink truncate">Listening back…</span>
             <WaveformPlaceholder active reduceMotion={!!reduceMotion} className="scale-75 origin-right" />
           </div>

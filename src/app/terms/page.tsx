@@ -19,11 +19,11 @@ export default function TermsOfServicePage() {
 
   return (
     <PublicArticleLayout narrow>
-      <header className="border-b border-black/[0.06] pb-8">
-        <p className="text-[0.65rem] font-bold uppercase tracking-[0.2em] text-accent">
+      <header className="border-b border-line pb-8">
+        <p className="text-xs font-semibold text-goldText">
           Legal
         </p>
-        <h1 className="mt-3 font-display text-3xl font-semibold tracking-tight text-ink sm:text-4xl">
+        <h1 className="mt-3 font-display text-3xl font-medium tracking-tight text-accent sm:text-4xl">
           Terms of service
         </h1>
         <p className="mt-3 text-sm text-muted">
@@ -33,7 +33,7 @@ export default function TermsOfServicePage() {
 
       <div className="mt-10 space-y-10 text-sm leading-relaxed text-ink/90">
         <section className="space-y-3">
-          <h2 className="font-display text-lg font-semibold text-ink">
+          <h2 className="font-display text-lg font-medium text-ink">
             Acceptance
           </h2>
           <p>
@@ -46,7 +46,7 @@ export default function TermsOfServicePage() {
         </section>
 
         <section className="space-y-3">
-          <h2 className="font-display text-lg font-semibold text-ink">
+          <h2 className="font-display text-lg font-medium text-ink">
             What DeenNotes is for
           </h2>
           <p>
@@ -58,7 +58,7 @@ export default function TermsOfServicePage() {
         </section>
 
         <section className="space-y-3">
-          <h2 className="font-display text-lg font-semibold text-ink">
+          <h2 className="font-display text-lg font-medium text-ink">
             AI outputs
           </h2>
           <p>
@@ -67,7 +67,7 @@ export default function TermsOfServicePage() {
         </section>
 
         <section className="space-y-3">
-          <h2 className="font-display text-lg font-semibold text-ink">
+          <h2 className="font-display text-lg font-medium text-ink">
             Accounts &amp; security
           </h2>
           <p>
@@ -76,7 +76,7 @@ export default function TermsOfServicePage() {
         </section>
 
         <section className="space-y-3">
-          <h2 className="font-display text-lg font-semibold text-ink">
+          <h2 className="font-display text-lg font-medium text-ink">
             Acceptable use
           </h2>
           <p>You agree not to:</p>
@@ -91,7 +91,7 @@ export default function TermsOfServicePage() {
         </section>
 
         <section className="space-y-3">
-          <h2 className="font-display text-lg font-semibold text-ink">
+          <h2 className="font-display text-lg font-medium text-ink">
             Enforcement &amp; termination
           </h2>
           <p>
@@ -100,7 +100,7 @@ export default function TermsOfServicePage() {
         </section>
 
         <section className="space-y-3">
-          <h2 className="font-display text-lg font-semibold text-ink">
+          <h2 className="font-display text-lg font-medium text-ink">
             Third-party services &amp; Qur&apos;an APIs
           </h2>
           <p>
@@ -114,7 +114,7 @@ export default function TermsOfServicePage() {
         </section>
 
         <section className="space-y-3">
-          <h2 className="font-display text-lg font-semibold text-ink">
+          <h2 className="font-display text-lg font-medium text-ink">
             Intellectual property
           </h2>
           <p>
@@ -123,7 +123,7 @@ export default function TermsOfServicePage() {
         </section>
 
         <section className="space-y-3">
-          <h2 className="font-display text-lg font-semibold text-ink">
+          <h2 className="font-display text-lg font-medium text-ink">
             Disclaimers
           </h2>
           <p>
@@ -132,7 +132,7 @@ export default function TermsOfServicePage() {
         </section>
 
         <section className="space-y-3">
-          <h2 className="font-display text-lg font-semibold text-ink">
+          <h2 className="font-display text-lg font-medium text-ink">
             Limitation of liability
           </h2>
           <p>
@@ -141,7 +141,7 @@ export default function TermsOfServicePage() {
         </section>
 
         <section className="space-y-3">
-          <h2 className="font-display text-lg font-semibold text-ink">
+          <h2 className="font-display text-lg font-medium text-ink">
             Changes
           </h2>
           <p>
@@ -150,7 +150,7 @@ export default function TermsOfServicePage() {
         </section>
 
         <section className="space-y-3">
-          <h2 className="font-display text-lg font-semibold text-ink">
+          <h2 className="font-display text-lg font-medium text-ink">
             Contact
           </h2>
           <p>

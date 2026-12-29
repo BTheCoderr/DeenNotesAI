@@ -100,10 +100,10 @@ export function PrayerCalendarScreen() {
   return (
     <div className="max-w-lg mx-auto space-y-8 pb-28">
       <header className="space-y-2">
-        <p className="text-[0.65rem] font-bold uppercase tracking-[0.2em] text-emerald-900/80">
+        <p className="text-xs font-semibold text-emerald-900/80">
           Calendar
         </p>
-        <h1 className="font-display text-[1.85rem] font-semibold text-ink leading-tight">
+        <h1 className="font-display text-[1.85rem] font-medium text-accent leading-tight">
           Hijri month
         </h1>
         <p className="text-sm text-muted leading-relaxed">
@@ -115,7 +115,7 @@ export function PrayerCalendarScreen() {
       <div className="flex flex-wrap items-center gap-2">
         <button
           type="button"
-          className="rounded-full border border-black/10 px-3 py-1.5 text-xs font-semibold text-ink hover:bg-stone-100"
+          className="rounded-full border border-line px-3 py-1.5 text-xs font-semibold text-ink hover:bg-stone-100"
           onClick={() => {
             if (hijriMonth <= 1) {
               setHijriYear((y) => y - 1);
@@ -127,7 +127,7 @@ export function PrayerCalendarScreen() {
         </button>
         <button
           type="button"
-          className="rounded-full border border-black/10 px-3 py-1.5 text-xs font-semibold text-ink hover:bg-stone-100"
+          className="rounded-full border border-line px-3 py-1.5 text-xs font-semibold text-ink hover:bg-stone-100"
           onClick={() => {
             if (hijriMonth >= 12) {
               setHijriYear((y) => y + 1);
@@ -153,9 +153,9 @@ export function PrayerCalendarScreen() {
         </p>
       ) : null}
 
-      <section className="rounded-[1.35rem] border border-black/[0.06] bg-[#F9F6F1]/90 p-5 shadow-sm">
+      <section className="rounded-[1.35rem] border border-line bg-[#FBF7EC]/90 p-5 shadow-sm">
         <div className="flex items-baseline justify-between gap-2">
-          <h2 className="font-display text-lg font-semibold text-emerald-950">
+          <h2 className="font-display text-lg font-medium text-emerald-950">
             {displayMonthName} · {hijriYear}{" "}
             <span className="text-sm font-normal text-muted">AH</span>
           </h2>
@@ -175,10 +175,10 @@ export function PrayerCalendarScreen() {
             {calendar.days.map((d, i) => (
               <li
                 key={`${d.gregorianReadable}-${i}`}
-                className="flex justify-between gap-3 rounded-xl border border-black/[0.05] bg-white/60 px-3 py-2.5 text-sm"
+                className="flex justify-between gap-3 rounded-xl border border-line bg-surface px-3 py-2.5 text-sm"
               >
                 <div>
-                  <p className="font-display font-semibold text-ink">{d.hijriLabel}</p>
+                  <p className="font-display font-medium text-ink">{d.hijriLabel}</p>
                   <p className="text-[0.7rem] text-muted mt-0.5">{d.gregorianReadable}</p>
                   {Array.isArray(d.hijriHolidays) && d.hijriHolidays.length ? (
                     <p className="text-[0.65rem] text-emerald-900/80 mt-1">
@@ -200,14 +200,14 @@ export function PrayerCalendarScreen() {
       </section>
 
       {scaffold.length ? (
-        <section className="rounded-[1.35rem] border border-black/[0.06] bg-white/70 p-5 space-y-3">
-          <h3 className="font-display text-base font-semibold text-ink">Guidance markers</h3>
+        <section className="rounded-[1.35rem] border border-line bg-surface p-5 space-y-3">
+          <h3 className="font-display text-base font-medium text-ink">Guidance markers</h3>
           <p className="text-xs text-muted leading-relaxed">
             Approximate scaffolding — affirm with your Imam and locality.
           </p>
           <ul className="space-y-2 text-sm text-muted">
             {scaffold.map((d) => (
-              <li key={d.key} className="border-b border-black/[0.04] pb-2 last:border-0">
+              <li key={d.key} className="border-b border-line pb-2 last:border-0">
                 <span className="font-medium text-ink">{d.labelEn}</span>
                 {d.note ? <span className="block text-xs mt-0.5">{d.note}</span> : null}
               </li>

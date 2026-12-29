@@ -49,7 +49,7 @@ export function SettingsForm({ email, displayName }: Props) {
     <div className="space-y-6">
       <form
         onSubmit={saveProfile}
-        className="rounded-2xl border border-black/5 bg-surface p-5 md:p-6 shadow-sm space-y-4"
+        className="rounded-2xl border border-line bg-surface p-5 md:p-6 shadow-sm space-y-4"
       >
         <div>
           <label className="block text-sm font-medium text-ink mb-1.5">
@@ -59,7 +59,7 @@ export function SettingsForm({ email, displayName }: Props) {
             type="email"
             value={email}
             disabled
-            className="w-full rounded-xl border border-black/10 bg-background/60 px-3 py-2.5 text-muted cursor-not-allowed"
+            className="w-full rounded-xl border border-line bg-background/60 px-3 py-2.5 text-muted cursor-not-allowed"
           />
         </div>
         <div>
@@ -70,7 +70,7 @@ export function SettingsForm({ email, displayName }: Props) {
             type="text"
             value={name}
             onChange={(e) => setName(e.target.value)}
-            className="w-full rounded-xl border border-black/10 bg-background px-3 py-2.5 text-ink outline-none focus:ring-2 focus:ring-accent/30"
+            className="w-full rounded-xl border border-line bg-background px-3 py-2.5 text-ink outline-none focus:ring-2 focus:ring-accent/30"
           />
         </div>
         {error ? (

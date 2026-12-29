@@ -36,7 +36,7 @@ export default async function QuranAuthCallbackPage({
       <p className="mb-6 text-center">
         <Link
           href="/"
-          className="text-xs font-semibold uppercase tracking-[0.14em] text-accent hover:underline"
+          className="text-xs font-semibold text-goldText hover:underline"
         >
           DeenNotes AI
         </Link>

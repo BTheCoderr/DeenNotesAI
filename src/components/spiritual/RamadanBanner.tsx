@@ -9,10 +9,10 @@ type Props = {
 export function RamadanBanner({ ramadanDay }: Props) {
   return (
     <section className="rounded-2xl border border-emerald-900/15 bg-emerald-950/[0.06] px-4 py-4">
-      <p className="text-[0.65rem] font-bold uppercase tracking-[0.2em] text-emerald-900/65">
+      <p className="text-xs font-semibold text-emerald-900/65">
         Ramadan
       </p>
-      <p className="font-display text-lg font-semibold text-emerald-950 mt-1 leading-snug">
+      <p className="font-display text-lg font-medium text-emerald-950 mt-1 leading-snug">
         Gentle days of fasting {ramadanDay != null ? `(day ${ramadanDay})` : ""}
       </p>
       <p className="text-xs text-muted mt-2 leading-relaxed">

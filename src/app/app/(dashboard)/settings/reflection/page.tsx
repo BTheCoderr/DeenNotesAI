@@ -14,13 +14,13 @@ export default function ReflectionPreferencesPage() {
         >
           ← Settings
         </Link>
-        <h1 className="font-display text-3xl font-semibold text-ink">Reflection preferences</h1>
+        <h1 className="font-display text-3xl font-medium text-accent">Reflection preferences</h1>
         <p className="text-muted text-sm mt-2 leading-relaxed">
           Tone, prompts, and language for AI-assisted reflection will live here — same contracts as mobile when
           you connect an account.
         </p>
       </div>
-      <div className="rounded-2xl border border-dashed border-black/15 bg-mint/20 px-5 py-12 text-center">
+      <div className="rounded-2xl border border-dashed border-line bg-mint/20 px-5 py-12 text-center">
         <p className="text-sm text-muted leading-relaxed">
           Placeholder: journaling style, reminder cadence, and optional dua prompts — coming soon without
           backend changes.

@@ -119,7 +119,7 @@ export function NewNoteForm({
             value={rawInput}
             onChange={(e) => setRawInput(e.target.value)}
             placeholder="Paste something you heard, read, or felt… Messy thoughts are okay."
-            className="w-full min-h-[11rem] resize-y rounded-xl border border-stone-200 bg-white px-4 py-3.5 text-base text-stone-800 outline-none leading-relaxed placeholder:text-stone-400 transition focus:border-emerald-400 focus:ring-2 focus:ring-emerald-100"
+            className="w-full min-h-[11rem] resize-y rounded-xl border border-line bg-surface px-4 py-3.5 text-base text-stone-800 outline-none leading-relaxed placeholder:text-stone-400 transition focus:border-emerald-400 focus:ring-2 focus:ring-emerald-100"
           />
           <div className="space-y-2">
             <NewNoteAyahSuggestion
@@ -148,7 +148,7 @@ export function NewNoteForm({
             id="note-type"
             value={noteType}
             onChange={(e) => setNoteType(e.target.value as NoteTypeEnum)}
-            className="w-full rounded-xl border border-stone-200 bg-white/90 px-3 py-2.5 text-sm text-stone-700 outline-none transition focus:border-emerald-400 focus:ring-2 focus:ring-emerald-100"
+            className="w-full rounded-xl border border-line bg-surface px-3 py-2.5 text-sm text-stone-700 outline-none transition focus:border-emerald-400 focus:ring-2 focus:ring-emerald-100"
           >
             {noteTypes.map((t) => (
               <option key={t} value={t}>
@@ -166,7 +166,7 @@ export function NewNoteForm({
                 key={ex.id}
                 type="button"
                 onClick={() => applyUseCase(ex)}
-                className="w-full rounded-xl border border-stone-200 bg-white px-4 py-3.5 text-left text-sm font-medium text-stone-800 shadow-sm transition active:scale-[0.99] hover:border-emerald-200 hover:bg-emerald-50/50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
+                className="w-full rounded-xl border border-line bg-surface px-4 py-3.5 text-left text-sm font-medium text-stone-800 shadow-sm transition active:scale-[0.99] hover:border-emerald-200 hover:bg-emerald-50/50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
               >
                 {ex.buttonLabel}
               </button>
@@ -185,7 +185,7 @@ export function NewNoteForm({
         </form>
       </section>
 
-      <div className="fixed bottom-0 left-0 right-0 z-40 border-t border-stone-200/80 bg-stone-50/95 backdrop-blur-md pt-3 shadow-[0_-4px_24px_-2px_rgba(0,0,0,0.06)]">
+      <div className="fixed bottom-0 left-0 right-0 z-40 border-t border-line bg-stone-50/95 backdrop-blur-md pt-3 shadow-[0_-4px_24px_-2px_rgba(0,0,0,0.06)]">
         <div className="max-w-md mx-auto px-4 pt-1 pb-[calc(1rem+env(safe-area-inset-bottom,0px))]">
           <button
             type="submit"

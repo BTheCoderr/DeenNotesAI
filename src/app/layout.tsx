@@ -1,28 +1,35 @@
 import type { Metadata, Viewport } from "next";
-import { Fraunces, Inter } from "next/font/google";
+import { Amiri_Quran, Inter, Newsreader } from "next/font/google";
 
 import { SafetyNotice } from "@/components/SafetyNotice";
-import { getSiteUrl } from "@/lib/site";
+import { APP_STORE_ID } from "@/lib/app-download";
+import { getSiteUrl, SITE_DESCRIPTION } from "@/lib/site";
 
 import "./globals.css";
 
 const inter = Inter({
   subsets: ["latin"],
-  variable: "--font-geist-sans",
+  variable: "--font-inter",
   display: "swap",
 });
 
-const fraunces = Fraunces({
+const newsreader = Newsreader({
   subsets: ["latin"],
-  variable: "--font-fraunces",
+  variable: "--font-newsreader",
   display: "swap",
+  axes: ["opsz"],
+});
+
+const amiriQuran = Amiri_Quran({
+  subsets: ["arabic"],
+  weight: "400",
+  variable: "--font-amiri-quran",
+  display: "swap",
+  preload: false,
 });
 
 export const viewport: Viewport = {
-  themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#127A63" },
-    { media: "(prefers-color-scheme: dark)", color: "#0F3D32" },
-  ],
+  themeColor: "#FBF7EC",
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
@@ -36,11 +43,21 @@ export const metadata: Metadata = {
     template: "%s · DeenNotes AI",
   },
   description:
-    "Turn khutbahs and Islamic lectures into structured notes, reminders, and reflection prompts.",
+    SITE_DESCRIPTION,
+  /** Safari on iPhone shows Apple's own "open in the App Store" banner. */
+  itunes: { appId: APP_STORE_ID },
+  openGraph: {
+    type: "website",
+    siteName: "DeenNotes AI",
+    title: "DeenNotes AI",
+    description: SITE_DESCRIPTION,
+    images: [{ url: "/og.png", width: 1200, height: 630, alt: "DeenNotes AI" }],
+  },
+  twitter: { card: "summary_large_image", images: ["/og.png"] },
   appleWebApp: {
     capable: true,
     title: "DeenNotes AI",
-    statusBarStyle: "black-translucent",
+    statusBarStyle: "default",
   },
   formatDetection: {
     telephone: false,
@@ -53,10 +70,10 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={`${inter.variable} ${fraunces.variable}`}>
+    <html lang="en" className={`${inter.variable} ${newsreader.variable} ${amiriQuran.variable}`}>
       <body className="font-sans min-h-dvh min-h-[100dvh] flex flex-col bg-background">
         <div className="flex-1">{children}</div>
-        <SafetyNotice className="border-t border-black/5 bg-surface" />
+        <SafetyNotice className="border-t border-line bg-surface" />
       </body>
     </html>
   );

@@ -37,24 +37,70 @@ const config: Config = {
         "ds-shimmer": "dsShimmer 1.85s ease-in-out infinite",
         "quran-glow": "quranGlow 8s ease-in-out infinite",
       },
+      /**
+       * Same values as the iPhone app: apps/mobile/src/theme/tokens.ts (`light`).
+       * Change them there first, then here.
+       */
       colors: {
-        background: "#F6F4F0",
-        surface: "#FDFCF9",
-        ink: "#1c1b18",
-        muted: "#5c5a54",
-        /** Brand tagline / soft labels — do not replace global `muted` for body copy */
-        stoneMuted: "#7A756C",
-        mint: "#CFE8E0",
-        stoneWarm: "#F6F4F0",
+        background: "#FBF7EC",
+        /** Search fields, segmented tracks, recessed panels */
+        recessed: "#F2EAD6",
+        surface: "#FFFCF4",
+        ink: "#14261F",
+        muted: "#5B6259",
+        line: "#E3D9C1",
+        /** Decoration only; it is too light for text */
+        gold: "#C9A45C",
+        goldText: "#77591A",
+        onAccent: "#F8F2E4",
+        stoneMuted: "#5B6259",
+        mint: "#E3EDDF",
+        stoneWarm: "#FBF7EC",
+        danger: "#9B2F22",
         accent: {
-          DEFAULT: "#127A63",
-          soft: "#CFE8E0",
-          hover: "#0f6b56",
+          DEFAULT: "#0B4634",
+          soft: "#E3EDDF",
+          hover: "#125642",
+        },
+        /** Older pages use these Tailwind names; they resolve to the app palette. */
+        emerald: {
+          50: "#F0F4EA",
+          100: "#E3EDDF",
+          200: "#C9D6C7",
+          300: "#8CC7AE",
+          400: "#70A08C",
+          500: "#406D5C",
+          600: "#0B4634",
+          700: "#125642",
+          800: "#0B4634",
+          900: "#125642",
+          950: "#0B4634",
+        },
+        amber: {
+          50: "#FAF3E0",
+          100: "#F2EAD6",
+          200: "#E3D9C1",
+          300: "#D6B570",
+          400: "#C9A45C",
+          500: "#C9A45C",
+          600: "#77591A",
+          700: "#77591A",
+          800: "#77591A",
+          900: "#77591A",
+          950: "#5E4512",
         },
       },
       fontFamily: {
-        sans: ["var(--font-geist-sans)", "system-ui", "sans-serif"],
-        display: ["var(--font-fraunces)", "Georgia", "serif"],
+        /** The app uses the phone's own font; Inter covers other devices. */
+        sans: [
+          "-apple-system",
+          "BlinkMacSystemFont",
+          "var(--font-inter)",
+          "system-ui",
+          "sans-serif",
+        ],
+        display: ["var(--font-newsreader)", "Georgia", "serif"],
+        arabic: ["var(--font-amiri-quran)", "serif"],
       },
       transitionDuration: {
         "ds-fast": "140ms",
@@ -66,16 +112,18 @@ const config: Config = {
       },
       backgroundImage: {
         "hero-mesh":
-          "radial-gradient(ellipse 110% 80% at 20% -10%, rgba(18,122,99,0.16), transparent 45%), radial-gradient(ellipse 90% 60% at 100% 0%, rgba(207,232,224,0.55), transparent 50%)",
+          "radial-gradient(ellipse 110% 80% at 20% -10%, rgba(11,70,52,0.08), transparent 45%), radial-gradient(ellipse 90% 60% at 100% 0%, rgba(227,237,223,0.55), transparent 50%)",
         "card-veil":
-          "linear-gradient(135deg, rgba(253,252,249,0.98) 0%, rgba(207,232,224,0.35) 100%)",
+          "linear-gradient(135deg, rgba(255,252,244,0.98) 0%, rgba(227,237,223,0.35) 100%)",
       },
+      /** The app separates with hairlines. Only things that float keep a shadow. */
       boxShadow: {
-        card: "0 1px 2px rgba(28, 27, 24, 0.06), 0 8px 24px rgba(28, 27, 24, 0.06)",
-        "elev-1": "0 1px 3px rgba(28,27,24,0.04), 0 4px 12px rgba(28,27,24,0.05)",
-        "elev-2": "0 2px 6px rgba(28,27,24,0.05), 0 12px 32px rgba(18,122,99,0.07)",
-        "elev-3": "0 8px 24px rgba(28,27,24,0.08), 0 20px 48px rgba(18,122,99,0.1)",
-        "elev-fab": "0 4px 16px rgba(18,122,99,0.28), 0 8px 28px rgba(28,27,24,0.12)",
+        sm: "none",
+        card: "none",
+        "elev-1": "none",
+        "elev-2": "none",
+        "elev-3": "0 16px 40px rgba(20,38,31,0.10)",
+        "elev-fab": "0 4px 14px rgba(20,38,31,0.18)",
       },
     },
   },

@@ -20,7 +20,7 @@ function RevelationChip({ revelationPlace }: { revelationPlace: string }) {
   return (
     <span
       className={cn(
-        "inline-flex items-center rounded-full px-2.5 py-0.5 text-[0.6rem] font-bold uppercase tracking-wider ring-1",
+        "inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1",
         isMakkah && "bg-mint/55 text-accent ring-accent/25",
         isMadinah && "bg-accent/10 text-accent ring-accent/22",
         !isMakkah && !isMadinah && "bg-black/[0.04] text-muted ring-black/[0.08]",
@@ -63,9 +63,9 @@ export function SurahListScreen() {
 
   return (
     <div className="space-y-6 pb-28">
-      <header className="relative overflow-hidden rounded-[1.75rem] border border-black/[0.07] bg-gradient-to-br from-mint/50 via-accent-soft/35 to-background px-[1.15rem] py-8 shadow-card">
+      <header className="relative overflow-hidden rounded-[1.75rem] border border-line bg-gradient-to-br from-mint/50 via-accent-soft/35 to-background px-[1.15rem] py-8 shadow-card">
         <div
-          className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,rgba(18,122,99,0.18),transparent_55%)] motion-reduce:opacity-70"
+          className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,rgba(11,70,52,0.18),transparent_55%)] motion-reduce:opacity-70"
           aria-hidden
         />
         <div
@@ -73,10 +73,10 @@ export function SurahListScreen() {
           aria-hidden
         />
         <div className="relative">
-          <p className="text-[0.65rem] font-bold uppercase tracking-[0.2em] text-accent">
+          <p className="text-xs font-semibold text-goldText">
             Al-Qurʼān al-Karīm
           </p>
-          <h1 className="font-display text-[1.75rem] sm:text-[2rem] font-semibold text-ink mt-3 leading-[1.15] tracking-tight">
+          <h1 className="font-display text-[1.75rem] sm:text-[2rem] font-medium text-accent mt-3 leading-[1.15] tracking-tight">
             A calm reader
           </h1>
           <p className="text-sm text-muted mt-3 max-w-prose leading-relaxed">
@@ -97,7 +97,7 @@ export function SurahListScreen() {
             value={q}
             onChange={(e) => setQ(e.target.value)}
             placeholder="Find by surah number or English name…"
-            className="mt-6 w-full rounded-2xl border border-black/[0.1] bg-surface/95 px-4 py-3.5 text-[0.9375rem] text-ink shadow-inner outline-none transition-shadow focus:border-accent/35 focus:ring-2 focus:ring-accent/20"
+            className="mt-6 w-full rounded-2xl border border-line bg-surface/95 px-4 py-3.5 text-[0.9375rem] text-ink shadow-inner outline-none transition-shadow focus:border-accent/35 focus:ring-2 focus:ring-accent/20"
           />
         </div>
       </header>
@@ -128,27 +128,27 @@ export function SurahListScreen() {
               <Link
                 href={`/app/quran/${c.id}`}
                 className={cn(
-                  "group flex flex-col rounded-[1.35rem] border border-black/[0.06] bg-surface px-4 py-4 shadow-sm",
-                  "transition-all duration-300 hover:border-accent/28 hover:shadow-[0_14px_40px_rgba(28,27,24,0.07)] motion-safe:hover:-translate-y-[3px]",
+                  "group flex flex-col rounded-[1.35rem] border border-line bg-surface px-4 py-4 shadow-sm",
+                  "transition-all duration-300 hover:border-accent/28 hover:shadow-[0_14px_40px_rgba(20,38,31,0.07)] motion-safe:hover:-translate-y-[3px]",
                 )}
               >
                 <div className="flex gap-4">
                   <div className="flex h-14 w-14 shrink-0 flex-col items-center justify-center rounded-2xl bg-gradient-to-br from-mint/60 to-accent-soft/50 shadow-inner">
-                    <span className="text-[0.6rem] font-bold uppercase tracking-wider text-accent/75">
+                    <span className="text-xs font-semibold text-goldText">
                       Surah
                     </span>
-                    <span className="font-display text-lg font-semibold tabular-nums text-accent leading-none mt-1">
+                    <span className="font-display text-lg font-medium tabular-nums text-accent leading-none mt-1">
                       {c.id}
                     </span>
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
-                        <p className="font-display text-[1.05rem] font-semibold text-ink truncate group-hover:text-accent transition-colors">
+                        <p className="font-display text-[1.05rem] font-medium text-ink truncate group-hover:text-accent transition-colors">
                           {c.nameSimple}
                         </p>
                         <p
-                          className="text-xl text-ink/90 leading-snug mt-1 truncate"
+                          className="mt-1 truncate font-arabic text-xl leading-loose text-accent"
                           dir="rtl"
                           lang="ar"
                           translate="no"
@@ -158,7 +158,7 @@ export function SurahListScreen() {
                       </div>
                       <RevelationChip revelationPlace={c.revelationPlace} />
                     </div>
-                    <p className="mt-3 text-[0.7rem] font-medium uppercase tracking-wide text-muted">
+                    <p className="mt-3 text-xs font-medium text-muted">
                       {c.versesCount} ayāt
                       {c.translatedName ? ` · ${c.translatedName}` : ""}
                     </p>
@@ -171,7 +171,7 @@ export function SurahListScreen() {
       )}
 
       <nav
-        className="flex gap-6 px-1 text-xs font-semibold text-accent uppercase tracking-wide"
+        className="flex gap-6 px-1 text-xs font-semibold text-goldText "
         aria-label="Coming soon"
       >
         <Link href="/app/quran/search" className="hover:underline opacity-85">
@@ -182,7 +182,7 @@ export function SurahListScreen() {
         </Link>
       </nav>
 
-      <p className="text-[0.68rem] text-muted leading-relaxed px-1 pb-6 border-t border-black/[0.04] pt-6">
+      <p className="text-[0.68rem] text-muted leading-relaxed px-1 pb-6 border-t border-line pt-6">
         {QURAN_REFLECTION_FOOTER}
       </p>
     </div>

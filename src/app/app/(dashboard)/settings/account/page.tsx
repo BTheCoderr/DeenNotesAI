@@ -32,7 +32,7 @@ export default async function AccountSettingsPage() {
         >
           ← Settings
         </Link>
-        <h1 className="font-display text-3xl font-semibold text-ink">Account</h1>
+        <h1 className="font-display text-3xl font-medium text-accent">Account</h1>
         <p className="text-muted mt-2 text-sm leading-relaxed">{APP_DISCLAIMER}</p>
       </div>
       <SettingsForm

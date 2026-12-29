@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-import { DeenNotesCompactLogo } from "@/components/brand/DeenNotesCompactLogo";
+import { DeenNotesLogo } from "@/components/brand/DeenNotesLogo";
 
 export default function ReflectionLayout({
   children,
@@ -17,12 +17,12 @@ export default function ReflectionLayout({
               aria-label="DeenNotes — App home"
               className="rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
             >
-              <DeenNotesCompactLogo size="md" />
+              <DeenNotesLogo size="sm" />
             </Link>
           </div>
         </div>
       </header>
-      <div className="min-h-dvh bg-gradient-to-b from-[#F9F6F1] via-[#fcfbf7] to-[#efede8] pb-24">
+      <div className="min-h-dvh bg-gradient-to-b from-[#FBF7EC] via-[#FBF7EC] to-[#F2EAD6] pb-24">
         {children}
       </div>
     </>

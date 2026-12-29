@@ -43,7 +43,7 @@ export function InviteFriendRow() {
       <button
         type="button"
         onClick={() => void onInvite()}
-        className="flex w-full items-center justify-between gap-4 rounded-2xl border border-black/[0.06] bg-surface px-4 py-3.5 text-left shadow-sm transition hover:border-accent/25"
+        className="flex w-full items-center justify-between gap-4 rounded-2xl border border-line bg-surface px-4 py-3.5 text-left shadow-sm transition hover:border-accent/25"
       >
         <span className="font-semibold text-ink">{label}</span>
         <span className="text-accent text-xs font-semibold shrink-0">Share link</span>

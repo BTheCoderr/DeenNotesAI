@@ -7,9 +7,9 @@ import { cn } from "@/lib/utils";
 
 const elevations = {
   none: "",
-  sm: "shadow-sm border-black/[0.05]",
-  md: "shadow-elev-2 border-black/[0.06]",
-  lg: "shadow-elev-3 border-black/[0.07]",
+  sm: "shadow-sm border-line",
+  md: "shadow-elev-2 border-line",
+  lg: "shadow-elev-3 border-line",
 };
 
 type Props = {

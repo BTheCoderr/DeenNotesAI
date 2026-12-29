@@ -49,19 +49,19 @@ export function ContactForm({ supportEmail }: Props) {
 
       <div className="grid gap-4 sm:grid-cols-2">
         <label className="block space-y-1.5">
-          <span className="text-[0.7rem] font-bold uppercase tracking-wider text-muted">
+          <span className="text-xs font-semibold text-muted">
             Name <span className="font-normal text-muted/70">(optional)</span>
           </span>
           <input
             value={name}
             onChange={(e) => setName(e.target.value)}
-            className="w-full rounded-xl border border-black/[0.08] bg-background px-4 py-3 text-sm text-ink outline-none ring-accent/25 focus:ring-2"
+            className="w-full rounded-xl border border-line bg-background px-4 py-3 text-sm text-ink outline-none ring-accent/25 focus:ring-2"
             placeholder="Your name"
             autoComplete="name"
           />
         </label>
         <label className="block space-y-1.5">
-          <span className="text-[0.7rem] font-bold uppercase tracking-wider text-muted">
+          <span className="text-xs font-semibold text-muted">
             Email
           </span>
           <input
@@ -69,7 +69,7 @@ export function ContactForm({ supportEmail }: Props) {
             required
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            className="w-full rounded-xl border border-black/[0.08] bg-background px-4 py-3 text-sm text-ink outline-none ring-accent/25 focus:ring-2"
+            className="w-full rounded-xl border border-line bg-background px-4 py-3 text-sm text-ink outline-none ring-accent/25 focus:ring-2"
             placeholder="you@example.com"
             autoComplete="email"
           />
@@ -77,7 +77,7 @@ export function ContactForm({ supportEmail }: Props) {
       </div>
 
       <label className="block space-y-1.5">
-        <span className="text-[0.7rem] font-bold uppercase tracking-wider text-muted">
+        <span className="text-xs font-semibold text-muted">
           Message
         </span>
         <textarea
@@ -85,7 +85,7 @@ export function ContactForm({ supportEmail }: Props) {
           value={message}
           onChange={(e) => setMessage(e.target.value)}
           rows={5}
-          className="w-full resize-y rounded-xl border border-black/[0.08] bg-background px-4 py-3 text-sm text-ink outline-none ring-accent/25 focus:ring-2"
+          className="w-full resize-y rounded-xl border border-line bg-background px-4 py-3 text-sm text-ink outline-none ring-accent/25 focus:ring-2"
           placeholder="Feedback, partnerships, Quran API questions…"
         />
       </label>

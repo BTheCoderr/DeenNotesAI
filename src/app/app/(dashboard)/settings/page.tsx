@@ -16,7 +16,7 @@ function RowLink({
   external?: boolean;
 }) {
   const className =
-    "flex items-center justify-between gap-4 rounded-2xl border border-black/[0.06] bg-surface px-4 py-3.5 shadow-sm transition hover:border-accent/25 active:scale-[0.995]";
+    "flex items-center justify-between gap-4 rounded-2xl border border-line bg-surface px-4 py-3.5 shadow-sm transition hover:border-accent/25 active:scale-[0.995]";
 
   if (external) {
     return (
@@ -57,7 +57,7 @@ export default function SettingsHubPage() {
         >
           ← Today
         </Link>
-        <h1 className="font-display text-3xl font-semibold text-ink">Settings</h1>
+        <h1 className="font-display text-3xl font-medium text-accent">Settings</h1>
         <p className="text-muted text-sm mt-2 leading-relaxed">
           Preferences live here — the bottom bar stays simple: Reflect, Today, New, Quran, Prayer.
         </p>
@@ -97,7 +97,7 @@ export default function SettingsHubPage() {
         />
         <a
           href={betaFeedbackMailto()}
-          className="flex items-center justify-between gap-4 rounded-2xl border border-black/[0.06] bg-surface px-4 py-3.5 shadow-sm transition hover:border-accent/25"
+          className="flex items-center justify-between gap-4 rounded-2xl border border-line bg-surface px-4 py-3.5 shadow-sm transition hover:border-accent/25"
         >
           <span className="font-semibold text-ink">Feedback</span>
           <span className="text-accent font-semibold text-sm shrink-0">Email</span>
@@ -107,7 +107,7 @@ export default function SettingsHubPage() {
         <RowLink href="/terms" title="Terms of use" subtitle="Using DeenNotes" external />
       </div>
 
-      <section className="rounded-2xl border border-black/8 bg-background p-4 text-xs text-muted leading-relaxed">
+      <section className="rounded-2xl border border-line bg-background p-4 text-xs text-muted leading-relaxed">
         {APP_DISCLAIMER}
       </section>
 

@@ -37,7 +37,7 @@ export function MobileAppNav() {
 
   return (
     <nav
-      className="fixed bottom-0 inset-x-0 z-40 border-t border-black/5 bg-surface/95 backdrop-blur-md supports-[backdrop-filter]:bg-surface/80 md:hidden pb-[max(0.875rem,calc(env(safe-area-inset-bottom)+1px))] pt-2"
+      className="fixed bottom-0 inset-x-0 z-40 border-t border-line bg-surface/95 backdrop-blur-md supports-[backdrop-filter]:bg-surface/80 md:hidden pb-[max(0.875rem,calc(env(safe-area-inset-bottom)+1px))] pt-2"
       aria-label="Primary"
     >
       <ul className="flex items-end justify-between gap-1 px-2 max-w-lg mx-auto pt-1">

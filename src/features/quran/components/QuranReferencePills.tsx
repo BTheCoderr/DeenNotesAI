@@ -30,12 +30,12 @@ export function QuranReferencePills({
   return (
     <section
       className={cn(
-        "rounded-[1.35rem] border border-accent/18 bg-gradient-to-br from-mint/35 via-surface to-accent-soft/25 px-4 py-4 shadow-[0_8px_28px_rgba(18,122,99,0.08)]",
+        "rounded-[1.35rem] border border-accent/18 bg-gradient-to-br from-mint/35 via-surface to-accent-soft/25 px-4 py-4 shadow-[0_8px_28px_rgba(11,70,52,0.08)]",
         className,
       )}
       aria-label="Quran references in this note"
     >
-      <p className="text-[0.65rem] font-bold uppercase tracking-[0.16em] text-accent">
+      <p className="text-xs font-semibold text-goldText">
         Qurʼan references
       </p>
       <p className="text-[0.65rem] text-muted mt-1.5 leading-snug">{hint}</p>

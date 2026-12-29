@@ -56,7 +56,7 @@ export function QuranReciterSettingsScreen() {
         <Link href="/app/quran" className="text-xs font-bold text-accent hover:underline">
           ← Back to Quran
         </Link>
-        <h2 className="font-display text-[1.65rem] font-semibold text-ink">Reciter</h2>
+        <h2 className="font-display text-[1.65rem] font-medium text-ink">Reciter</h2>
         <p className="text-sm text-muted leading-relaxed">
           Default recitation from Quran Foundation CDN when you press Listen. Change anytime before
           playing an ayah in the reader.
@@ -86,11 +86,11 @@ export function QuranReciterSettingsScreen() {
                   "w-full rounded-2xl border px-4 py-4 text-left transition",
                   picked
                     ? "border-emerald-900/35 bg-emerald-950/[0.05]"
-                    : "border-black/[0.06] bg-white/90 hover:border-emerald-900/18",
+                    : "border-line bg-surface hover:border-emerald-900/18",
                   !idStr && "opacity-60 cursor-not-allowed",
                 )}
               >
-                <p className="font-display text-[0.95rem] font-semibold text-ink">
+                <p className="font-display text-[0.95rem] font-medium text-ink">
                   {r.reciterName ?? "Recitation"}
                   {r.style ? (
                     <span className="text-muted font-normal"> · {r.style}</span>
@@ -100,7 +100,7 @@ export function QuranReciterSettingsScreen() {
                   <p className="text-[0.8rem] text-muted mt-1">{r.translatedName}</p>
                 ) : null}
                 {idStr ? (
-                  <p className="text-[0.65rem] text-muted mt-2 font-mono uppercase tracking-wide">
+                  <p className="text-xs text-muted mt-2 font-mono ">
                     resource #{idStr}
                   </p>
                 ) : null}

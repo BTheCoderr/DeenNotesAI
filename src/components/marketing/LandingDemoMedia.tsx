@@ -52,7 +52,7 @@ function EmbedFrame({
   title: string;
 }) {
   return (
-    <div className="relative aspect-video w-full overflow-hidden rounded-2xl border border-black/[0.08] bg-ink/[0.04] shadow-card">
+    <div className="relative aspect-video w-full overflow-hidden rounded-2xl border border-line bg-ink/[0.04] shadow-card">
       <iframe
         title={title}
         src={embedSrc}
@@ -88,7 +88,7 @@ export function LandingDemoMedia(props: {
         body = <EmbedFrame embedSrc={vm} title={title} />;
       } else if (/\.mp4(?:\?|$)/i.test(lowerPath)) {
         body = (
-          <div className="relative aspect-video w-full overflow-hidden rounded-2xl border border-black/[0.08] bg-ink/[0.04] shadow-card">
+          <div className="relative aspect-video w-full overflow-hidden rounded-2xl border border-line bg-ink/[0.04] shadow-card">
             <video
               className="absolute inset-0 h-full w-full object-contain md:object-cover bg-black"
               controls

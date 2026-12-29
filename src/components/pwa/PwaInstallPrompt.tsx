@@ -78,7 +78,7 @@ export function PwaInstallPrompt() {
 
   return (
     <aside className="mb-6 rounded-[1.35rem] border border-accent/22 bg-accent-soft/30 px-5 py-4 text-sm text-ink">
-      <p className="font-display font-semibold text-emerald-950">Keep DeenNotes close</p>
+      <p className="font-display font-medium text-emerald-950">Keep DeenNotes close</p>
       {event ? (
         <p className="text-muted mt-2 leading-relaxed">
           Add this quiet companion to your home screen — familiar routes wherever the browser allows.
@@ -103,7 +103,7 @@ export function PwaInstallPrompt() {
         <button
           type="button"
           onClick={dismiss}
-          className="rounded-full border border-black/15 px-4 py-2.5 text-xs font-semibold text-muted hover:text-ink"
+          className="rounded-full border border-line px-4 py-2.5 text-xs font-semibold text-muted hover:text-ink"
         >
           Maybe later
         </button>

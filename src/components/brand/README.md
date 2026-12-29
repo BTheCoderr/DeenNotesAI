@@ -1,10 +1,10 @@
 # DeenNotes brand components
 
-This folder separates the DeenNotes AI logo system:
+The logo is the Mihrab Bookmark: a gold prayer niche around a folded emerald page.
 
-- Primary wordmark: main brand
-- Compact wordmark: mobile top bars
-- Light DN icon: app icon and favicon
-- Dark DN icon: splash and social
-- Secondary note mark: empty states and share cards
-- Tagline lockup: landing page only
+- `DeenNotesLogo`: mark and name. Page headers and sign-in.
+- `DeenNotesMark`: mark alone. Empty states, share cards, dividers.
+- `DeenNotesWordmark`: name as live text, for cards exported as pictures.
+
+Colours and type come from `tailwind.config.ts`, which mirrors
+`apps/mobile/src/theme/tokens.ts`. Artwork files are in `public/brand`.
