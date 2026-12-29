@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { authMessage } from "./auth-messages";
+import { alreadyHasAccount, authMessage } from "./auth-messages";
 
 describe("authMessage", () => {
   it("never shows the raw server text", () => {
@@ -15,5 +15,17 @@ describe("authMessage", () => {
 
   it("points an existing account to sign-in", () => {
     expect(authMessage({ code: "user_already_exists", status: 422 })).toMatch(/Sign in instead/);
+  });
+});
+
+describe("alreadyHasAccount", () => {
+  it("spots the empty identities list Supabase sends for a used email", () => {
+    expect(alreadyHasAccount({ identities: [] })).toBe(true);
+  });
+
+  it("does not flag a new account or a missing list", () => {
+    expect(alreadyHasAccount({ identities: [{ id: "1" }] })).toBe(false);
+    expect(alreadyHasAccount({})).toBe(false);
+    expect(alreadyHasAccount(null)).toBe(false);
   });
 });

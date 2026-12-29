@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 
 import { authLink, FormError, PasswordField, SubmitButton, TextField } from "@/components/form-fields";
-import { authMessage } from "@/lib/auth-messages";
+import { alreadyHasAccount, authMessage } from "@/lib/auth-messages";
 import { safeAppPath } from "@/lib/safe-app-path";
 import { createClient } from "@/lib/supabase/client";
 
@@ -16,12 +16,14 @@ export function SignupForm() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [taken, setTaken] = useState(false);
   const [sentTo, setSentTo] = useState<string | null>(null);
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     setLoading(true);
     setError(null);
+    setTaken(false);
     const address = email.trim();
     try {
       const { data, error: refused } = await createClient().auth.signUp({
@@ -29,11 +31,19 @@ export function SignupForm() {
         password,
         options: { emailRedirectTo: `${window.location.origin}/auth/callback` },
       });
+      if (refused?.code === "user_already_exists" || refused?.code === "email_exists") {
+        setTaken(true);
+        return;
+      }
       if (refused) {
         setError(authMessage(refused));
         return;
       }
       if (!data.session) {
+        if (alreadyHasAccount(data.user)) {
+          setTaken(true);
+          return;
+        }
         setSentTo(address);
         return;
       }
@@ -68,6 +78,19 @@ export function SignupForm() {
         onChange={setPassword}
       />
       {error ? <FormError>{error}</FormError> : null}
+      {taken ? (
+        <FormError>
+          There is already an account with this email.{" "}
+          <Link href={`/login?next=${encodeURIComponent(next)}`} className={authLink}>
+            Sign in
+          </Link>{" "}
+          or{" "}
+          <Link href="/forgot-password" className={authLink}>
+            reset your password
+          </Link>
+          .
+        </FormError>
+      ) : null}
       <SubmitButton busy={loading}>
         {loading ? "Creating your account…" : "Create free account"}
       </SubmitButton>
@@ -124,13 +147,6 @@ function CheckEmail({ email, onChange }: { email: string; onChange: () => void }
         <p className="leading-relaxed text-ink">
           Open the link we sent to <strong className="break-words font-semibold">{email}</strong> to
           finish. If it isn’t there in a few minutes, look in your spam folder.
-        </p>
-        <p className="text-sm leading-relaxed text-muted">
-          Already had an account with this email? No new link is sent.{" "}
-          <Link href="/login" className={authLink}>
-            Sign in
-          </Link>{" "}
-          instead.
         </p>
       </div>
       {error ? <FormError>{error}</FormError> : null}
