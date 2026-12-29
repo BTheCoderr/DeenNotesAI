@@ -71,7 +71,7 @@ function ListSection({
   if (!items.length) return null;
   return (
     <div className="mt-8">
-      <h3 className="font-display text-[0.92rem] font-semibold tracking-wide uppercase text-accent/95">
+      <h3 className="font-display text-xs font-medium text-goldText">
         {title}
       </h3>
       <ul className="mt-4 space-y-3 text-[1.02rem] sm:text-[1.06rem] text-ink/90 leading-relaxed">
@@ -205,7 +205,6 @@ export function NoteDetailScreen({ note }: { note: NoteDetailPayload }) {
   return (
     <>
       <article className="relative isolate pb-[calc(9.75rem+env(safe-area-inset-bottom))] md:pb-36">
-        <div className="pointer-events-none absolute -inset-x-16 top-[-4rem] h-48 bg-[radial-gradient(ellipse_at_50%_-20%,rgba(18,122,99,0.12),transparent_65%)]" />
 
         <div className="relative flex items-start justify-between gap-3">
           <Link
@@ -221,28 +220,25 @@ export function NoteDetailScreen({ note }: { note: NoteDetailPayload }) {
           layout
           transition={dsTransition(!!reduceMotion, "sm")}
         >
-          <span className="inline-flex rounded-full border border-accent/28 bg-gradient-to-r from-mint/45 to-mint/20 px-3 py-1 text-[0.7rem] font-bold uppercase tracking-wider text-accent shadow-elev-1">
+          <span className="inline-flex rounded-full border border-accent/28 bg-gradient-to-r from-mint/45 to-mint/20 px-3 py-1 text-xs font-semibold text-goldText shadow-elev-1">
             {labelForNoteType(note.note_type)}
           </span>
           <motion.h1
             layout="position"
-            className="font-display text-[2.05rem] sm:text-[2.45rem] font-semibold text-ink mt-4 leading-[1.12] tracking-tight"
+            className="font-display text-[2.05rem] sm:text-[2.45rem] font-medium text-ink mt-4 leading-[1.12] tracking-tight"
           >
             {note.title}
           </motion.h1>
-          <div className="mt-5 flex flex-wrap items-center gap-2 text-[0.7rem] uppercase tracking-[0.14em] text-muted">
+          <div className="mt-5 flex flex-wrap items-center gap-2 text-xs text-muted">
             <time
               dateTime={note.created_at}
-              className="rounded-full border border-black/[0.07] bg-background/90 px-3 py-1.5 font-semibold tabular-nums"
+              className="rounded-full border border-line bg-background/90 px-3 py-1.5 font-semibold tabular-nums"
             >
               {new Date(note.created_at).toLocaleString(undefined, {
                 dateStyle: "long",
                 timeStyle: "short",
               })}
             </time>
-            <span className="rounded-full border border-accent/15 bg-accent/6 px-3 py-1.5 text-accent font-bold">
-              Gentle archive
-            </span>
           </div>
 
           {mergedQuranRefs.length ? (
@@ -273,12 +269,12 @@ export function NoteDetailScreen({ note }: { note: NoteDetailPayload }) {
           </div>
         ) : null}
 
-        <section className="mt-8 rounded-[1.35rem] border border-black/[0.06] bg-surface/92 p-5 sm:p-6 space-y-4 shadow-elev-1">
+        <section className="mt-8 rounded-[1.35rem] border border-line bg-surface/92 p-5 sm:p-6 space-y-4 shadow-elev-1">
           <header>
-            <p className="text-[0.62rem] font-bold uppercase tracking-[0.2em] text-accent">
+            <p className="text-xs font-semibold text-goldText">
               Living margin (this device)
             </p>
-            <h2 className="font-display text-lg font-semibold text-ink mt-1">
+            <h2 className="font-display text-lg font-medium text-ink mt-1">
               Pinned takeaway &amp; reflections
             </h2>
           </header>
@@ -296,7 +292,7 @@ export function NoteDetailScreen({ note }: { note: NoteDetailPayload }) {
                 });
               }}
               placeholder="One line you want to see first when you reopen this note…"
-              className="mt-1.5 w-full rounded-2xl border border-black/[0.08] bg-background px-4 py-3 text-sm leading-relaxed text-ink"
+              className="mt-1.5 w-full rounded-2xl border border-line bg-background px-4 py-3 text-sm leading-relaxed text-ink"
             />
           </label>
           <label className="block text-xs font-semibold text-muted">
@@ -313,7 +309,7 @@ export function NoteDetailScreen({ note }: { note: NoteDetailPayload }) {
                 });
               }}
               placeholder="Bleed journaling here — softness over polish."
-              className="mt-1.5 w-full rounded-2xl border border-black/[0.08] bg-background px-4 py-3 text-[0.98rem] leading-[1.7] text-ink"
+              className="mt-1.5 w-full rounded-2xl border border-line bg-background px-4 py-3 text-[0.98rem] leading-[1.7] text-ink"
             />
           </label>
           <div className="space-y-2">
@@ -366,7 +362,7 @@ export function NoteDetailScreen({ note }: { note: NoteDetailPayload }) {
               {enrichment.attachments.map((a, idx) => (
                 <li
                   key={`${a.label}-${idx}`}
-                  className="rounded-2xl border border-black/[0.06] overflow-hidden bg-mint/20"
+                  className="rounded-2xl border border-line overflow-hidden bg-mint/20"
                 >
                   {a.dataUrl ? (
                     // eslint-disable-next-line @next/next/no-img-element -- local data URLs from user uploads
@@ -378,7 +374,7 @@ export function NoteDetailScreen({ note }: { note: NoteDetailPayload }) {
                   ) : (
                     <div className="p-4 text-sm font-medium">{a.label}</div>
                   )}
-                  <div className="px-3 py-2 flex justify-between text-[0.65rem] uppercase tracking-wide font-bold text-muted">
+                  <div className="px-3 py-2 flex justify-between text-xs font-semibold text-muted">
                     <span>{a.kind.replace("_", " ")}</span>
                     <button
                       type="button"
@@ -402,7 +398,7 @@ export function NoteDetailScreen({ note }: { note: NoteDetailPayload }) {
         </section>
 
         <section className="mt-8 rounded-[1.35rem] border border-accent/15 bg-accent-soft/20 px-5 py-5 sm:px-6">
-          <p className="text-[0.62rem] font-bold uppercase tracking-[0.18em] text-accent">
+          <p className="text-xs font-semibold text-goldText">
             Listening · Mushaf continuity
           </p>
           <p className="mt-2 text-sm text-muted leading-relaxed">
@@ -416,7 +412,7 @@ export function NoteDetailScreen({ note }: { note: NoteDetailPayload }) {
               Ambient Mushaf pacing
             </Link>
             {qeListenKey ? (
-              <span className="inline-flex rounded-full border border-black/12 bg-background px-4 py-2 text-xs font-semibold text-muted">
+              <span className="inline-flex rounded-full border border-line bg-background px-4 py-2 text-xs font-semibold text-muted">
                 Translation listens follow{" "}
                 <span className="ml-1 font-mono text-ink">{qeListenKey}</span>
               </span>
@@ -438,7 +434,7 @@ export function NoteDetailScreen({ note }: { note: NoteDetailPayload }) {
             className="relative mt-7 overflow-hidden rounded-[1.4rem] border border-accent/25 bg-gradient-to-br from-accent-soft/55 via-mint/35 to-surface p-[1px] shadow-elev-2"
           >
             <div className="rounded-[1.35rem] bg-surface/90 px-6 py-5 backdrop-blur-sm">
-              <p className="text-[0.65rem] font-bold uppercase tracking-[0.2em] text-accent">
+              <p className="text-xs font-semibold text-goldText">
                 Main reminder
               </p>
               <p className="mt-3 text-[1.35rem] sm:text-[1.52rem] font-display font-medium text-ink leading-snug tracking-tight">
@@ -466,7 +462,7 @@ export function NoteDetailScreen({ note }: { note: NoteDetailPayload }) {
                   {tab === key ? (
                     <motion.span
                       layoutId="note-detail-tab-fill"
-                      className="absolute inset-0 -z-10 rounded-full bg-gradient-to-br from-accent via-accent to-[#0f5c4a]"
+                      className="absolute inset-0 -z-10 rounded-full bg-gradient-to-br from-accent via-accent to-[#125642]"
                       transition={{
                         type: "spring",
                         stiffness: 420,
@@ -499,7 +495,7 @@ export function NoteDetailScreen({ note }: { note: NoteDetailPayload }) {
               >
                 {tab === "summary" ? (
                   <div>
-                    <h2 className="font-display text-2xl sm:text-[1.55rem] font-semibold text-ink tracking-tight">
+                    <h2 className="font-display text-2xl sm:text-[1.55rem] font-medium text-ink tracking-tight">
                       Narrative arc
                     </h2>
                     <p className="mt-5 text-[1.08rem] sm:text-[1.12rem] text-ink/[0.93] leading-[1.82] whitespace-pre-wrap">
@@ -511,7 +507,7 @@ export function NoteDetailScreen({ note }: { note: NoteDetailPayload }) {
 
                 {tab === "actions" ? (
                   <div>
-                    <h2 className="font-display text-2xl font-semibold text-ink">
+                    <h2 className="font-display text-2xl font-medium text-ink">
                       Grounded movement
                     </h2>
                     {note.action_steps.length ? (
@@ -533,7 +529,7 @@ export function NoteDetailScreen({ note }: { note: NoteDetailPayload }) {
 
                 {tab === "dua" ? (
                   <div>
-                    <h2 className="font-display text-2xl font-semibold text-ink">
+                    <h2 className="font-display text-2xl font-medium text-ink">
                       Dua whispers
                     </h2>
                     {note.dua_prompts.length ? (
@@ -553,7 +549,7 @@ export function NoteDetailScreen({ note }: { note: NoteDetailPayload }) {
 
                 {tab === "reflection" ? (
                   <div>
-                    <h2 className="font-display text-2xl font-semibold text-ink">
+                    <h2 className="font-display text-2xl font-medium text-ink">
                       Heart questions
                     </h2>
                     {note.reflection_questions.length ? (
@@ -573,7 +569,7 @@ export function NoteDetailScreen({ note }: { note: NoteDetailPayload }) {
 
                 {tab === "share" ? (
                   <div>
-                    <h2 className="font-display text-2xl font-semibold text-ink">
+                    <h2 className="font-display text-2xl font-medium text-ink">
                       Shareable calm
                     </h2>
                     {trimmedShare ? (
@@ -585,7 +581,7 @@ export function NoteDetailScreen({ note }: { note: NoteDetailPayload }) {
                         <ShareCard
                           shareCardText={note.share_card_text}
                           noteId={note.id}
-                          className="mt-0 shadow-elev-3 border border-white/40"
+                          className="mt-0 shadow-elev-3 border border-line"
                         />
                       </motion.div>
                     ) : (
@@ -600,14 +596,14 @@ export function NoteDetailScreen({ note }: { note: NoteDetailPayload }) {
           </div>
         </PremiumCard>
 
-        <div className="mt-7 rounded-[1.25rem] border border-black/[0.06] bg-background/90 overflow-hidden">
+        <div className="mt-7 rounded-[1.25rem] border border-line bg-background/90 overflow-hidden">
           <button
             type="button"
             onClick={() => setDiscExpanded((v) => !v)}
             className="flex w-full items-center justify-between gap-3 px-5 py-4 text-left"
             aria-expanded={discExpanded}
           >
-            <span className="font-display text-base font-semibold text-ink">
+            <span className="font-display text-base font-medium text-ink">
               Disclaimer
             </span>
             <motion.span
@@ -628,7 +624,7 @@ export function NoteDetailScreen({ note }: { note: NoteDetailPayload }) {
                 transition={dsTransition(!!reduceMotion, "md")}
                 className="overflow-hidden"
               >
-                <p className="px-5 pb-5 text-sm text-muted leading-relaxed whitespace-pre-wrap border-t border-black/[0.04] pt-4">
+                <p className="px-5 pb-5 text-sm text-muted leading-relaxed whitespace-pre-wrap border-t border-line pt-4">
                   {note.disclaimer}
                 </p>
               </motion.div>
@@ -636,14 +632,14 @@ export function NoteDetailScreen({ note }: { note: NoteDetailPayload }) {
           </AnimatePresence>
         </div>
 
-        <details className="group mt-4 rounded-[1.25rem] border border-black/[0.06] bg-surface overflow-hidden shadow-elev-1">
-          <summary className="cursor-pointer list-none px-5 py-4 font-display text-base font-semibold text-ink flex items-center justify-between gap-2 [&::-webkit-details-marker]:hidden">
+        <details className="group mt-4 rounded-[1.25rem] border border-line bg-surface overflow-hidden shadow-elev-1">
+          <summary className="cursor-pointer list-none px-5 py-4 font-display text-base font-medium text-ink flex items-center justify-between gap-2 [&::-webkit-details-marker]:hidden">
             Original notes
             <span className="text-xs text-muted transition-transform duration-ds group-open:rotate-180">
               ▼
             </span>
           </summary>
-          <div className="border-t border-black/[0.04] px-5 pb-5 pt-4">
+          <div className="border-t border-line px-5 pb-5 pt-4">
             <blockquote className="text-[1.02rem] sm:text-[1.05rem] text-ink/[0.88] whitespace-pre-wrap leading-[1.75] border-l-[3px] border-accent/30 pl-4 italic font-display">
               {note.raw_input}
             </blockquote>
@@ -657,15 +653,15 @@ export function NoteDetailScreen({ note }: { note: NoteDetailPayload }) {
           dockBottom,
         )}
       >
-        <GlassPanel className="pointer-events-auto flex items-stretch gap-2 p-2 shadow-elev-2 border border-white/40">
+        <GlassPanel className="pointer-events-auto flex items-stretch gap-2 p-2 shadow-elev-2 border border-line">
           <motion.button
             type="button"
             onClick={() => setChatOpen(true)}
             whileTap={reduceMotion ? undefined : { scale: 0.98 }}
             transition={{ type: "spring", stiffness: 520, damping: 32 }}
-            className="flex-1 rounded-xl bg-gradient-to-br from-accent to-[#0f5c4a] px-3 py-3 text-left text-white shadow-elev-1 motion-reduce:active:opacity-95"
+            className="flex-1 rounded-xl bg-gradient-to-br from-accent to-[#125642] px-3 py-3 text-left text-white shadow-elev-1 motion-reduce:active:opacity-95"
           >
-            <span className="block text-[0.65rem] font-bold uppercase tracking-[0.18em] text-white/80">
+            <span className="block text-xs font-semibold text-white/80">
               Reflect
             </span>
             <span className="mt-0.5 block text-sm font-semibold leading-tight">
@@ -678,14 +674,14 @@ export function NoteDetailScreen({ note }: { note: NoteDetailPayload }) {
               onClick={() => void onShareNote()}
               whileTap={reduceMotion ? undefined : { scale: 0.97 }}
               transition={{ type: "spring", stiffness: 520, damping: 32 }}
-              className="rounded-xl border border-accent/25 bg-white/95 px-2 py-2 text-xs font-semibold text-accent hover:bg-mint/50 transition-colors duration-ds motion-reduce:active:opacity-90"
+              className="rounded-xl border border-accent/25 bg-surface px-2 py-2 text-xs font-semibold text-accent hover:bg-mint/50 transition-colors duration-ds motion-reduce:active:opacity-90"
             >
               Share note
             </motion.button>
             <CopyButton
               text={copySnippet}
               idleLabel="Copy excerpt"
-              className="!rounded-xl !border-black/12 !bg-white/90 !py-2 !text-xs !font-semibold !text-ink"
+              className="!rounded-xl !border-line !bg-surface !py-2 !text-xs !font-semibold !text-ink"
             />
           </div>
         </GlassPanel>
@@ -713,7 +709,7 @@ export function NoteDetailScreen({ note }: { note: NoteDetailPayload }) {
               exit={{ opacity: 0 }}
             />
             <motion.div
-              className="relative bg-surface rounded-t-[2rem] md:rounded-[2rem] shadow-elev-3 border border-black/10 max-h-[74dvh] w-full md:max-w-md flex flex-col overflow-hidden"
+              className="relative bg-surface rounded-t-[2rem] md:rounded-[2rem] shadow-elev-3 border border-line max-h-[74dvh] w-full md:max-w-md flex flex-col overflow-hidden"
               initial={reduceMotion ? false : { y: 52, opacity: 0.85 }}
               animate={{ y: 0, opacity: 1 }}
               exit={reduceMotion ? { opacity: 0 } : { y: 24, opacity: 0 }}
@@ -723,8 +719,8 @@ export function NoteDetailScreen({ note }: { note: NoteDetailPayload }) {
               }}
             >
               <div className="h-1.5 w-12 rounded-full bg-black/15 mx-auto mt-3 mb-3 md:hidden" />
-              <div className="px-5 py-4 border-b border-black/8 flex justify-between items-center gap-3 bg-surface/95 backdrop-blur-md">
-                <p className="font-display font-semibold text-ink">Ask about this note</p>
+              <div className="px-5 py-4 border-b border-line flex justify-between items-center gap-3 bg-surface/95 backdrop-blur-md">
+                <p className="font-display font-medium text-ink">Ask about this note</p>
                 <button
                   type="button"
                   onClick={() => setChatOpen(false)}

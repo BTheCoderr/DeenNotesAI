@@ -23,11 +23,11 @@ export default function QuranSectionError({
 
   return (
     <div className="mx-auto max-w-lg px-4 py-16 space-y-6">
-      <div className="rounded-[1.5rem] border border-black/[0.08] bg-surface px-6 py-8 shadow-card space-y-3">
-        <p className="text-[0.65rem] font-bold uppercase tracking-[0.2em] text-accent">
+      <div className="rounded-[1.5rem] border border-line bg-surface px-6 py-8 shadow-card space-y-3">
+        <p className="text-xs font-semibold text-goldText">
           Reader safeguard
         </p>
-        <h1 className="font-display text-xl font-semibold text-ink leading-tight">
+        <h1 className="font-display text-xl font-medium text-accent leading-tight">
           This screen closed gently to protect your session.
         </h1>
         <p className="text-sm text-muted leading-relaxed">
@@ -45,7 +45,7 @@ export default function QuranSectionError({
           </button>
           <Link
             href="/app/quran"
-            className="rounded-full border border-black/[0.1] bg-background px-5 py-2 text-xs font-bold text-accent"
+            className="rounded-full border border-line bg-background px-5 py-2 text-xs font-bold text-accent"
           >
             Surah index
           </Link>

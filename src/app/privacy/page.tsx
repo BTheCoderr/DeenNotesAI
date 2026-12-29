@@ -5,7 +5,6 @@ import { PublicArticleLayout } from "@/components/marketing/PublicArticleLayout"
 import {
   LEGAL_LAST_UPDATED,
   publicPageMeta,
-  supportEmail,
 } from "@/lib/site";
 
 export const metadata: Metadata = publicPageMeta(
@@ -15,15 +14,13 @@ export const metadata: Metadata = publicPageMeta(
 );
 
 export default function PrivacyPolicyPage() {
-  const email = supportEmail();
-
   return (
     <PublicArticleLayout narrow>
-      <header className="border-b border-black/[0.06] pb-8">
-        <p className="text-[0.65rem] font-bold uppercase tracking-[0.2em] text-accent">
+      <header className="border-b border-line pb-8">
+        <p className="text-xs font-semibold text-goldText">
           Trust &amp; data
         </p>
-        <h1 className="mt-3 font-display text-3xl font-semibold tracking-tight text-ink sm:text-4xl">
+        <h1 className="mt-3 font-display text-3xl font-medium tracking-tight text-accent sm:text-4xl">
           Privacy policy
         </h1>
         <p className="mt-3 text-sm text-muted">
@@ -33,7 +30,7 @@ export default function PrivacyPolicyPage() {
 
       <div className="mt-10 space-y-10 text-sm leading-relaxed text-ink/90">
         <section className="space-y-3">
-          <h2 className="font-display text-lg font-semibold text-ink">
+          <h2 className="font-display text-lg font-medium text-ink">
             Who we are
           </h2>
           <p>
@@ -42,7 +39,7 @@ export default function PrivacyPolicyPage() {
         </section>
 
         <section className="space-y-3">
-          <h2 className="font-display text-lg font-semibold text-ink">
+          <h2 className="font-display text-lg font-medium text-ink">
             Your notes stay yours
           </h2>
           <p>
@@ -55,7 +52,7 @@ export default function PrivacyPolicyPage() {
         </section>
 
         <section className="space-y-3">
-          <h2 className="font-display text-lg font-semibold text-ink">
+          <h2 className="font-display text-lg font-medium text-ink">
             How we protect access
           </h2>
           <p>
@@ -64,7 +61,7 @@ export default function PrivacyPolicyPage() {
         </section>
 
         <section className="space-y-3">
-          <h2 className="font-display text-lg font-semibold text-ink">
+          <h2 className="font-display text-lg font-medium text-ink">
             Information we process
           </h2>
           <ul className="list-disc space-y-2 pl-5 marker:text-accent">
@@ -73,6 +70,9 @@ export default function PrivacyPolicyPage() {
             </li>
             <li>
               <strong className="text-ink">Content you submit:</strong> text you enter, uploads you attach (if enabled), structured fields we display in the app (e.g. titles, summaries, Qur&apos;an references surfaced in UI).
+            </li>
+            <li>
+              <strong className="text-ink">Messages you send us:</strong> the name, email and message you enter in our contact form. Our website host, Netlify, stores and delivers them, and we use them to reply.
             </li>
             <li>
               <strong className="text-ink">AI-generated reflections:</strong> outputs produced when you invoke AI-assisted features — clearly labelled as assists, not rulings — which we process to deliver the feature you requested and to maintain product safety and quality.
@@ -84,7 +84,7 @@ export default function PrivacyPolicyPage() {
         </section>
 
         <section className="space-y-3">
-          <h2 className="font-display text-lg font-semibold text-ink">
+          <h2 className="font-display text-lg font-medium text-ink">
             Cookies &amp; authentication
           </h2>
           <p>
@@ -93,7 +93,7 @@ export default function PrivacyPolicyPage() {
         </section>
 
         <section className="space-y-3">
-          <h2 className="font-display text-lg font-semibold text-ink">
+          <h2 className="font-display text-lg font-medium text-ink">
             Analytics
           </h2>
           <p>
@@ -102,7 +102,19 @@ export default function PrivacyPolicyPage() {
         </section>
 
         <section className="space-y-3">
-          <h2 className="font-display text-lg font-semibold text-ink">
+          <h2 className="font-display text-lg font-medium text-ink">
+            Subscriptions
+          </h2>
+          <p>
+            Apple takes payment for DeenNotes Plus. RevenueCat, the service that handles our subscriptions, keeps your purchase status under a customer ID. That is a random ID, or your DeenNotes account ID when you are signed in.
+          </p>
+          <p>
+            From version 1.1, the iPhone app also tells RevenueCat each time the Plus screen is shown and which set of plans it showed, under the same customer ID. We use this to see which plans work best. It is separate from the optional usage counts, and turning off &quot;Share usage counts&quot; does not turn it off.
+          </p>
+        </section>
+
+        <section className="space-y-3">
+          <h2 className="font-display text-lg font-medium text-ink">
             Qur&apos;an Foundation &amp; related APIs
           </h2>
           <p>
@@ -111,7 +123,7 @@ export default function PrivacyPolicyPage() {
         </section>
 
         <section className="space-y-3">
-          <h2 className="font-display text-lg font-semibold text-ink">
+          <h2 className="font-display text-lg font-medium text-ink">
             AI services
           </h2>
           <p>
@@ -120,7 +132,7 @@ export default function PrivacyPolicyPage() {
         </section>
 
         <section className="space-y-3">
-          <h2 className="font-display text-lg font-semibold text-ink">
+          <h2 className="font-display text-lg font-medium text-ink">
             Retention &amp; deletion
           </h2>
           <p>
@@ -129,7 +141,7 @@ export default function PrivacyPolicyPage() {
         </section>
 
         <section className="space-y-3">
-          <h2 className="font-display text-lg font-semibold text-ink">
+          <h2 className="font-display text-lg font-medium text-ink">
             Children
           </h2>
           <p>
@@ -138,7 +150,7 @@ export default function PrivacyPolicyPage() {
         </section>
 
         <section className="space-y-3">
-          <h2 className="font-display text-lg font-semibold text-ink">
+          <h2 className="font-display text-lg font-medium text-ink">
             International users
           </h2>
           <p>
@@ -147,27 +159,15 @@ export default function PrivacyPolicyPage() {
         </section>
 
         <section className="space-y-3">
-          <h2 className="font-display text-lg font-semibold text-ink">
+          <h2 className="font-display text-lg font-medium text-ink">
             Contact
           </h2>
           <p>
-            Questions about this policy:{" "}
-            {email ? (
-              <a
-                className="font-semibold text-accent hover:underline"
-                href={`mailto:${email}`}
-              >
-                {email}
-              </a>
-            ) : (
-              <span className="text-muted">
-                use the contact form on{" "}
-                <Link href="/contact" className="font-semibold text-accent hover:underline">
-                  /contact
-                </Link>{" "}
-                once support email is configured.
-              </span>
-            )}
+            Questions about this policy? Use the{" "}
+            <Link href="/contact" className="font-semibold text-accent hover:underline">
+              contact form
+            </Link>
+            .
           </p>
         </section>
 

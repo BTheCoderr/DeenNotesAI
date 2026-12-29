@@ -4,7 +4,7 @@ import { toPng } from "html-to-image";
 import { useState } from "react";
 
 import { CopyButton } from "@/components/CopyButton";
-import { DeenNotesSecondaryMark } from "@/components/brand/DeenNotesSecondaryMark";
+import { DeenNotesMark } from "@/components/brand/DeenNotesMark";
 import { DeenNotesWordmark } from "@/components/brand/DeenNotesWordmark";
 import { SaveShareCardButton } from "@/components/notes/SaveShareCardButton";
 import { cn } from "@/lib/utils";
@@ -61,7 +61,7 @@ export function ShareCard({ shareCardText, noteId, className }: ShareCardProps) 
     >
       <h2
         id="share-card-heading"
-        className="font-display text-lg font-semibold text-ink mb-4"
+        className="font-display text-lg font-medium text-ink mb-4"
       >
         Shareable reminder card
       </h2>
@@ -70,23 +70,20 @@ export function ShareCard({ shareCardText, noteId, className }: ShareCardProps) 
         id="deennotes-share-card"
         className={cn(
           "relative overflow-hidden rounded-2xl border px-5 py-8 md:px-8 md:py-10",
-          "border-[#CFE8E0] bg-gradient-to-b from-[#CFE8E0]/50 via-[#F6F4F0] to-[#F6F4F0]",
-          "shadow-[0_4px_28px_-8px_rgba(18,122,99,0.14),0_2px_8px_-4px_rgba(28,27,24,0.06)]",
+          "border-[#E3EDDF] bg-gradient-to-b from-[#E3EDDF]/50 via-[#FBF7EC] to-[#FBF7EC]",
+          "shadow-[0_4px_28px_-8px_rgba(11,70,52,0.14),0_2px_8px_-4px_rgba(20,38,31,0.06)]",
         )}
       >
         <div
-          className="pointer-events-none absolute -right-12 -top-12 h-40 w-40 rounded-full bg-[#CFE8E0]/40 blur-2xl"
+          className="pointer-events-none absolute -right-12 -top-12 h-40 w-40 rounded-full bg-[#E3EDDF]/40 blur-2xl"
           aria-hidden
         />
         <div
-          className="pointer-events-none absolute -bottom-10 -left-10 h-32 w-32 rounded-full bg-[#F6F4F0] blur-2xl"
+          className="pointer-events-none absolute -bottom-10 -left-10 h-32 w-32 rounded-full bg-[#FBF7EC] blur-2xl"
           aria-hidden
         />
 
-        <DeenNotesSecondaryMark
-          size="sm"
-          className="absolute right-3 top-3 text-[#127A63] opacity-90"
-        />
+        <DeenNotesMark className="absolute right-5 top-5 h-9 w-auto" />
 
         <div className="relative pr-12">
           <DeenNotesWordmark size="sm" />
@@ -96,7 +93,7 @@ export function ShareCard({ shareCardText, noteId, className }: ShareCardProps) 
             {trimmed}
           </p>
 
-          <p className="mt-8 pt-6 border-t border-[#CFE8E0] text-[0.7rem] md:text-xs text-muted leading-relaxed">
+          <p className="mt-8 pt-6 border-t border-[#E3EDDF] text-[0.7rem] md:text-xs text-muted leading-relaxed">
             Reflection reminder, not a religious ruling.
           </p>
         </div>
@@ -106,21 +103,21 @@ export function ShareCard({ shareCardText, noteId, className }: ShareCardProps) 
         <CopyButton
           text={trimmed}
           idleLabel="Copy text"
-          className="w-full sm:w-auto justify-center rounded-xl border-stone-200 bg-white/90 py-3 sm:py-2.5"
+          className="w-full sm:w-auto justify-center rounded-xl border-line bg-surface py-3 sm:py-2.5"
         />
         <button
           type="button"
           onClick={() => void handleDownloadPng()}
           disabled={downloading}
           aria-busy={downloading}
-          className="inline-flex w-full sm:w-auto items-center justify-center rounded-xl border border-[#127A63]/30 bg-white px-5 py-3 text-sm font-semibold text-[#127A63] shadow-sm transition hover:bg-[#CFE8E0]/40 disabled:opacity-60 sm:py-2.5"
+          className="inline-flex w-full sm:w-auto items-center justify-center rounded-xl border border-[#0B4634]/30 bg-surface px-5 py-3 text-sm font-semibold text-[#0B4634] shadow-sm transition hover:bg-[#E3EDDF]/40 disabled:opacity-60 sm:py-2.5"
         >
           {downloading ? "Downloading…" : "Download card"}
         </button>
         <SaveShareCardButton
           noteId={noteId}
           shareCardText={trimmed}
-          className="w-full sm:w-auto justify-center rounded-xl border-[#127A63]/30 bg-[#127A63] px-5 py-3 text-white shadow-sm hover:bg-[#0f6b56] hover:text-white sm:py-2.5"
+          className="w-full sm:w-auto justify-center rounded-xl border-[#0B4634]/30 bg-[#0B4634] px-5 py-3 text-white shadow-sm hover:bg-[#125642] hover:text-white sm:py-2.5"
         />
       </div>
 

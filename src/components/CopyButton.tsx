@@ -37,7 +37,7 @@ export function CopyButton({ text, className, idleLabel = "Copy" }: CopyButtonPr
       type="button"
       onClick={handleCopy}
       className={cn(
-        "inline-flex items-center justify-center rounded-full border border-black/10 bg-surface px-4 py-2 text-sm font-medium text-ink shadow-sm hover:border-accent/40 hover:text-accent transition-colors",
+        "inline-flex items-center justify-center rounded-full border border-line bg-surface px-4 py-2 text-sm font-medium text-ink shadow-sm hover:border-accent/40 hover:text-accent transition-colors",
         className,
       )}
     >

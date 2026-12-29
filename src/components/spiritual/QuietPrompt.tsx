@@ -29,11 +29,11 @@ export function QuietPrompt() {
   }
 
   return (
-    <section className="rounded-[1.25rem] border border-black/[0.06] bg-surface px-5 py-5 space-y-3">
-      <p className="text-[0.65rem] font-bold uppercase tracking-[0.22em] text-muted">
-        Heart · optional
+    <section className="rounded-[1.25rem] border border-line bg-surface px-5 py-5 space-y-3">
+      <p className="text-xs font-semibold text-muted">
+        Optional
       </p>
-      <p className="font-display text-lg font-semibold text-ink leading-snug">
+      <p className="font-display text-lg font-medium text-ink leading-snug">
         How is your heart today?
       </p>
       <p className="text-xs text-muted leading-relaxed">
@@ -45,7 +45,7 @@ export function QuietPrompt() {
         onBlur={persistDraft}
         rows={3}
         placeholder="A few honest words optional…"
-        className="w-full rounded-xl border border-black/[0.08] bg-white px-3 py-2 text-sm resize-none placeholder:text-muted/70"
+        className="w-full rounded-xl border border-line bg-surface px-3 py-2 text-sm resize-none placeholder:text-muted/70"
       />
       <Link
         href="/app/new"

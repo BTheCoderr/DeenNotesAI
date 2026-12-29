@@ -2,7 +2,7 @@ import Link from "next/link";
 
 import { InviteFriendRow } from "@/components/settings/InviteFriendRow";
 import { SignOutButton } from "@/components/settings/SignOutButton";
-import { APP_DISCLAIMER, betaFeedbackMailto } from "@/lib/constants";
+import { APP_DISCLAIMER } from "@/lib/constants";
 
 function RowLink({
   href,
@@ -16,7 +16,7 @@ function RowLink({
   external?: boolean;
 }) {
   const className =
-    "flex items-center justify-between gap-4 rounded-2xl border border-black/[0.06] bg-surface px-4 py-3.5 shadow-sm transition hover:border-accent/25 active:scale-[0.995]";
+    "flex items-center justify-between gap-4 rounded-2xl border border-line bg-surface px-4 py-3.5 shadow-sm transition hover:border-accent/25 active:scale-[0.995]";
 
   if (external) {
     return (
@@ -57,14 +57,16 @@ export default function SettingsHubPage() {
         >
           ← Today
         </Link>
-        <h1 className="font-display text-3xl font-semibold text-ink">Settings</h1>
-        <p className="text-muted text-sm mt-2 leading-relaxed">
-          Preferences live here — the bottom bar stays simple: Reflect, Today, New, Quran, Prayer.
-        </p>
+        <h1 className="font-display text-3xl font-medium text-accent">Settings</h1>
       </div>
 
       <div className="space-y-3">
         <RowLink href="/app/settings/account" title="Account" subtitle="Email and profile" />
+        <RowLink
+          href="/#plus"
+          title="DeenNotes Plus"
+          subtitle="What it adds, and how to join in the iPhone app"
+        />
         <RowLink
           href="/app/prayer/settings"
           title="Prayer preferences"
@@ -81,11 +83,6 @@ export default function SettingsHubPage() {
           subtitle="Language, translation, tafsir, reciter"
         />
         <RowLink
-          href="/app/settings/reflection"
-          title="Reflection preferences"
-          subtitle="Prompts and tone — placeholder"
-        />
-        <RowLink
           href="/app/settings/share-cards"
           title="Saved share cards"
           subtitle="Reminder cards you saved from notes"
@@ -95,19 +92,13 @@ export default function SettingsHubPage() {
           title="About DeenNotes"
           subtitle="What this app is for"
         />
-        <a
-          href={betaFeedbackMailto()}
-          className="flex items-center justify-between gap-4 rounded-2xl border border-black/[0.06] bg-surface px-4 py-3.5 shadow-sm transition hover:border-accent/25"
-        >
-          <span className="font-semibold text-ink">Feedback</span>
-          <span className="text-accent font-semibold text-sm shrink-0">Email</span>
-        </a>
+        <RowLink href="/contact" title="Feedback" subtitle="Send us a message" />
         <InviteFriendRow />
         <RowLink href="/privacy" title="Privacy policy" subtitle="How we handle data" external />
         <RowLink href="/terms" title="Terms of use" subtitle="Using DeenNotes" external />
       </div>
 
-      <section className="rounded-2xl border border-black/8 bg-background p-4 text-xs text-muted leading-relaxed">
+      <section className="rounded-2xl border border-line bg-background p-4 text-xs text-muted leading-relaxed">
         {APP_DISCLAIMER}
       </section>
 

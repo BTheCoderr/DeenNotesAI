@@ -14,10 +14,10 @@ export default function AboutPage() {
   return (
     <PublicArticleLayout>
       <header className="text-center">
-        <p className="text-[0.65rem] font-bold uppercase tracking-[0.22em] text-accent">
+        <p className="text-xs font-semibold text-goldText">
           DeenNotes AI
         </p>
-        <h1 className="mt-4 font-display text-[1.65rem] font-semibold leading-tight tracking-tight text-ink sm:text-4xl sm:leading-[1.15]">
+        <h1 className="mt-4 font-display text-[1.65rem] font-medium leading-tight tracking-tight text-accent sm:text-4xl sm:leading-[1.15]">
           Helping Muslims turn reminders into action.
         </h1>
         <p className="mx-auto mt-5 max-w-xl text-base text-muted leading-relaxed">
@@ -26,8 +26,8 @@ export default function AboutPage() {
       </header>
 
       <div className="mt-12 space-y-12 text-sm leading-relaxed text-ink/90">
-        <section className="rounded-2xl border border-black/[0.06] bg-gradient-to-br from-mint/40 via-surface to-accent-soft/30 p-6 shadow-sm sm:p-8">
-          <h2 className="font-display text-xl font-semibold text-ink">
+        <section className="rounded-2xl border border-line bg-gradient-to-br from-mint/40 via-surface to-accent-soft/30 p-6 shadow-sm sm:p-8">
+          <h2 className="font-display text-xl font-medium text-ink">
             What we do
           </h2>
           <p className="mt-4">
@@ -36,7 +36,7 @@ export default function AboutPage() {
         </section>
 
         <section className="space-y-4">
-          <h2 className="font-display text-xl font-semibold text-ink">
+          <h2 className="font-display text-xl font-medium text-ink">
             Mission
           </h2>
           <p>
@@ -45,7 +45,7 @@ export default function AboutPage() {
         </section>
 
         <section className="space-y-4">
-          <h2 className="font-display text-xl font-semibold text-ink">
+          <h2 className="font-display text-xl font-medium text-ink">
             Product philosophy
           </h2>
           <ul className="space-y-3">
@@ -71,7 +71,7 @@ export default function AboutPage() {
         </section>
 
         <section className="space-y-4 rounded-2xl border border-accent/15 bg-surface p-6 sm:p-8">
-          <h2 className="font-display text-xl font-semibold text-ink">
+          <h2 className="font-display text-xl font-medium text-ink">
             Not a replacement for scholars &amp; imams
           </h2>
           <p>
@@ -92,7 +92,7 @@ export default function AboutPage() {
         </section>
 
         <section className="space-y-4">
-          <h2 className="font-display text-xl font-semibold text-ink">
+          <h2 className="font-display text-xl font-medium text-ink">
             Where we&apos;re headed
           </h2>
           <p>

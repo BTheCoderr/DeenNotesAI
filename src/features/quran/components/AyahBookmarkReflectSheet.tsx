@@ -54,10 +54,10 @@ export function AyahBookmarkReflectSheet({
         <div className="flex justify-center pt-1 pb-2 md:hidden">
           <span className="h-1 w-11 rounded-full bg-black/12" aria-hidden />
         </div>
-        <p className="text-[0.65rem] font-bold uppercase tracking-[0.2em] text-accent">
+        <p className="text-xs font-semibold text-goldText">
           Gentle bookmark
         </p>
-        <p className="font-display text-lg font-semibold text-ink mt-1">
+        <p className="font-display text-lg font-medium text-ink mt-1">
           Surah {surah} · Ayah {ayah}
         </p>
         <p className="text-xs text-muted mt-2 leading-relaxed">
@@ -65,26 +65,26 @@ export function AyahBookmarkReflectSheet({
           settings.
         </p>
         <label className="mt-5 block space-y-1.5">
-          <span className="text-[0.7rem] font-semibold uppercase tracking-wide text-muted">
+          <span className="text-xs font-semibold text-muted">
             Reflection whisper
           </span>
           <textarea
             value={reflection}
             onChange={(e) => setReflection(e.target.value)}
             rows={4}
-            className="w-full rounded-2xl border border-black/[0.08] bg-surface px-4 py-3 text-sm text-ink outline-none ring-accent/25 focus-visible:ring-2"
+            className="w-full rounded-2xl border border-line bg-surface px-4 py-3 text-sm text-ink outline-none ring-accent/25 focus-visible:ring-2"
             placeholder="What stirred you?"
           />
         </label>
         <label className="mt-3 block space-y-1.5">
-          <span className="text-[0.7rem] font-semibold uppercase tracking-wide text-muted">
+          <span className="text-xs font-semibold text-muted">
             Optional tag
           </span>
           <input
             type="text"
             value={tag}
             onChange={(e) => setTag(e.target.value)}
-            className="w-full rounded-2xl border border-black/[0.08] bg-surface px-4 py-2.5 text-sm text-ink outline-none ring-accent/25 focus-visible:ring-2"
+            className="w-full rounded-2xl border border-line bg-surface px-4 py-2.5 text-sm text-ink outline-none ring-accent/25 focus-visible:ring-2"
             placeholder="e.g. tarawih"
           />
         </label>

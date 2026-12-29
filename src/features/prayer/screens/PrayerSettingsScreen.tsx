@@ -67,10 +67,10 @@ export function PrayerSettingsScreen() {
   return (
     <div className="max-w-lg mx-auto space-y-8 pb-28">
       <header className="space-y-2">
-        <p className="text-[0.65rem] font-bold uppercase tracking-[0.2em] text-emerald-900/80">
+        <p className="text-xs font-semibold text-emerald-900/80">
           Settings
         </p>
-        <h1 className="font-display text-[1.85rem] font-semibold text-ink leading-tight">
+        <h1 className="font-display text-[1.85rem] font-medium text-accent leading-tight">
           Prayer preferences
         </h1>
         <p className="text-sm text-muted leading-relaxed">
@@ -79,14 +79,14 @@ export function PrayerSettingsScreen() {
         </p>
       </header>
 
-      <section className="rounded-[1.35rem] border border-black/[0.06] bg-[#F9F6F1]/90 p-5 space-y-5 shadow-sm">
+      <section className="rounded-[1.35rem] border border-line bg-[#FBF7EC]/90 p-5 space-y-5 shadow-sm">
         <p className="text-xs text-muted leading-relaxed">{APP_DISCLAIMER}</p>
 
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="block space-y-1">
-            <span className="text-[0.7rem] font-bold uppercase tracking-wide text-muted">City</span>
+            <span className="text-xs font-semibold text-muted">City</span>
             <input
-              className="w-full rounded-xl border border-black/[0.08] bg-white px-3 py-2 text-sm"
+              className="w-full rounded-xl border border-line bg-surface px-3 py-2 text-sm"
               value={prefs.city}
               onChange={(e) =>
                 setPrefs((p) => ({
@@ -98,11 +98,11 @@ export function PrayerSettingsScreen() {
             />
           </label>
           <label className="block space-y-1">
-            <span className="text-[0.7rem] font-bold uppercase tracking-wide text-muted">
+            <span className="text-xs font-semibold text-muted">
               Country
             </span>
             <input
-              className="w-full rounded-xl border border-black/[0.08] bg-white px-3 py-2 text-sm"
+              className="w-full rounded-xl border border-line bg-surface px-3 py-2 text-sm"
               value={prefs.country}
               onChange={(e) =>
                 setPrefs((p) => ({
@@ -118,7 +118,7 @@ export function PrayerSettingsScreen() {
         <label className="flex items-start gap-3 cursor-pointer">
           <input
             type="checkbox"
-            className="mt-1 rounded border-black/20"
+            className="mt-1 rounded border-line"
             checked={prefs.useBrowserLocation === true}
             onChange={(e) =>
               setPrefs((p) => ({
@@ -134,14 +134,14 @@ export function PrayerSettingsScreen() {
         </label>
 
         <label className="block space-y-1">
-          <span className="text-[0.7rem] font-bold uppercase tracking-wide text-muted">
+          <span className="text-xs font-semibold text-muted">
             Minute adjustment (all prayers)
           </span>
           <input
             type="number"
             min={-6}
             max={6}
-            className="w-full rounded-xl border border-black/[0.08] bg-white px-3 py-2 text-sm"
+            className="w-full rounded-xl border border-line bg-surface px-3 py-2 text-sm"
             value={prefs.hijriAdjustment ?? 0}
             onChange={(e) => {
               const n = Math.trunc(Number(e.target.value));
@@ -157,11 +157,11 @@ export function PrayerSettingsScreen() {
         </label>
 
         <label className="block space-y-1">
-          <span className="text-[0.7rem] font-bold uppercase tracking-wide text-muted">
+          <span className="text-xs font-semibold text-muted">
             Calculation method
           </span>
           <select
-            className="w-full rounded-xl border border-black/[0.08] bg-white px-3 py-2 text-sm"
+            className="w-full rounded-xl border border-line bg-surface px-3 py-2 text-sm"
             value={prefs.method}
             onChange={(e) =>
               setPrefs((p) => ({
@@ -179,9 +179,9 @@ export function PrayerSettingsScreen() {
         </label>
 
         <label className="block space-y-1">
-          <span className="text-[0.7rem] font-bold uppercase tracking-wide text-muted">Madhab (Asr)</span>
+          <span className="text-xs font-semibold text-muted">Madhab (Asr)</span>
           <select
-            className="w-full rounded-xl border border-black/[0.08] bg-white px-3 py-2 text-sm"
+            className="w-full rounded-xl border border-line bg-surface px-3 py-2 text-sm"
             value={prefs.school}
             onChange={(e) =>
               setPrefs((p) => ({
@@ -215,10 +215,10 @@ export function PrayerSettingsScreen() {
       <section
         ref={remindersAnchorRef}
         id="prayer-reminders"
-        className="rounded-[1.35rem] border border-emerald-950/12 bg-white/85 p-5 space-y-5 shadow-sm"
+        className="rounded-[1.35rem] border border-emerald-950/12 bg-surface p-5 space-y-5 shadow-sm"
       >
         <div className="space-y-2">
-          <h2 className="font-display text-lg font-semibold text-ink">Prayer reminders</h2>
+          <h2 className="font-display text-lg font-medium text-ink">Prayer reminders</h2>
           <p className="text-xs text-muted leading-relaxed">
             Remind me before prayer — a quiet nudge here in the app. Push alerts will follow on mobile
             with the same settings; they stay on this device for now.
@@ -228,7 +228,7 @@ export function PrayerSettingsScreen() {
         <label className="flex items-start gap-3 cursor-pointer">
           <input
             type="checkbox"
-            className="mt-1 rounded border-black/20"
+            className="mt-1 rounded border-line"
             checked={reminders.quietRemindersEnabled}
             onChange={(e) =>
               setReminders((r) => ({
@@ -246,7 +246,7 @@ export function PrayerSettingsScreen() {
         <label className="flex items-start gap-3 cursor-pointer">
           <input
             type="checkbox"
-            className="mt-1 rounded border-black/20"
+            className="mt-1 rounded border-line"
             checked={reminders.browserAlertsEnabled}
             disabled={!reminders.quietRemindersEnabled}
             onChange={(e) =>
@@ -282,11 +282,11 @@ export function PrayerSettingsScreen() {
         </div>
 
         <label className="block space-y-2">
-          <span className="text-[0.7rem] font-bold uppercase tracking-wide text-muted">
+          <span className="text-xs font-semibold text-muted">
             A quiet reminder before salah
           </span>
           <select
-            className="w-full rounded-xl border border-black/[0.08] bg-white px-3 py-2.5 text-sm"
+            className="w-full rounded-xl border border-line bg-surface px-3 py-2.5 text-sm"
             disabled={!reminders.quietRemindersEnabled}
             value={reminders.leadMinutes}
             onChange={(e) =>
@@ -308,16 +308,16 @@ export function PrayerSettingsScreen() {
         </label>
 
         <div className="space-y-2">
-          <p className="text-[0.7rem] font-bold uppercase tracking-wide text-muted">Daily prayers</p>
+          <p className="text-xs font-semibold text-muted">Daily prayers</p>
           <div className="grid gap-2 sm:grid-cols-2">
             {PRAYER_TOGGLE_ORDER.map(({ key, label }) => (
               <label
                 key={key}
-                className="flex items-center gap-2.5 rounded-xl border border-black/[0.06] bg-[#FBF9F5]/90 px-3 py-3 cursor-pointer"
+                className="flex items-center gap-2.5 rounded-xl border border-line bg-[#FFFCF4]/90 px-3 py-3 cursor-pointer"
               >
                 <input
                   type="checkbox"
-                  className="rounded border-black/20"
+                  className="rounded border-line"
                   disabled={!reminders.quietRemindersEnabled}
                   checked={reminders.prayers[key]}
                   onChange={(e) =>
@@ -337,13 +337,13 @@ export function PrayerSettingsScreen() {
         </div>
 
         <div className="space-y-2">
-          <p className="text-[0.7rem] font-bold uppercase tracking-wide text-muted">
+          <p className="text-xs font-semibold text-muted">
             Rhythm &amp; Ramadan
           </p>
-          <label className="flex items-center gap-3 rounded-xl border border-black/[0.06] px-3 py-2.5 cursor-pointer">
+          <label className="flex items-center gap-3 rounded-xl border border-line px-3 py-2.5 cursor-pointer">
             <input
               type="checkbox"
-              className="rounded border-black/20"
+              className="rounded border-line"
               disabled={!reminders.quietRemindersEnabled}
               checked={reminders.jumuah}
               onChange={(e) =>
@@ -352,10 +352,10 @@ export function PrayerSettingsScreen() {
             />
             <span className="text-sm text-muted">Jumu&apos;ah reminder (uses your Dhuhr time)</span>
           </label>
-          <label className="flex items-center gap-3 rounded-xl border border-black/[0.06] px-3 py-2.5 cursor-pointer">
+          <label className="flex items-center gap-3 rounded-xl border border-line px-3 py-2.5 cursor-pointer">
             <input
               type="checkbox"
-              className="rounded border-black/20"
+              className="rounded border-line"
               disabled={!reminders.quietRemindersEnabled}
               checked={reminders.ramadanSuhoor}
               onChange={(e) =>
@@ -364,10 +364,10 @@ export function PrayerSettingsScreen() {
             />
             <span className="text-sm text-muted">Suhoor (before Fajr)</span>
           </label>
-          <label className="flex items-center gap-3 rounded-xl border border-black/[0.06] px-3 py-2.5 cursor-pointer">
+          <label className="flex items-center gap-3 rounded-xl border border-line px-3 py-2.5 cursor-pointer">
             <input
               type="checkbox"
-              className="rounded border-black/20"
+              className="rounded border-line"
               disabled={!reminders.quietRemindersEnabled}
               checked={reminders.ramadanIftar}
               onChange={(e) =>
@@ -394,7 +394,7 @@ export function PrayerSettingsScreen() {
           <button
             type="button"
             onClick={() => setReminders({ ...DEFAULT_PRAYER_REMINDER_PREFS })}
-            className="rounded-2xl border border-black/[0.1] px-4 py-3 text-xs font-semibold text-muted hover:text-ink"
+            className="rounded-2xl border border-line px-4 py-3 text-xs font-semibold text-muted hover:text-ink"
           >
             Reset
           </button>
@@ -407,12 +407,12 @@ export function PrayerSettingsScreen() {
         </p>
       </section>
 
-      <section className="rounded-[1.35rem] border border-black/[0.06] bg-stone-100/50 p-5 space-y-3">
-        <h2 className="font-display text-lg font-semibold text-ink">Ramadan preferences</h2>
+      <section className="rounded-[1.35rem] border border-line bg-stone-100/50 p-5 space-y-3">
+        <h2 className="font-display text-lg font-medium text-ink">Ramadan preferences</h2>
         <label className="flex items-center gap-3 cursor-pointer">
           <input
             type="checkbox"
-            className="rounded border-black/20"
+            className="rounded border-line"
             checked={prefs.ramadan?.tonightAyahReminder !== false}
             onChange={(e) =>
               setPrefs((p) => ({
@@ -430,7 +430,7 @@ export function PrayerSettingsScreen() {
         <label className="flex items-center gap-3 cursor-pointer">
           <input
             type="checkbox"
-            className="rounded border-black/20"
+            className="rounded border-line"
             checked={Boolean(prefs.ramadan?.postTarawihNotesNudge)}
             onChange={(e) =>
               setPrefs((p) => ({
@@ -448,7 +448,7 @@ export function PrayerSettingsScreen() {
         <button
           type="button"
           onClick={() => persistPrayerPrefs(prefs)}
-          className="mt-2 w-full rounded-xl border border-emerald-950/18 bg-white px-4 py-3 text-xs font-semibold text-emerald-950 hover:bg-emerald-950/5"
+          className="mt-2 w-full rounded-xl border border-emerald-950/18 bg-surface px-4 py-3 text-xs font-semibold text-emerald-950 hover:bg-emerald-950/5"
         >
           Save Ramadan preferences with location &amp; method
         </button>

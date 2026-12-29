@@ -81,10 +81,10 @@ export function PrayerTodayScreen() {
       <header className="space-y-3">
         <div className="flex items-start justify-between gap-3">
           <div>
-            <p className="text-[0.65rem] font-bold uppercase tracking-[0.2em] text-emerald-900/80">
+            <p className="text-xs font-semibold text-emerald-900/80">
               Prayer
             </p>
-            <h1 className="font-display text-[1.85rem] font-semibold text-ink leading-tight">
+            <h1 className="font-display text-[1.85rem] font-medium text-accent leading-tight">
               Today
             </h1>
             <p className="text-sm text-muted leading-relaxed mt-1">
@@ -93,7 +93,7 @@ export function PrayerTodayScreen() {
           </div>
           <Link
             href="/app/prayer/settings"
-            className="shrink-0 rounded-full bg-emerald-950 px-4 py-2.5 text-xs font-semibold text-[#F9F6F1] hover:bg-emerald-900 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-950"
+            className="shrink-0 rounded-full bg-emerald-950 px-4 py-2.5 text-xs font-semibold text-[#FBF7EC] hover:bg-emerald-900 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-950"
           >
             Prayer preferences
           </Link>
@@ -119,7 +119,7 @@ export function PrayerTodayScreen() {
 
           {data.isRamadanDay ? (
             <section className="rounded-2xl border border-emerald-950/15 bg-gradient-to-br from-emerald-950/[0.06] to-amber-100/40 px-4 py-4 space-y-1">
-              <p className="text-[0.65rem] font-bold uppercase tracking-[0.18em] text-emerald-950/75">
+              <p className="text-xs font-semibold text-emerald-950/75">
                 Ramadan
               </p>
               <p className="text-sm font-semibold text-ink">
@@ -132,8 +132,8 @@ export function PrayerTodayScreen() {
           ) : null}
 
           {friday ? (
-            <section className="rounded-2xl border border-black/[0.06] bg-[#F9F6F1]/90 px-4 py-4 space-y-1">
-              <p className="text-[0.65rem] font-bold uppercase tracking-[0.18em] text-muted">
+            <section className="rounded-2xl border border-line bg-[#FBF7EC]/90 px-4 py-4 space-y-1">
+              <p className="text-xs font-semibold text-muted">
                 Jumu&apos;ah
               </p>
               <p className="text-sm text-ink leading-relaxed">

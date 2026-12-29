@@ -37,11 +37,11 @@ export function QuranBrowseSearchPanel({
     <div
       className={cn(
         "space-y-4",
-        variant === "page" && "rounded-3xl border border-black/[0.06] bg-gradient-to-br from-mint/35 via-surface to-background p-6 shadow-card",
+        variant === "page" && "rounded-3xl border border-line bg-gradient-to-br from-mint/35 via-surface to-background p-6 shadow-card",
       )}
     >
       <div>
-        <h2 className="font-display text-xl font-semibold text-ink">Surah navigator</h2>
+        <h2 className="font-display text-xl font-medium text-ink">Surah navigator</h2>
         <p className="text-sm text-muted mt-2 leading-relaxed max-w-prose">
           Jump by number (1–114). We remember your attempts quietly on this device — no server search
           yet.
@@ -64,7 +64,7 @@ export function QuranBrowseSearchPanel({
           value={surahDraft}
           onChange={(e) => setSurahDraft(e.target.value.replace(/[^\d]/g, ""))}
           placeholder="e.g. 67"
-          className="min-w-[7rem] flex-1 rounded-2xl border border-black/[0.1] bg-surface px-4 py-3 text-ink shadow-inner outline-none focus-visible:ring-2 focus-visible:ring-accent/30"
+          className="min-w-[7rem] flex-1 rounded-2xl border border-line bg-surface px-4 py-3 text-ink shadow-inner outline-none focus-visible:ring-2 focus-visible:ring-accent/30"
         />
         <button
           type="submit"
@@ -76,7 +76,7 @@ export function QuranBrowseSearchPanel({
 
       {recentSurahsHint.length ? (
         <div>
-          <p className="text-[0.65rem] font-bold uppercase tracking-[0.18em] text-muted mb-2">
+          <p className="text-xs font-semibold text-muted mb-2">
             Recent jumps
           </p>
           <div className="flex flex-wrap gap-2">
@@ -88,7 +88,7 @@ export function QuranBrowseSearchPanel({
                   const m = /^surah\s+(\d+)/i.exec(q);
                   if (m) submit(m[1]!);
                 }}
-                className="rounded-full border border-black/[0.08] bg-surface/90 px-3 py-1 text-xs font-semibold text-muted hover:border-accent/30 hover:text-accent transition-colors"
+                className="rounded-full border border-line bg-surface/90 px-3 py-1 text-xs font-semibold text-muted hover:border-accent/30 hover:text-accent transition-colors"
               >
                 {q}
               </button>

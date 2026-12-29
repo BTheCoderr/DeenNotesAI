@@ -87,12 +87,12 @@ export function NoteAyahEmbedCard({
   return (
     <figure
       className={cn(
-        "rounded-[1.25rem] border border-black/[0.07] bg-gradient-to-br from-mint/30 via-surface to-accent-soft/25 p-5 shadow-inner",
+        "rounded-[1.25rem] border border-line bg-gradient-to-br from-mint/30 via-surface to-accent-soft/25 p-5 shadow-inner",
         compact && "p-4",
       )}
     >
       <figcaption className="flex flex-wrap items-center justify-between gap-2 mb-3">
-        <span className="text-[0.62rem] font-bold uppercase tracking-[0.18em] text-accent tabular-nums">
+        <span className="text-xs font-semibold text-goldText tabular-nums">
           Quran · {surah}:{ayah}
         </span>
         {onOpen ? (
@@ -128,8 +128,8 @@ export function NoteAyahEmbedCard({
             dir="rtl"
             translate="no"
             className={cn(
-              "text-right leading-[2] text-ink font-normal tracking-wide",
-              compact ? "text-[1rem]" : "text-[1.05rem] sm:text-[1.15rem]",
+              "text-right font-arabic font-normal leading-[2.1] text-ink",
+              compact ? "text-[1.2rem]" : "text-[1.35rem] sm:text-[1.5rem]",
             )}
           >
             {verse.textUthmani || verse.textImlaei || "—"}

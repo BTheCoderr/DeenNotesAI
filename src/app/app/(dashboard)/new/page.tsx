@@ -1,7 +1,6 @@
 import Link from "next/link";
 
 import { ExampleReflectionCard } from "@/components/notes/new/ExampleReflectionCard";
-import { ReflectionHeroCta } from "@/components/notes/new/ReflectionHeroCta";
 import { NewNoteForm } from "@/components/notes/NewNoteForm";
 
 import { parseNewNoteQuery, type NewNotePremiumStub } from "@/lib/note-mode-query";
@@ -61,11 +60,11 @@ export default async function NewNotePage({
     const c = STUB_COPY[resolved.stub];
     return (
       <div className="max-w-md mx-auto px-1 py-6 space-y-6 pb-28">
-        <div className="rounded-[1.5rem] border border-black/[0.06] bg-[#F9F6F1] px-6 py-8 shadow-sm space-y-4">
-          <p className="text-[0.65rem] font-bold uppercase tracking-[0.22em] text-emerald-900/85">
-            Coming soon · building with adab
+        <div className="rounded-[1.5rem] border border-line bg-[#FBF7EC] px-6 py-8 shadow-sm space-y-4">
+          <p className="text-xs font-semibold text-emerald-900/85">
+            Not ready yet
           </p>
-          <h1 className="font-display text-2xl font-semibold text-ink">{c.title}</h1>
+          <h1 className="font-display text-2xl font-medium text-accent">{c.title}</h1>
           <p className="text-sm text-muted leading-relaxed">{c.body}</p>
           <div className="flex flex-col gap-2 pt-2">
             <Link
@@ -76,7 +75,7 @@ export default async function NewNotePage({
             </Link>
             <Link
               href="/app"
-              className="inline-flex justify-center rounded-2xl border border-black/10 px-6 py-3 text-sm font-semibold text-ink hover:bg-background"
+              className="inline-flex justify-center rounded-2xl border border-line px-6 py-3 text-sm font-semibold text-ink hover:bg-background"
             >
               Back home
             </Link>
@@ -90,13 +89,13 @@ export default async function NewNotePage({
 
   return (
     <div className="max-w-md mx-auto px-0 py-4 space-y-6 pb-32 md:pb-10">
-      <ReflectionHeroCta />
-      <ExampleReflectionCard />
+      <h1 className="font-display text-3xl text-accent">New reflection</h1>
       <NewNoteForm
         initialNoteType={initialType}
         showOnboardingHint={fromOnboarding}
         reflectionSeed={reflectionSeed}
       />
+      <ExampleReflectionCard />
       <p className="text-center text-xs text-muted leading-relaxed px-1 pb-8">
         DeenNotes organizes reflection only—it isn’t a scholar or fatwa resource. For rulings,
         consult a qualified imam or scholar.

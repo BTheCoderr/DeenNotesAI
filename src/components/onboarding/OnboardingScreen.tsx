@@ -129,10 +129,10 @@ export function OnboardingScreen() {
         >
           {step === 0 ? (
             <section className="text-center px-1 space-y-5 pt-6">
-              <h1 className="font-display text-[1.9rem] sm:text-[2.05rem] font-semibold text-[#1f1b16] leading-[1.18] tracking-tight">
+              <h1 className="font-display text-[1.9rem] sm:text-[2.05rem] font-medium text-[#14261F] leading-[1.18] tracking-tight">
                 Welcome to DeenNotes
               </h1>
-              <p className="text-[1.02rem] text-[#4a453d] leading-relaxed">
+              <p className="text-[1.02rem] text-[#5B6259] leading-relaxed">
                 Turn Islamic reminders into notes you can live by.
               </p>
               <p className="text-sm text-muted leading-relaxed px-2">
@@ -142,7 +142,7 @@ export function OnboardingScreen() {
               <button
                 type="button"
                 onClick={() => setStep(1)}
-                className="mt-8 w-full max-w-xs mx-auto rounded-2xl bg-emerald-950 px-6 py-4 text-base font-semibold text-[#fcfbf7] shadow-md hover:bg-emerald-900 transition-colors"
+                className="mt-8 w-full max-w-xs mx-auto rounded-2xl bg-emerald-950 px-6 py-4 text-base font-semibold text-[#FBF7EC] shadow-md hover:bg-emerald-900 transition-colors"
               >
                 Continue
               </button>
@@ -182,10 +182,10 @@ export function OnboardingScreen() {
           {step === 4 ? (
             <section className="space-y-5 px-1">
               <header className="space-y-2 text-center">
-                <p className="text-[0.65rem] font-bold uppercase tracking-[0.2em] text-emerald-900/85">
+                <p className="text-xs font-semibold text-emerald-900/85">
                   Language
                 </p>
-                <h1 className="font-display text-[1.55rem] font-semibold text-[#1f1b16] leading-snug">
+                <h1 className="font-display text-[1.55rem] font-medium text-[#14261F] leading-snug">
                   Choose your reflection language
                 </h1>
                 <p className="text-sm text-muted leading-relaxed">
@@ -194,11 +194,11 @@ export function OnboardingScreen() {
                 </p>
               </header>
               <label className="block space-y-2">
-                <span className="text-xs font-bold uppercase tracking-wide text-muted">
+                <span className="text-xs font-semibold text-muted">
                   Preferred reflection language
                 </span>
                 <select
-                  className="w-full rounded-2xl border border-black/[0.08] bg-white px-4 py-3 text-sm font-medium text-ink shadow-sm"
+                  className="w-full rounded-2xl border border-line bg-surface px-4 py-3 text-sm font-medium text-ink shadow-sm"
                   value={reflectionLocale}
                   onChange={(e) =>
                     setReflectionLocale(e.target.value as ReflectionLocale)
@@ -211,8 +211,8 @@ export function OnboardingScreen() {
                   ))}
                 </select>
               </label>
-              <div className="space-y-3 rounded-2xl border border-black/[0.06] bg-white/85 p-4 shadow-sm">
-                <p id="ob-qe-heading" className="font-display text-sm font-semibold text-ink">
+              <div className="space-y-3 rounded-2xl border border-line bg-surface p-4 shadow-sm">
+                <p id="ob-qe-heading" className="font-display text-sm font-medium text-ink">
                   QuranEnc translation pairing
                 </p>
                 {quranLangLoading ? (
@@ -265,10 +265,10 @@ export function OnboardingScreen() {
           {step === 6 ? (
             <section className="space-y-5 px-1">
               <header className="space-y-2 text-center">
-                <p className="text-[0.65rem] font-bold uppercase tracking-[0.2em] text-emerald-900/85">
+                <p className="text-xs font-semibold text-emerald-900/85">
                   Personalize
                 </p>
-                <h1 className="font-display text-[1.55rem] font-semibold text-[#1f1b16] leading-snug">
+                <h1 className="font-display text-[1.55rem] font-medium text-[#14261F] leading-snug">
                   What brings you here?
                 </h1>
                 <p className="text-sm text-muted leading-relaxed">Select all that apply.</p>
@@ -287,10 +287,10 @@ export function OnboardingScreen() {
                         "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-800",
                         sel
                           ? "border-emerald-900/40 bg-emerald-950/[0.06] ring-2 ring-emerald-900/12"
-                          : "border-black/[0.06] bg-white/90 hover:border-emerald-900/18",
+                          : "border-line bg-surface hover:border-emerald-900/18",
                       )}
                     >
-                      <span className="font-semibold text-[#1f1b16]">{opt}</span>
+                      <span className="font-semibold text-[#14261F]">{opt}</span>
                     </button>
                   );
                 })}
@@ -300,7 +300,7 @@ export function OnboardingScreen() {
 
           {step === 7 ? (
             <section className="text-center px-3 space-y-5 pt-10">
-              <h2 className="font-display text-[1.9rem] font-semibold text-[#1f1b16] leading-snug">
+              <h2 className="font-display text-[1.9rem] font-medium text-[#14261F] leading-snug">
                 Your DeenNotes journey is ready.
               </h2>
               <p className="text-muted leading-relaxed text-[1.02rem]">
@@ -310,7 +310,7 @@ export function OnboardingScreen() {
               <Link
                 href="/app?from=onboarding"
                 onClick={() => finish()}
-                className="inline-flex mt-8 w-full max-w-xs mx-auto items-center justify-center rounded-2xl bg-emerald-950 px-6 py-4 text-base font-semibold text-[#fcfbf7] shadow-md hover:bg-emerald-900 transition-colors"
+                className="inline-flex mt-8 w-full max-w-xs mx-auto items-center justify-center rounded-2xl bg-emerald-950 px-6 py-4 text-base font-semibold text-[#FBF7EC] shadow-md hover:bg-emerald-900 transition-colors"
               >
                 Begin
               </Link>
@@ -328,7 +328,7 @@ export function OnboardingScreen() {
               onClick={() => setStep((s) => Math.max(0, s - 1))}
               className={
                 canBack
-                  ? "rounded-2xl border border-black/12 px-5 py-3.5 text-sm font-semibold text-[#2C2419] hover:bg-white/70"
+                  ? "rounded-2xl border border-line px-5 py-3.5 text-sm font-semibold text-[#14261F] hover:bg-surface"
                   : "rounded-2xl border border-transparent px-5 py-3.5 text-sm font-semibold text-muted cursor-not-allowed"
               }
             >
@@ -340,7 +340,7 @@ export function OnboardingScreen() {
                 disabled={goals.length === 0}
                 onClick={() => setStep(7)}
                 className={cn(
-                  "flex-1 rounded-2xl px-8 py-3.5 text-sm font-semibold text-[#fcfbf7] shadow-md",
+                  "flex-1 rounded-2xl px-8 py-3.5 text-sm font-semibold text-[#FBF7EC] shadow-md",
                   goals.length === 0
                     ? "bg-emerald-950/35 cursor-not-allowed"
                     : "bg-emerald-950 hover:bg-emerald-900",
@@ -352,7 +352,7 @@ export function OnboardingScreen() {
               <button
                 type="button"
                 onClick={() => setStep((s) => Math.min(7, s + 1))}
-                className="flex-1 rounded-2xl bg-emerald-950 px-8 py-3.5 text-sm font-semibold text-[#fcfbf7] shadow-md hover:bg-emerald-900"
+                className="flex-1 rounded-2xl bg-emerald-950 px-8 py-3.5 text-sm font-semibold text-[#FBF7EC] shadow-md hover:bg-emerald-900"
               >
                 Continue
               </button>
@@ -375,13 +375,13 @@ function Story({
 }) {
   return (
     <section className="text-center px-2 space-y-5 pt-8">
-      <p className="text-[0.65rem] font-bold uppercase tracking-[0.22em] text-emerald-900/85">
+      <p className="text-xs font-semibold text-emerald-900/85">
         {eyebrow}
       </p>
-      <h1 className="font-display text-[1.75rem] sm:text-[1.9rem] font-semibold text-[#1f1b16] leading-snug">
+      <h1 className="font-display text-[1.75rem] sm:text-[1.9rem] font-medium text-[#14261F] leading-snug">
         {title}
       </h1>
-      <div className="text-[1.02rem] text-[#4a453d] leading-relaxed space-y-3">{body}</div>
+      <div className="text-[1.02rem] text-[#5B6259] leading-relaxed space-y-3">{body}</div>
     </section>
   );
 }

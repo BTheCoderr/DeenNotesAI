@@ -1,51 +1,21 @@
 import { cn } from "@/lib/utils";
 
-import {
-  type BrandSize,
-  wordmarkAiSuffix,
-  wordmarkText,
-} from "./brand-classes";
+import { type BrandSize, wordmarkText } from "./brand-classes";
 
-export type DeenNotesWordmarkProps = {
-  size?: BrandSize;
-  className?: string;
-  /** Include “AI” suffix */
-  withSuffix?: boolean;
-  primaryClassName?: string;
-  suffixClassName?: string;
-};
+type Props = { size?: BrandSize; className?: string };
 
-/**
- * Typographic row: DeenNotes (serif) + optional AI (sans). No taper — use
- * {@link DeenNotesLogo} for the editorial taper; use this in ShareCard / dense UI.
- */
-export function DeenNotesWordmark({
-  size = "md",
-  className,
-  withSuffix = true,
-  primaryClassName = "text-accent",
-  suffixClassName = "text-accent",
-}: DeenNotesWordmarkProps) {
+/** The name as live text. Use DeenNotesLogo unless the result is exported as a picture. */
+export function DeenNotesWordmark({ size = "md", className }: Props) {
   return (
     <span
       className={cn(
-        "inline-flex items-baseline font-display font-medium tracking-tight leading-none",
+        "inline-flex items-baseline font-display font-medium leading-none text-accent",
         wordmarkText[size],
         className,
       )}
     >
-      <span className={cn(primaryClassName)}>DeenNotes</span>
-      {withSuffix ? (
-        <span
-          className={cn(
-            "ml-[0.2em] align-[0.15em] font-sans uppercase leading-none",
-            wordmarkAiSuffix[size],
-            suffixClassName,
-          )}
-        >
-          AI
-        </span>
-      ) : null}
+      DeenNotes
+      <span className="ml-[0.25em] text-[0.6em] text-goldText">AI</span>
     </span>
   );
 }

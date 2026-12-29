@@ -39,14 +39,14 @@ export function NewDeenNoteSheet({ open, onOpenChange }: Props) {
       <div
         className={cn(
           "relative z-10 w-full max-w-lg md:max-w-md rounded-t-[2.25rem] md:rounded-[1.85rem]",
-          "border border-black/8 bg-[#FEFDFB] shadow-[0_-8px_40px_rgba(40,36,30,0.12)] max-h-[88dvh] flex flex-col",
+          "border border-line bg-[#FFFCF4] shadow-[0_-8px_40px_rgba(40,36,30,0.12)] max-h-[88dvh] flex flex-col",
         )}
       >
         <div className="mx-auto mt-3 h-1 w-12 rounded-full bg-black/10 md:hidden" />
         <div className="px-5 pt-5 pb-4 space-y-2">
           <h2
             id="new-deennote-title"
-            className="font-display text-[1.35rem] font-semibold text-[#2C2419] text-center tracking-tight"
+            className="font-display text-[1.35rem] font-medium text-[#14261F] text-center tracking-tight"
           >
             New
           </h2>
@@ -62,17 +62,17 @@ export function NewDeenNoteSheet({ open, onOpenChange }: Props) {
                 href={`/app/new?mode=${item.mode}`}
                 onClick={() => onOpenChange(false)}
                 className={cn(
-                  "flex items-center gap-3 rounded-2xl border border-black/[0.07] bg-white/90 px-4 py-3.5 shadow-sm",
-                  "transition hover:border-emerald-900/20 hover:bg-[#F9F6F1] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-800",
+                  "flex items-center gap-3 rounded-2xl border border-line bg-surface px-4 py-3.5 shadow-sm",
+                  "transition hover:border-emerald-900/20 hover:bg-[#FBF7EC] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-800",
                 )}
               >
                 <div className="min-w-0 flex-1 text-left">
                   <div className="flex items-center gap-2 flex-wrap">
-                    <p className="font-display text-[0.98rem] font-semibold text-[#2C2419]">
+                    <p className="font-display text-[0.98rem] font-medium text-[#14261F]">
                       {item.title}
                     </p>
                     {item.comingSoon ? (
-                      <span className="text-[0.6rem] uppercase font-bold tracking-wide text-amber-900/90 bg-amber-100 px-2 py-0.5 rounded-full">
+                      <span className="text-xs font-semibold text-amber-900/90 bg-amber-100 px-2 py-0.5 rounded-full">
                         Soon
                       </span>
                     ) : null}
@@ -95,7 +95,7 @@ export function NewDeenNoteSheet({ open, onOpenChange }: Props) {
           <button
             type="button"
             onClick={() => onOpenChange(false)}
-            className="h-11 w-11 rounded-full border border-black/10 bg-white text-muted flex items-center justify-center text-lg shadow-sm hover:bg-background"
+            className="h-11 w-11 rounded-full border border-line bg-surface text-muted flex items-center justify-center text-lg shadow-sm hover:bg-background"
             aria-label="Close"
           >
             ×

@@ -8,7 +8,7 @@ Manual checklist for ~10 beta users. Run in **staging** first, then **production
 - [ ] `001_init.sql` and **`002_short_summary_main_reminder.sql`** applied (or fresh `001` that already includes `short_summary` / `main_reminder`).
 - [ ] Supabase **Authentication → URL configuration**: Site URL and redirect URLs match your deployment (e.g. `https://yourapp.vercel.app/auth/callback`).
 - [ ] Env vars set: `NEXT_PUBLIC_SUPABASE_URL`, **`NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`** (preferred) and/or `NEXT_PUBLIC_SUPABASE_ANON_KEY` as fallback, `AI_PROVIDER`, matching provider API key. After changes to `NEXT_PUBLIC_*`, **Clear cache and deploy** on Netlify. `SUPABASE_SERVICE_ROLE_KEY` only on the server if used—never `NEXT_PUBLIC_*`.
-- [ ] Optional: `NEXT_PUBLIC_BETA_FEEDBACK_EMAIL` for one-click feedback mailto recipient.
+- [ ] Contact form: send a test message on the live site and check it arrives (Netlify → Forms).
 
 ## Security & positioning (must pass)
 

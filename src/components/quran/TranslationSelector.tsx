@@ -108,7 +108,7 @@ export function TranslationSelector({
           }}
           className="w-full text-left"
         >
-          <span className="text-[0.58rem] uppercase tracking-[0.16em] text-muted">
+          <span className="text-xs text-muted">
             {row.version ? `v${row.version}` : "—"}
           </span>
           {showPackRow ? (
@@ -158,14 +158,14 @@ export function TranslationSelector({
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Filter by language or translation…"
           className={cn(
-            "w-full rounded-2xl border border-black/[0.08] bg-background px-3 py-2 text-sm text-ink",
+            "w-full rounded-2xl border border-line bg-background px-3 py-2 text-sm text-ink",
             "placeholder:text-muted/80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent",
           )}
         />
         <div className="max-h-[min(22rem,52vh)] space-y-3 overflow-y-auto overscroll-contain pr-1">
           {filteredGroups.map((group) => (
             <section key={group.languageIso} className="space-y-1.5">
-              <h3 className="font-display px-1 text-[0.7rem] font-semibold uppercase tracking-[0.14em] text-accent">
+              <h3 className="font-display px-1 text-xs font-medium text-goldText">
                 {group.languageLabel}{" "}
                 <span className="font-normal text-muted">
                   ({group.languageIso})
@@ -203,7 +203,7 @@ export function TranslationSelector({
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search language or translator…"
             className={cn(
-              "w-full rounded-2xl border border-black/[0.08] bg-surface/90 px-4 py-2.5 text-sm text-ink shadow-inner",
+              "w-full rounded-2xl border border-line bg-surface/90 px-4 py-2.5 text-sm text-ink shadow-inner",
               "placeholder:text-muted/80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent",
             )}
           />
@@ -216,7 +216,7 @@ export function TranslationSelector({
               onClearSelection();
               setOpenIso(null);
             }}
-            className="shrink-0 rounded-full border border-black/12 px-3 py-2 text-xs font-semibold text-muted hover:bg-mint/40 hover:text-accent"
+            className="shrink-0 rounded-full border border-line px-3 py-2 text-xs font-semibold text-muted hover:bg-mint/40 hover:text-accent"
           >
             Clear QuranEnc overlay
           </button>
@@ -230,7 +230,7 @@ export function TranslationSelector({
             <div
               key={group.languageIso}
               className={cn(
-                "overflow-hidden rounded-[1.15rem] border border-black/[0.06] bg-surface/80 transition-colors",
+                "overflow-hidden rounded-[1.15rem] border border-line bg-surface/80 transition-colors",
                 expanded && "border-accent/18 bg-accent-soft/15",
               )}
             >
@@ -245,10 +245,10 @@ export function TranslationSelector({
                 }
               >
                 <span className="min-w-0">
-                  <span className="block font-display text-sm font-semibold text-ink">
+                  <span className="block font-display text-sm font-medium text-ink">
                     {group.languageLabel}
                   </span>
-                  <span className="text-[0.65rem] uppercase tracking-[0.12em] text-muted">
+                  <span className="text-xs text-muted">
                     {group.languageIso.toUpperCase()} · {group.translations.length}{" "}
                     editions
                   </span>
@@ -275,7 +275,7 @@ export function TranslationSelector({
                       ? { duration: 0 }
                       : { duration: 0.26, ease: [0.22, 1, 0.36, 1] }
                   }
-                  className="space-y-1 border-t border-black/[0.05] px-2 pb-2 pt-1"
+                  className="space-y-1 border-t border-line px-2 pb-2 pt-1"
                 >
                   {group.translations.map((row) => (
                     <li key={row.key}>{rowButton(row, group, true)}</li>
@@ -334,7 +334,7 @@ function PackQueueRow({
           type="button"
           onClick={onDequeue}
           title={languageIso}
-          className="rounded-full border border-black/12 bg-mint/30 px-2.5 py-1 text-[0.62rem] font-semibold text-ink hover:bg-mint/50"
+          className="rounded-full border border-line bg-mint/30 px-2.5 py-1 text-[0.62rem] font-semibold text-ink hover:bg-mint/50"
         >
           Queued for download
         </button>

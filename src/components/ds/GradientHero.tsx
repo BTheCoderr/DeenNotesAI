@@ -31,7 +31,7 @@ export function GradientHero({ children, className, glow = true }: Props) {
         aria-hidden
       />
       <div
-        className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_30%_-20%,rgba(18,122,99,0.12),transparent_55%)]"
+        className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_30%_-20%,rgba(11,70,52,0.12),transparent_55%)]"
         aria-hidden
       />
       {glow && !reduceMotion ? (

@@ -41,7 +41,7 @@ export function QuranOAuthCallbackClient({ ok, errorLabel }: Props) {
           : "No authorization code was returned. If you did not start this from DeenNotes, you can close this tab.";
 
   return (
-    <div className="w-full max-w-md rounded-3xl border border-black/[0.06] bg-surface p-8 shadow-card space-y-5 text-center">
+    <div className="w-full max-w-md rounded-3xl border border-line bg-surface p-8 shadow-card space-y-5 text-center">
       <div className="flex justify-center" aria-hidden>
         {phase === "connecting" ? (
           <span className="inline-flex h-14 w-14 items-center justify-center rounded-full border-2 border-accent/25 border-t-accent animate-spin motion-reduce:animate-none motion-reduce:border-accent" />
@@ -57,7 +57,7 @@ export function QuranOAuthCallbackClient({ ok, errorLabel }: Props) {
       </div>
 
       <div className="space-y-2">
-        <h1 className="font-display text-xl font-semibold text-ink sm:text-2xl">
+        <h1 className="font-display text-xl font-medium text-accent sm:text-2xl">
           {title}
         </h1>
         <p className="text-sm text-muted leading-relaxed">{detail}</p>
@@ -79,7 +79,7 @@ export function QuranOAuthCallbackClient({ ok, errorLabel }: Props) {
           </Link>
         </div>
       ) : (
-        <p className="text-[0.65rem] uppercase tracking-[0.14em] text-muted pt-2">
+        <p className="text-xs text-muted pt-2">
           OAuth redirect · Production callback URL
         </p>
       )}

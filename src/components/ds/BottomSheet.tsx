@@ -75,7 +75,7 @@ export function BottomSheet({
             role="dialog"
             aria-modal="true"
             className={cn(
-              "absolute inset-x-0 bottom-0 z-10 flex max-h-[76dvh] w-full flex-col overflow-hidden rounded-t-[1.75rem] border border-black/10 bg-surface shadow-[0_-14px_42px_rgba(28,27,24,0.14)] md:relative md:inset-auto md:max-h-[min(480px,72dvh)] md:w-full md:max-w-lg md:rounded-3xl",
+              "absolute inset-x-0 bottom-0 z-10 flex max-h-[76dvh] w-full flex-col overflow-hidden rounded-t-[1.75rem] border border-line bg-surface shadow-[0_-14px_42px_rgba(20,38,31,0.14)] md:relative md:inset-auto md:max-h-[min(480px,72dvh)] md:w-full md:max-w-lg md:rounded-3xl",
               panelClassName,
             )}
             initial={rm ? false : { y: 48, opacity: 0.94 }}

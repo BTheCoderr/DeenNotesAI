@@ -90,10 +90,10 @@ export function PrayerRamadanScreen() {
   return (
     <div className="max-w-lg mx-auto space-y-8 pb-28">
       <header className="space-y-2">
-        <p className="text-[0.65rem] font-bold uppercase tracking-[0.2em] text-emerald-900/80">
+        <p className="text-xs font-semibold text-emerald-900/80">
           Ramadan
         </p>
-        <h1 className="font-display text-[1.85rem] font-semibold text-ink leading-tight">
+        <h1 className="font-display text-[1.85rem] font-medium text-accent leading-tight">
           A slower pace
         </h1>
         <p className="text-sm text-muted leading-relaxed">
@@ -117,18 +117,18 @@ export function PrayerRamadanScreen() {
       )}
 
       <section className="grid gap-4 sm:grid-cols-2">
-        <div className="rounded-[1.25rem] border border-black/[0.06] bg-gradient-to-b from-[#F4F0E8] to-white p-5 space-y-2 shadow-sm">
-          <p className="text-[0.65rem] font-bold uppercase tracking-[0.18em] text-muted">
+        <div className="rounded-[1.25rem] border border-line bg-gradient-to-b from-[#F2EAD6] to-white p-5 space-y-2 shadow-sm">
+          <p className="text-xs font-semibold text-muted">
             Suhoor close
           </p>
-          <p className="font-display text-lg font-semibold text-ink">Fajr boundary</p>
+          <p className="font-display text-lg font-medium text-ink">Fajr boundary</p>
           <p className="text-sm text-muted leading-relaxed">{suhoorLine ?? "Open Today for times."}</p>
         </div>
         <div className="rounded-[1.25rem] border border-emerald-950/12 bg-emerald-950/[0.07] p-5 space-y-2">
-          <p className="text-[0.65rem] font-bold uppercase tracking-[0.18em] text-emerald-900/70">
+          <p className="text-xs font-semibold text-emerald-900/70">
             Iftar
           </p>
-          <p className="font-display text-lg font-semibold text-emerald-950">Maghrib</p>
+          <p className="font-display text-lg font-medium text-emerald-950">Maghrib</p>
           <p className="text-2xl font-semibold tabular-nums text-emerald-900">
             {iftarEta != null ? formatCountdown(iftarEta) : "—"}
           </p>
@@ -138,21 +138,21 @@ export function PrayerRamadanScreen() {
         </div>
       </section>
 
-      <section className="rounded-[1.35rem] border border-black/[0.06] bg-white/70 p-5 space-y-4">
-        <h2 className="font-display text-lg font-semibold text-ink">Tonight&apos;s rhythm</h2>
+      <section className="rounded-[1.35rem] border border-line bg-surface p-5 space-y-4">
+        <h2 className="font-display text-lg font-medium text-ink">Tonight&apos;s rhythm</h2>
         <p className="text-sm text-muted leading-relaxed">
           Taraweeh reminders will arrive with notifications — for now, hold a gentle intention.
         </p>
         <div className="rounded-2xl border border-dashed border-emerald-950/20 bg-stone-50/80 px-4 py-4 space-y-2">
-          <p className="text-xs font-bold uppercase tracking-wide text-emerald-900/60">
+          <p className="text-xs font-semibold text-emerald-900/60">
             Ramadan reflection
           </p>
           <p className="text-sm text-muted leading-relaxed">
             One short note after Fajr or after taraweeh — not to optimize, but to remember.
           </p>
         </div>
-        <div className="rounded-2xl border border-black/[0.06] bg-[#F9F6F1]/80 px-4 py-4 space-y-2">
-          <p className="text-xs font-bold uppercase tracking-wide text-muted">Tonight&apos;s ayah</p>
+        <div className="rounded-2xl border border-line bg-[#FBF7EC]/80 px-4 py-4 space-y-2">
+          <p className="text-xs font-semibold text-muted">Tonight&apos;s ayah</p>
           <p className="text-sm text-muted leading-relaxed">
             Open the Qur&apos;an reader when you are ready — we keep your place on this device.
           </p>
@@ -163,8 +163,8 @@ export function PrayerRamadanScreen() {
             Browse mushaf →
           </Link>
         </div>
-        <div className="rounded-2xl border border-black/[0.06] px-4 py-4 space-y-2">
-          <p className="text-xs font-bold uppercase tracking-wide text-muted">Post-taraweeh notes</p>
+        <div className="rounded-2xl border border-line px-4 py-4 space-y-2">
+          <p className="text-xs font-semibold text-muted">Post-taraweeh notes</p>
           <p className="text-sm text-muted leading-relaxed">
             If an ayah stayed with you, capture it without pressure — DeenNotes is a quiet shelf.
           </p>
@@ -178,14 +178,14 @@ export function PrayerRamadanScreen() {
       </section>
 
       {ramadan?.hijriRamadan?.days?.length ? (
-        <section className="rounded-[1.35rem] border border-black/[0.06] bg-[#F9F6F1]/90 p-5 space-y-3">
-          <h3 className="font-display text-base font-semibold text-ink">Ramadan calendar (Hijri 9)</h3>
+        <section className="rounded-[1.35rem] border border-line bg-[#FBF7EC]/90 p-5 space-y-3">
+          <h3 className="font-display text-base font-medium text-ink">Ramadan calendar (Hijri 9)</h3>
           <p className="text-xs text-muted">
             Gregorian overlap {ramadan.gregorianMonth ?? "—"} / {ramadan.gregorianYear ?? "—"}
           </p>
           <ul className="max-h-60 overflow-y-auto space-y-1.5 text-sm">
             {ramadan.hijriRamadan.days.slice(0, 10).map((d, i) => (
-              <li key={i} className="flex justify-between gap-2 text-muted border-b border-black/[0.04] pb-1.5">
+              <li key={i} className="flex justify-between gap-2 text-muted border-b border-line pb-1.5">
                 <span className="text-ink font-medium">{d.hijriLabel}</span>
                 <span className="tabular-nums text-xs">{d.gregorianReadable}</span>
               </li>

@@ -2,111 +2,151 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 
+import { authLink, FormError, PasswordField, SubmitButton, TextField } from "@/components/form-fields";
+import { authMessage } from "@/lib/auth-messages";
+import { safeAppPath } from "@/lib/safe-app-path";
 import { createClient } from "@/lib/supabase/client";
 
 export function SignupForm() {
   const router = useRouter();
+  const next = safeAppPath(useSearchParams().get("next"));
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [displayName, setDisplayName] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [sentTo, setSentTo] = useState<string | null>(null);
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     setLoading(true);
     setError(null);
-    const supabase = createClient();
-    const { error: signError } = await supabase.auth.signUp({
-      email,
-      password,
-      options: {
-        data: { display_name: displayName || undefined },
-        emailRedirectTo: `${window.location.origin}/auth/callback`,
-      },
-    });
-    if (signError) {
-      if (process.env.NODE_ENV === "development") {
-        const e = signError as Error & { status?: number };
-        console.log("[deennotes signup]", {
-          name: e.name,
-          message: e.message,
-          status: typeof e.status === "number" ? e.status : undefined,
-        });
+    const address = email.trim();
+    try {
+      const { data, error: refused } = await createClient().auth.signUp({
+        email: address,
+        password,
+        options: { emailRedirectTo: `${window.location.origin}/auth/callback` },
+      });
+      if (refused) {
+        setError(authMessage(refused));
+        return;
       }
-      setError(signError.message);
+      if (!data.session) {
+        setSentTo(address);
+        return;
+      }
+      router.replace(next);
+      router.refresh();
+    } catch {
+      setError(authMessage({}));
+    } finally {
       setLoading(false);
-      return;
     }
-    router.replace("/app");
-    router.refresh();
   }
 
+  if (sentTo) return <CheckEmail email={sentTo} onChange={() => setSentTo(null)} />;
+
   return (
-    <form
-      onSubmit={onSubmit}
-      className="space-y-4 rounded-2xl border border-black/5 bg-surface p-6 shadow-card"
-    >
-      <div>
-        <label className="block text-sm font-medium text-ink mb-1.5">
-          Name (optional)
-        </label>
-        <input
-          type="text"
-          autoComplete="name"
-          value={displayName}
-          onChange={(e) => setDisplayName(e.target.value)}
-          className="w-full rounded-xl border border-black/10 bg-background px-3 py-2.5 text-ink outline-none focus:ring-2 focus:ring-accent/30"
-        />
-      </div>
-      <div>
-        <label className="block text-sm font-medium text-ink mb-1.5">
-          Email
-        </label>
-        <input
-          type="email"
-          autoComplete="email"
-          required
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          className="w-full rounded-xl border border-black/10 bg-background px-3 py-2.5 text-ink outline-none focus:ring-2 focus:ring-accent/30"
-        />
-      </div>
-      <div>
-        <label className="block text-sm font-medium text-ink mb-1.5">
-          Password
-        </label>
-        <input
-          type="password"
-          autoComplete="new-password"
-          required
-          minLength={8}
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          className="w-full rounded-xl border border-black/10 bg-background px-3 py-2.5 text-ink outline-none focus:ring-2 focus:ring-accent/30"
-        />
-        <p className="mt-1 text-xs text-muted">At least 8 characters.</p>
-      </div>
-      {error ? (
-        <p className="text-sm text-red-700" role="alert">
-          {error}
-        </p>
-      ) : null}
-      <button
-        type="submit"
-        disabled={loading}
-        className="w-full rounded-full bg-accent text-white font-semibold py-3 hover:bg-accent-hover disabled:opacity-60 transition-colors"
-      >
-        {loading ? "Creating account…" : "Create account"}
-      </button>
-      <p className="text-sm text-muted text-center">
+    <form onSubmit={onSubmit} className="space-y-5">
+      <TextField
+        label="Email"
+        type="email"
+        autoComplete="email"
+        required
+        value={email}
+        onChange={setEmail}
+      />
+      <PasswordField
+        label="Password"
+        hint="At least 8 characters."
+        autoComplete="new-password"
+        required
+        minLength={8}
+        value={password}
+        onChange={setPassword}
+      />
+      {error ? <FormError>{error}</FormError> : null}
+      <SubmitButton busy={loading}>
+        {loading ? "Creating your account…" : "Create free account"}
+      </SubmitButton>
+      <p className="text-center text-sm leading-relaxed text-muted">
+        By creating an account you agree to the{" "}
+        <Link href="/terms" className={authLink}>
+          Terms
+        </Link>{" "}
+        and{" "}
+        <Link href="/privacy" className={authLink}>
+          Privacy policy
+        </Link>
+        .
+      </p>
+      <p className="border-t border-line pt-5 text-center text-muted">
         Already have an account?{" "}
-        <Link href="/login" className="text-accent font-medium hover:underline">
+        <Link href={`/login?next=${encodeURIComponent(next)}`} className={authLink}>
           Sign in
         </Link>
       </p>
     </form>
+  );
+}
+
+function CheckEmail({ email, onChange }: { email: string; onChange: () => void }) {
+  const [state, setState] = useState<"idle" | "sending" | "sent">("idle");
+  const [error, setError] = useState<string | null>(null);
+
+  async function resend() {
+    setState("sending");
+    setError(null);
+    try {
+      const { error: refused } = await createClient().auth.resend({
+        type: "signup",
+        email,
+        options: { emailRedirectTo: `${window.location.origin}/auth/callback` },
+      });
+      if (refused) {
+        setError(authMessage(refused));
+        setState("idle");
+        return;
+      }
+      setState("sent");
+    } catch {
+      setError(authMessage({}));
+      setState("idle");
+    }
+  }
+
+  return (
+    <div className="space-y-5 border-t border-line pt-6">
+      <div role="status" className="space-y-3">
+        <h2 className="font-display text-2xl text-ink">Check your email</h2>
+        <p className="leading-relaxed text-ink">
+          Open the link we sent to <strong className="break-words font-semibold">{email}</strong> to
+          finish. If it isn’t there in a few minutes, look in your spam folder.
+        </p>
+        <p className="text-sm leading-relaxed text-muted">
+          Already had an account with this email? No new link is sent.{" "}
+          <Link href="/login" className={authLink}>
+            Sign in
+          </Link>{" "}
+          instead.
+        </p>
+      </div>
+      {error ? <FormError>{error}</FormError> : null}
+      <div className="flex flex-wrap gap-x-6">
+        <button
+          type="button"
+          onClick={() => void resend()}
+          disabled={state !== "idle"}
+          className={`min-h-[44px] ${authLink} disabled:text-muted disabled:no-underline`}
+        >
+          {state === "sent" ? "Sent again" : state === "sending" ? "Sending…" : "Send it again"}
+        </button>
+        <button type="button" onClick={onChange} className={`min-h-[44px] ${authLink}`}>
+          Use a different email
+        </button>
+      </div>
+    </div>
   );
 }

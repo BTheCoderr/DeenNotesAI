@@ -1,6 +1,5 @@
 import Link from "next/link";
 
-import { betaFeedbackMailto } from "@/lib/constants";
 
 function FaqAccordion() {
   const items = [
@@ -30,7 +29,7 @@ function FaqAccordion() {
     },
     {
       q: "How do I give feedback?",
-      a: "Use Feedback in Settings to email the beta team—we read every heartfelt note.",
+      a: "Use Feedback in Settings to message us.",
     },
   ];
 
@@ -39,15 +38,15 @@ function FaqAccordion() {
       {items.map(({ q, a }) => (
         <details
           key={q}
-          className="group rounded-2xl border border-black/[0.06] bg-surface shadow-sm px-4 py-1 open:shadow-card open:border-accent/15"
+          className="group rounded-2xl border border-line bg-surface shadow-sm px-4 py-1 open:shadow-card open:border-accent/15"
         >
-          <summary className="cursor-pointer list-none py-3.5 flex items-center justify-between gap-4 font-display font-semibold text-ink text-[0.95rem] [&::-webkit-details-marker]:hidden">
+          <summary className="cursor-pointer list-none py-3.5 flex items-center justify-between gap-4 font-display font-medium text-ink text-[0.95rem] [&::-webkit-details-marker]:hidden">
             {q}
             <span className="text-accent text-lg leading-none shrink-0 group-open:rotate-180 transition-transform">
               ▾
             </span>
           </summary>
-          <p className="text-sm text-muted leading-relaxed pb-4 border-t border-black/5 mt-2 pt-3">{a}</p>
+          <p className="text-sm text-muted leading-relaxed pb-4 border-t border-line mt-2 pt-3">{a}</p>
         </details>
       ))}
     </div>
@@ -64,7 +63,7 @@ export default function FaqPage() {
         >
           ← Settings
         </Link>
-        <h1 className="font-display text-3xl font-semibold text-ink">FAQ</h1>
+        <h1 className="font-display text-3xl font-medium text-accent">FAQ</h1>
         <p className="text-muted text-sm mt-2 leading-relaxed">
           Honest answers about reflection, safety, and what&apos;s next.
         </p>
@@ -72,9 +71,9 @@ export default function FaqPage() {
       <FaqAccordion />
       <p className="text-center text-sm text-muted pb-8">
         Still curious?{" "}
-        <a className="font-semibold text-accent hover:underline" href={betaFeedbackMailto()}>
-          Email feedback
-        </a>
+        <Link className="font-semibold text-accent hover:underline" href="/contact">
+          Send us a message
+        </Link>
       </p>
     </div>
   );

@@ -1,15 +1,15 @@
-import { betaFeedbackMailto } from "@/lib/constants";
+import Link from "next/link";
 
 export function BetaFeedbackCta({ className }: { className?: string }) {
   return (
-    <a
-      href={betaFeedbackMailto()}
+    <Link
+      href="/contact"
       className={
         className ??
         "inline-flex items-center gap-2 text-sm font-semibold text-accent hover:underline"
       }
     >
-      Testing DeenNotes? Send feedback
-    </a>
+      Send feedback
+    </Link>
   );
 }

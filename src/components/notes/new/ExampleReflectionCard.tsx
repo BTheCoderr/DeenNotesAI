@@ -1,19 +1,19 @@
-import { DeenNotesSecondaryMark } from "@/components/brand/DeenNotesSecondaryMark";
+import { DeenNotesMark } from "@/components/brand/DeenNotesMark";
 
 export function ExampleReflectionCard() {
   return (
     <section
       aria-labelledby="today-reflection-title"
-      className="rounded-2xl bg-[#F6F4F0] px-5 py-7 shadow-sm text-center space-y-6 border border-[#CFE8E0]/80"
+      className="rounded-2xl bg-[#FBF7EC] px-5 py-7 shadow-sm text-center space-y-6 border border-[#E3EDDF]/80"
     >
       <div className="flex justify-center">
-        <DeenNotesSecondaryMark size="sm" className="text-[#127A63]" />
+        <DeenNotesMark className="h-9 w-auto" />
       </div>
       <h2
         id="today-reflection-title"
-        className="font-display text-sm font-semibold uppercase tracking-[0.14em] text-[#127A63]/85"
+        className="font-display text-sm font-medium text-[#0B4634]/85"
       >
-        Today&apos;s Reflection
+        An example reflection
       </h2>
 
       <div className="space-y-6">
@@ -23,25 +23,25 @@ export function ExampleReflectionCard() {
         </p>
 
         <div className="space-y-3 text-left max-w-sm mx-auto">
-          <p className="text-center text-xs font-medium uppercase tracking-wide text-[#127A63]/80">
+          <p className="text-center text-xs font-medium text-[#0B4634]/80">
             This week
           </p>
           <ul className="space-y-3 text-[0.95rem] text-ink/90 leading-relaxed">
             <li className="flex gap-2 justify-start text-left">
-              <span className="text-[#127A63] mt-0.5" aria-hidden>
+              <span className="text-[#0B4634] mt-0.5" aria-hidden>
                 ·
               </span>
               Pause before reacting when stress hits — one breath, one dhikr.
             </li>
             <li className="flex gap-2 justify-start text-left">
-              <span className="text-[#127A63] mt-0.5" aria-hidden>
+              <span className="text-[#0B4634] mt-0.5" aria-hidden>
                 ·
               </span>
               Revisit &quot;after hardship comes ease&quot; once daily, briefly
               and sincerely.
             </li>
             <li className="flex gap-2 justify-start text-left">
-              <span className="text-[#127A63] mt-0.5" aria-hidden>
+              <span className="text-[#0B4634] mt-0.5" aria-hidden>
                 ·
               </span>
               Protect one small good deed — no new heroics.
@@ -50,7 +50,7 @@ export function ExampleReflectionCard() {
         </div>
 
         <div className="space-y-2 pt-1">
-          <p className="text-xs font-medium uppercase tracking-wide text-[#127A63]/80">
+          <p className="text-xs font-medium text-[#0B4634]/80">
             Reflection question
           </p>
           <p className="text-[0.95rem] text-ink/85 leading-relaxed italic text-balance">
@@ -59,11 +59,11 @@ export function ExampleReflectionCard() {
           </p>
         </div>
 
-        <div className="space-y-2 border-t border-[#CFE8E0] pt-5">
-          <p className="text-xs font-medium uppercase tracking-wide text-[#127A63]/80">
+        <div className="space-y-2 border-t border-[#E3EDDF] pt-5">
+          <p className="text-xs font-medium text-[#0B4634]/80">
             Dua
           </p>
-          <p className="text-[0.95rem] text-[#127A63] font-medium leading-relaxed">
+          <p className="text-[0.95rem] text-[#0B4634] font-medium leading-relaxed">
             Rabbana afrigh &apos;alayna sabran wa thabbit aqdamana…
           </p>
           <p className="text-xs text-muted leading-relaxed">

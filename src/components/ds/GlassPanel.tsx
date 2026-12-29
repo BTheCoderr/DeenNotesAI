@@ -10,7 +10,7 @@ export function GlassPanel({ children, className, ...rest }: Props) {
   return (
     <div
       className={cn(
-        "rounded-2xl border border-white/35 bg-surface/80 shadow-elev-1 backdrop-blur-xl supports-[backdrop-filter]:bg-surface/65",
+        "rounded-2xl border border-line bg-surface/80 shadow-elev-1 backdrop-blur-xl supports-[backdrop-filter]:bg-surface/65",
         className,
       )}
       {...rest}

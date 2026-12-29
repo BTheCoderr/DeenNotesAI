@@ -1,6 +1,7 @@
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { type NextRequest, NextResponse } from "next/server";
 
+import { accountGateUrl, needsAccount } from "@/lib/account-gate";
 import { safeAppPath } from "@/lib/safe-app-path";
 
 import { getSupabaseBrowserConfig } from "./env";
@@ -34,34 +35,22 @@ export async function updateSession(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser();
 
-  const path = request.nextUrl.pathname;
-  const isApp = path.startsWith("/app");
+  const { pathname, search, searchParams } = request.nextUrl;
 
-  if (process.env.NODE_ENV === "development") {
-    const hasAuthCookies = request.cookies
-      .getAll()
-      .some((c) => c.name.startsWith("sb-"));
-    console.log("[deennotes middleware]", {
-      pathname: path,
-      hasSession: Boolean(user),
-      hasAuthCookies,
-      redirectedToLogin: Boolean(!user && isApp),
-    });
+  /** Redirects must carry any refreshed session cookies, or the browser keeps the old ones. */
+  function redirectTo(path: string) {
+    const response = NextResponse.redirect(new URL(path, request.url));
+    supabaseResponse.cookies.getAll().forEach((cookie) => response.cookies.set(cookie));
+    return response;
   }
 
-  if (!user && isApp) {
-    const url = request.nextUrl.clone();
-    url.pathname = "/login";
-    url.searchParams.set("next", path);
-    return NextResponse.redirect(url);
+  if (!user && needsAccount(pathname)) {
+    const returning = request.cookies.getAll().some((c) => c.name.startsWith("sb-"));
+    return redirectTo(accountGateUrl(pathname, search, returning));
   }
 
-  if (user && (path.startsWith("/login") || path.startsWith("/signup"))) {
-    const url = request.nextUrl.clone();
-    const next = request.nextUrl.searchParams.get("next");
-    url.pathname = safeAppPath(next);
-    url.search = "";
-    return NextResponse.redirect(url);
+  if (user && (pathname === "/login" || pathname === "/signup")) {
+    return redirectTo(safeAppPath(searchParams.get("next")));
   }
 
   return supabaseResponse;

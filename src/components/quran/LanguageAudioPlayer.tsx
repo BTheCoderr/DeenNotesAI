@@ -104,7 +104,7 @@ export function LanguageAudioPlayer({
           {loading ? (
             <span
               className={cn(
-                "h-4 w-4 rounded-full border-2 border-white/40 border-t-white",
+                "h-4 w-4 rounded-full border-2 border-line border-t-white",
                 !rm && "animate-spin",
               )}
               aria-hidden
@@ -117,7 +117,7 @@ export function LanguageAudioPlayer({
         </button>
 
         <div className="min-w-0 flex-1">
-          <p className="truncate font-display text-sm font-semibold text-ink">
+          <p className="truncate font-display text-sm font-medium text-ink">
             {ayahCaption}
           </p>
           <p className="mt-0.5 text-[0.66rem] text-muted leading-snug">
@@ -127,7 +127,7 @@ export function LanguageAudioPlayer({
             href={QURANENC_TERMS_URL}
             target="_blank"
             rel="noreferrer"
-            className="mt-2 inline-flex text-[0.58rem] font-medium uppercase tracking-wide text-accent/90 underline-offset-2 hover:underline"
+            className="mt-2 inline-flex text-xs font-medium text-goldText underline-offset-2 hover:underline"
           >
             QuranEnc · terms & attribution
           </a>

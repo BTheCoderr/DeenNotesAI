@@ -29,7 +29,7 @@ export function PrayerSubnav() {
               "shrink-0 rounded-full px-3.5 py-2 text-xs font-semibold transition-colors border",
               active
                 ? "bg-emerald-950 text-white border-emerald-950 shadow-sm"
-                : "bg-stone-100/90 text-emerald-950/85 border-black/[0.06] hover:bg-stone-200/90",
+                : "bg-stone-100/90 text-emerald-950/85 border-line hover:bg-stone-200/90",
             ].join(" ")}
           >
             {label}

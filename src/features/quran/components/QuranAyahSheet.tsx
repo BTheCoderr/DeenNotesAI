@@ -127,7 +127,7 @@ export function QuranAyahSheet({
 
           <motion.div
             className={cn(
-              "relative mt-auto flex max-h-[92dvh] w-full flex-col rounded-t-[1.75rem] border border-black/10 bg-gradient-to-b from-surface to-background shadow-[0_-16px_48px_rgba(28,27,24,0.14)] md:mt-0 md:max-h-none md:h-full md:max-w-md md:rounded-none md:border-l md:border-t-0 md:shadow-card",
+              "relative mt-auto flex max-h-[92dvh] w-full flex-col rounded-t-[1.75rem] border border-line bg-gradient-to-b from-surface to-background shadow-[0_-16px_48px_rgba(20,38,31,0.14)] md:mt-0 md:max-h-none md:h-full md:max-w-md md:rounded-none md:border-l md:border-t-0 md:shadow-card",
             )}
             initial={
               reduceMotion
@@ -150,12 +150,12 @@ export function QuranAyahSheet({
               <span className="h-1 w-11 rounded-full bg-black/12" aria-hidden />
             </div>
 
-            <div className="flex items-center justify-between gap-3 border-b border-black/[0.06] px-5 py-4 md:bg-surface/95 md:backdrop-blur-md md:sticky md:top-0 md:z-10">
+            <div className="flex items-center justify-between gap-3 border-b border-line px-5 py-4 md:bg-surface/95 md:backdrop-blur-md md:sticky md:top-0 md:z-10">
               <div>
-                <p className="text-[0.7rem] font-bold uppercase tracking-[0.14em] text-accent">
+                <p className="text-xs font-semibold text-goldText">
                   Tafsir & context
                 </p>
-                <p className="font-display text-lg font-semibold text-ink mt-0.5">
+                <p className="font-display text-lg font-medium text-ink mt-0.5">
                   Surah {surah} · Ayah {ayah}
                 </p>
                 <p className="text-[0.65rem] text-muted mt-1 max-w-[18rem] leading-snug">
@@ -165,7 +165,7 @@ export function QuranAyahSheet({
               <button
                 type="button"
                 onClick={onClose}
-                className="shrink-0 rounded-full border border-black/12 bg-background/80 px-3.5 py-2 text-xs font-semibold text-muted hover:border-accent/30 hover:text-accent"
+                className="shrink-0 rounded-full border border-line bg-background/80 px-3.5 py-2 text-xs font-semibold text-muted hover:border-accent/30 hover:text-accent"
               >
                 Close
               </button>
@@ -190,7 +190,7 @@ export function QuranAyahSheet({
               ) : verse ? (
                 <div className="space-y-6 motion-safe:animate-quran-soft-in motion-reduce:animate-none">
                   <p
-                    className="text-right text-[1.35rem] leading-[2.12] text-ink sm:text-xl tracking-[0.02em]"
+                    className="text-right font-arabic text-[1.6rem] leading-[2.12] text-ink"
                     dir="rtl"
                     lang="ar"
                     translate="no"
@@ -200,8 +200,8 @@ export function QuranAyahSheet({
                   </p>
 
                   {verse.translations?.[0]?.text ? (
-                    <section className="rounded-2xl border border-black/[0.06] bg-surface px-4 py-4 shadow-sm">
-                      <p className="text-[0.65rem] font-semibold uppercase tracking-wide text-muted">
+                    <section className="rounded-2xl border border-line bg-surface px-4 py-4 shadow-sm">
+                      <p className="text-xs font-semibold text-muted">
                         Translation
                       </p>
                       <p className="mt-2 text-sm text-ink/90 leading-relaxed">
@@ -211,7 +211,7 @@ export function QuranAyahSheet({
                   ) : null}
 
                   <section className="rounded-2xl border border-accent/20 bg-gradient-to-br from-accent-soft/35 via-mint/20 to-surface px-4 py-4 shadow-sm">
-                    <p className="text-[0.65rem] font-semibold uppercase tracking-wide text-accent">
+                    <p className="text-xs font-semibold text-goldText">
                       {verse.tafsirs?.[0]?.resourceName
                         ? `Tafsir · ${verse.tafsirs[0].resourceName}`
                         : "Tafsir preview"}

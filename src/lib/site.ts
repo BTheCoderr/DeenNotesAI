@@ -12,13 +12,11 @@ export function getSiteUrl(): string {
   return "http://localhost:3000";
 }
 
-/** Shown on legal pages; update when counsel revises documents. */
-export const LEGAL_LAST_UPDATED = "May 5, 2026";
+export const SITE_DESCRIPTION =
+  "Read the Quran, follow your prayer times, and keep what stayed with you from an ayah or a khutbah.";
 
-export function supportEmail(): string | undefined {
-  const e = process.env.NEXT_PUBLIC_BETA_FEEDBACK_EMAIL?.trim();
-  return e || undefined;
-}
+/** Shown on legal pages; update when counsel revises documents. */
+export const LEGAL_LAST_UPDATED = "December 29, 2026";
 
 /** SEO bundle for public static routes (canonical + OG + Twitter summary). */
 export function publicPageMeta(
@@ -40,11 +38,13 @@ export function publicPageMeta(
       siteName: "DeenNotes AI",
       title: fullTitle,
       description,
+      images: [{ url: "/og.png", width: 1200, height: 630, alt: "DeenNotes AI" }],
     },
     twitter: {
       card: "summary_large_image" as const,
       title: fullTitle,
       description,
+      images: ["/og.png"],
     },
     robots: { index: true, follow: true } as const,
   };
