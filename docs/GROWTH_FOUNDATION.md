@@ -32,3 +32,7 @@ Screenshot narrative using actual in-app features: Today / Prayer schedule / Qur
 
 ## Next
 Verify existing App Store impressions vs first-time downloads by source/date; obtain RevenueCat aggregate metrics, then prioritize the biggest demonstrated bottleneck. No production changes until explicit release review.
+
+## Plus screen A/B test
+- The RevenueCat offering decides which plan is selected when the Plus screen opens: `dn11_selection_b` starts on Monthly; `dn11_selection_a`, `default` and anything unknown start on Yearly. Prices, plans and words are the same for everyone, and a tapped plan is never overridden.
+- The app tells RevenueCat once per opening that the Plus screen was shown, with that offering. This goes to RevenueCat under its customer ID, separately from the optional usage counts, so the privacy policy and the App Store privacy answers (Usage Data, Product Interaction) should mention it before release.
