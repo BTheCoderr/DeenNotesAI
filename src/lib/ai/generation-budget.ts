@@ -8,7 +8,7 @@ export async function reserveGeneration(userId: string) {
   const key = process.env.REVENUECAT_V1_SECRET_KEY?.trim();
   const role = getSupabaseServiceRoleKey();
   if (!cap || !key || !role) {
-    const missing = [!cap && "AI_DAILY_REQUEST_CAP", !key && "REVENUECAT_V1_SECRET_KEY", !role && "SUPABASE_SERVICE_ROLE_KEY"];
+    const missing = [!cap && "AI_DAILY_REQUEST_CAP", !key && "REVENUECAT_V1_SECRET_KEY", !role && "SUPABASE_SECRET_KEY"];
     throw new Error(`not configured: ${missing.filter(Boolean).join(", ")}`);
   }
   const response = await fetch("https://api.revenuecat.com/v1/subscribers/" + encodeURIComponent(userId), {
@@ -32,10 +32,10 @@ export async function reserveGeneration(userId: string) {
   const admin = createClient(getSupabaseBrowserConfig().url, role, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
-  const { data, error } = await admin.rpc("reserve_ai_generation", {
+  const { data, error, status } = await admin.rpc("reserve_ai_generation", {
     p_user: userId, p_paid: access === "plus", p_cap: cap,
   });
-  if (error || !data) throw new Error(`reservation failed: ${error?.code ?? "no data"}`);
+  if (error || !data) throw new Error(`reservation failed: HTTP ${status}${error?.code ? `, ${error.code}` : ""}`);
   if (data.status === "quota" || data.status === "budget" || data.status === "busy")
     return { denied: String(data.status) };
   const ticket: unknown = data.ticket;
