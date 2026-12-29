@@ -9,9 +9,20 @@ export type Provider = "google" | "apple";
  */
 const appleReadyOnWeb = process.env.NEXT_PUBLIC_APPLE_WEB_SIGN_IN === "true";
 
-/** Which buttons to show, from Supabase's public `/auth/v1/settings` answer. */
+/**
+ * Which buttons to show, from Supabase's public `/auth/v1/settings` answer.
+ *
+ * None while "Confirm email" is off: Supabase joins accounts by email, so someone
+ * could register another person's address first and share the account they later
+ * open with Google or Apple.
+ */
 export function providersFrom(settings: unknown, appleOnWeb = appleReadyOnWeb): Provider[] {
-  const external = (settings as { external?: Record<string, unknown> } | null)?.external;
+  const answer = settings as {
+    external?: Record<string, unknown>;
+    mailer_autoconfirm?: unknown;
+  } | null;
+  if (answer?.mailer_autoconfirm !== false) return [];
+  const { external } = answer;
   const on: Provider[] = [];
   if (external?.apple === true && appleOnWeb) on.push("apple");
   if (external?.google === true) on.push("google");
