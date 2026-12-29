@@ -180,7 +180,7 @@ function ComposeModeScreen() {
         setErr("Your account changed. Reopen this screen before sending.");
         return;
       }
-      const { noteId } = await postGenerateNote(token, body);
+      const { noteId, freeUsed } = await postGenerateNote(token, body);
       saved = true;
       setSavedId(noteId);
       if (id === "record_khutbah" && recordingIdResolved) {
@@ -195,7 +195,7 @@ function ComposeModeScreen() {
         qc.invalidateQueries({ queryKey: deenNotesListQueryKey }),
         logFirstReflectionSavedOnce(),
       ]);
-      router.replace(`/notes/${noteId}`);
+      router.replace(freeUsed ? `/notes/${noteId}?freeUsed=${freeUsed}` : `/notes/${noteId}`);
     } catch (e) {
       if (saved) {
         setErr("Your reflection was saved. Open Reflect to find it.");
@@ -263,9 +263,10 @@ function ComposeModeScreen() {
             <>
               {draft.trim() ? <Text variant="note">{draft.trim()}</Text> : null}
               <Text variant="secondary">
-                AI reflections are saved to an account, so this part needs you to sign in. Your words stay here while you do. Notes never need an account.
+                AI reflections are saved to an account, so this part needs one. It is free and includes five AI reflections. Your words stay here while you set it up. Notes never need an account.
               </Text>
-              <Button label="Sign in" onPress={() => router.push("/login")} />
+              <Button label="Create a free account" onPress={() => router.push("/login?mode=create")} />
+              <Button kind="quiet" label="Sign in" onPress={() => router.push("/login")} />
               <Button kind="text" label="Keep as a note instead" onPress={() => void keepAsNote()} />
             </>
           ) : isKhutbah && khLoading ? (

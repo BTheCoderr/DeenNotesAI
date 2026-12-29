@@ -91,6 +91,11 @@ export function LoginForm() {
       >
         {loading ? "Signing in…" : "Sign in"}
       </button>
+      <p className="text-sm text-center">
+        <Link href="/forgot-password" className="text-accent font-medium hover:underline">
+          Forgot your password?
+        </Link>
+      </p>
       <p className="text-sm text-muted text-center">
         No account?{" "}
         <Link href="/signup" className="text-accent font-medium hover:underline">

@@ -21,6 +21,8 @@ export type QuranPreferenceContract = {
   language?: ReflectionLanguageCode;
   offlineIntent: "none" | "planned" | "downloading" | "ready";
   immersiveReading: boolean;
+  /** Shows the simple Arabic script under each ayah. */
+  simpleArabic?: boolean;
   /** When true, verse audio caches only fetch on unmetered (Wi‑Fi where detectable). */
   audioWifiOnly?: boolean;
   /** Max approximate storage for verse audio (~MB); LRU eviction. */

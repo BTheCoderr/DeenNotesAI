@@ -16,6 +16,8 @@ type Props = {
   onClose: () => void;
   /** Return false to refuse a close, for example while a note is still being saved. */
   canClose?: () => boolean;
+  /** Runs once the sheet has gone, so a full-screen page can open without being trapped behind it. */
+  onClosed?: () => void;
   children: ReactNode;
 };
 
@@ -28,7 +30,7 @@ export function Sheet(props: Props) {
   );
 }
 
-function SheetPanel({ open, title, onClose, canClose, children }: Props) {
+function SheetPanel({ open, title, onClose, canClose, onClosed, children }: Props) {
   const { c, still, gutter } = useTheme();
   const { height } = useWindowDimensions();
   const { bottom } = useSafeAreaInsets();
@@ -37,6 +39,17 @@ function SheetPanel({ open, title, onClose, canClose, children }: Props) {
   const drag = useSharedValue(0);
   const panel = useSharedValue(height);
   const wasOpen = useRef(false);
+
+  const shown = useRef(open);
+  const closed = useRef(onClosed);
+  useEffect(() => { closed.current = onClosed; }, [onClosed]);
+  useEffect(() => {
+    if (mounted) { shown.current = true; return; }
+    if (!shown.current) return;
+    shown.current = false;
+    const id = setTimeout(() => closed.current?.(), 60);
+    return () => clearTimeout(id);
+  }, [mounted]);
 
   if (open && !mounted) setMounted(true);
   useEffect(() => {

@@ -15,6 +15,8 @@ import { HeaderBar } from "../../src/design-system/Chrome";
 import { Ornament, StateMessage } from "../../src/design-system/Status";
 import { Section } from "../../src/design-system/Row";
 import { Text } from "../../src/design-system/Text";
+import { FREE_AI_REFLECTION_LIMIT } from "../../src/contracts/premium";
+import { usePremium } from "../../src/hooks/usePremium";
 import { useMobileSession } from "../../src/hooks/useMobileSession";
 import { formatQuranRefs, useStringLines } from "../../src/lib/note-display";
 import { findRecordingForReflection } from "../../src/lib/khutbah-recordings-storage";
@@ -93,6 +95,8 @@ function DetailSection({ title, lines }: { title: string; lines: string[] }) {
 }
 
 function NoteDetailScreen() {
+  const { isPremium, isHydrated, purchasesAvailable, openPaywall } = usePremium();
+  const freeUsed = Number(useLocalSearchParams<{ freeUsed?: string }>().freeUsed) || 0;
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const auth = useMobileSession();
@@ -197,6 +201,15 @@ function NoteDetailScreen() {
 
           <Button kind="quiet" icon="share" label="Share" onPress={() => void onShare()} style={{ marginTop: 24 }} />
           <Button kind="text" label="Copy the text" onPress={() => void onCopy()} />
+
+          {freeUsed && purchasesAvailable && isHydrated && !isPremium ? (
+            <Section title="Your free AI reflections" top={20}>
+              <Text variant="secondary">
+                {`You have used ${Math.min(freeUsed, FREE_AI_REFLECTION_LIMIT)} of ${FREE_AI_REFLECTION_LIMIT}. Writing your own notes is always free.`}
+              </Text>
+              <Button kind="text" label="See what Plus adds" onPress={() => openPaywall("general")} />
+            </Section>
+          ) : null}
 
           {note.disclaimer ? <Text variant="small">{note.disclaimer}</Text> : null}
         </ScrollView>

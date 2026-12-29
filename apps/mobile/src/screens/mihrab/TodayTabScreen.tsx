@@ -21,6 +21,7 @@ import { ayahReference } from "../../lib/quran/surah-names";
 import type { ContinueReadingState } from "../../lib/quran-continue-reading";
 import { readRamadanCompanion } from "../../lib/ramadan/companion-storage";
 import { readReflectionLibrary } from "../../lib/reflection-library";
+import { readComposeDraft } from "../../lib/compose-draft-storage";
 import { DEFAULT_TODAY_DASHBOARD, visibleTodaySections, type TodayDashboardPrefs, type TodaySectionId } from "../../lib/today-dashboard/dashboard";
 import { readTodayDashboard } from "../../lib/today-dashboard/dashboard-storage";
 import { useTheme } from "../../theme/ThemeProvider";
@@ -66,6 +67,7 @@ export function TodayTabScreen({ prayer, prayerLoading, noLocation, now, reading
   const [recent, setRecent] = useState<{ id: string; title: string }[]>([]);
   const [intentions, setIntentions] = useState<string[]>([]);
   const [weekCount, setWeekCount] = useState(0);
+  const [hasDraft, setHasDraft] = useState(false);
 
   useFocusEffect(
     useCallback(() => {
@@ -78,6 +80,9 @@ export function TodayTabScreen({ prayer, prayerLoading, noLocation, now, reading
         setRecent(rows.slice(0, 3).map((row) => ({ id: row.id, title: row.title })));
         const weekAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
         setWeekCount(rows.filter((row) => new Date(row.created_at).getTime() >= weekAgo).length);
+      });
+      void readComposeDraft(owner, "plain_note").then((draft) => {
+        if (active) setHasDraft(Boolean(draft.trim()));
       });
       void readRamadanCompanion(owner).then((state) => {
         if (active) setIntentions(state.intentions);
@@ -217,7 +222,6 @@ export function TodayTabScreen({ prayer, prayerLoading, noLocation, now, reading
           </View>
         );
       case "prayer":
-        if (resting) return <PrayerLine name="Rest mode is on" relative="Salah checkmarks are paused" onPress={() => router.push("/(tabs)/prayer")} />;
         if (next) return <PrayerLine name={next.name} relative={next.relative} time={next.time} period={next.period} onPress={() => router.push("/(tabs)/prayer")} />;
         if (prayerLoading) {
           return (
@@ -247,7 +251,7 @@ export function TodayTabScreen({ prayer, prayerLoading, noLocation, now, reading
         );
       }
       case "unfinishedReflection":
-        return <Row first title="Return to your draft" sub="Or start a new note" onPress={() => router.push("/compose/plain_note")} />;
+        return <Row first title="Return to your draft" sub="A note you have not finished" onPress={() => router.push("/compose/plain_note")} />;
       case "quickNote":
         return <Row first title="Write a note" sub="Stays on this phone" onPress={() => router.push("/compose/plain_note")} />;
       case "recentReflections":
@@ -291,7 +295,7 @@ export function TodayTabScreen({ prayer, prayerLoading, noLocation, now, reading
         showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={c.emerald} />}
       >
-        {visibleTodaySections(dashboard).map((id, index) => (
+        {visibleTodaySections(dashboard).filter((id) => id !== "unfinishedReflection" || hasDraft).map((id, index) => (
           <View key={id} style={{ marginTop: index === 0 || id === "prayer" ? 0 : 26 }}>
             {renderSection(id)}
           </View>

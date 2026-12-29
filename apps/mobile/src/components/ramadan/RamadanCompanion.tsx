@@ -348,7 +348,7 @@ export function RamadanCompanion({
             {item}
           </Text>
         ))}
-        <NoteInput label="Add a dua" value={dua} onChangeText={setDua} placeholder="A note on charity" />
+        <NoteInput label="Add a dua" value={dua} onChangeText={setDua} placeholder="A dua you want to remember" />
         <Button
           kind="quiet"
           label="Save dua"

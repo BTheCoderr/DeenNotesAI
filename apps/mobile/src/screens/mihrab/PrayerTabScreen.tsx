@@ -169,7 +169,7 @@ export function PrayerTabScreen() {
                   Rest mode is on
                 </Text>
                 <Text variant="secondary" center style={{ marginTop: 10, marginBottom: 18 }}>
-                  Salah checkmarks are paused on this phone. Prayer times and reminders stay the same.
+                  Your salah plan is paused on this phone. Prayer times and reminders stay the same.
                 </Text>
                 <Button kind="quiet" label="Turn off rest mode" disabled={rest.busy} onPress={() => setRestPaused(false)} style={{ alignSelf: "stretch" }} />
               </View>
@@ -224,7 +224,7 @@ export function PrayerTabScreen() {
               />
               <Row leading={<Icon name="today" color={c.goldText} />} title="Calendar" sub="The month, with Hijri dates" onPress={() => router.push(PRAYER_CALENDAR_ROUTE)} />
               <Row leading={<Icon name="prayer" color={c.goldText} />} title="Ramadan" sub={today.isRamadanDay && today.ramadanDay ? `Day ${today.ramadanDay}` : "Prepare, and see when it is expected"} onPress={() => router.push(RAMADAN_ROUTE)} />
-              <Row kind="switch" title="Rest mode" sub="Pauses salah checkmarks. Times and reminders stay the same." value={rest.paused} disabled={!rest.ready || rest.busy} onPress={() => setRestPaused(!rest.paused)} />
+              <Row kind="switch" title="Rest mode" sub="Pauses your salah plan. Times and reminders stay the same." value={rest.paused} disabled={!rest.ready || rest.busy} onPress={() => setRestPaused(!rest.paused)} />
             </Section>
             <Text variant="small" style={{ marginTop: 14 }}>
               {[today.methodLabel, `${school === 1 ? "Hanafi" : "standard"} Asr`].filter(Boolean).join(", ")}. Follow your masjid where it differs.

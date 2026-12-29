@@ -64,7 +64,7 @@ export default function SettingsIndexScreen() {
   const signedIn = Boolean(auth.session);
   return (
     <SettingsPage title="Settings" root>
-      <Row first leading={<Icon name="person" color={c.goldText} />} title={signedIn ? "Your account" : "Sign in"} sub={signedIn ? (auth.session?.user.email ?? "Signed in") : "Optional"} onPress={() => router.push("/settings/account")} />
+      <Row first leading={<Icon name="person" color={c.goldText} />} title={signedIn ? "Your account" : "Create an account or sign in"} sub={signedIn ? (auth.session?.user.email ?? "Signed in") : "Optional. Includes five free AI reflections"} onPress={() => router.push("/settings/account")} />
       <Row
         leading={
           <View style={{ width: 24, alignItems: "center" }}>

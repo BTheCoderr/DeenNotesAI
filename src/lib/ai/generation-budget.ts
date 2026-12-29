@@ -20,10 +20,7 @@ export async function reserveGeneration(userId: string) {
     process.env.REVENUECAT_ALLOW_SANDBOX === "true" &&
       ["deploy-preview", "branch-deploy", "dev"].includes(process.env.CONTEXT ?? ""),
   );
-  if (detail.access === "unknown") {
-    if (detail.reason === "sandbox") throw new Error("Subscription sandbox");
-    throw new Error("Subscription unavailable");
-  }
+  if (detail.access === "unknown") throw new Error("Subscription unavailable");
   const access = detail.access;
   const admin = createClient(getSupabaseBrowserConfig().url, role, {
     auth: { persistSession: false, autoRefreshToken: false },

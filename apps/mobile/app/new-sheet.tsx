@@ -7,6 +7,7 @@ import { IconButton } from "../src/design-system/Button";
 import { Icon } from "../src/design-system/Icon";
 import { Row } from "../src/design-system/Row";
 import { Text } from "../src/design-system/Text";
+import { usePremium } from "../src/hooks/usePremium";
 import { safeBack } from "../src/lib/navigation/safe-back";
 import { ayahReference } from "../src/lib/quran/surah-names";
 import { readContinueReading, type ContinueReadingState } from "../src/lib/quran-continue-reading";
@@ -19,6 +20,8 @@ export default function NewSheetScreen() {
   const navigation = useNavigation();
   const insets = useSafeAreaInsets();
   const { c, gutter } = useTheme();
+  const { isPremium, isHydrated, purchasesAvailable } = usePremium();
+  const recordingLocked = purchasesAvailable && isHydrated && !isPremium;
   const [place, setPlace] = useState<ContinueReadingState | null>(null);
 
   useEffect(() => {
@@ -58,7 +61,7 @@ export default function NewSheetScreen() {
             }
           />
           <Row title="A note" sub="Type or paste anything" leading={lead("pen")} onPress={() => go("/compose/plain_note")} />
-          <Row title="A khutbah" sub="Record it, and mark moments as you listen" leading={lead("mic")} onPress={() => go("/recordings")} />
+          <Row title="A khutbah" sub={recordingLocked ? "Part of Plus. Record it, and mark moments" : "Record it, and mark moments as you listen"} leading={lead("mic")} onPress={() => go("/recordings")} />
         </ScrollView>
       </View>
     </View>

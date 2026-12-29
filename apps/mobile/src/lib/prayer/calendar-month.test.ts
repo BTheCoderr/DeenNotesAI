@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  dayForIso,
+  firstDayToShow,
   cacheKeyForMonth,
   daysInMonth,
   formatMonthHeading,
@@ -90,5 +92,16 @@ describe("prayer calendar month", () => {
     const epoch = Date.parse("2026-12-28T17:05:00.000Z");
     expect(formatPrayerClock(epoch, "UTC", true).period.length).toBeGreaterThan(0);
     expect(formatPrayerClock(epoch, "UTC", false).time).toContain("17");
+  });
+});
+
+describe("moving between months", () => {
+  const today = { year: 2026, month: 12, day: 29 };
+  it("opens today in its own month and the first day elsewhere", () => {
+    expect(firstDayToShow({ year: 2026, month: 12 }, today)).toBe("2026-12-29");
+    expect(firstDayToShow({ year: 2027, month: 1 }, today)).toBe("2027-01-01");
+  });
+  it("never borrows a row that only shares the day number", () => {
+    expect(dayForIso([{ gregorianIso: "2027-01-29" }], "2026-12-29")).toBeUndefined();
   });
 });
