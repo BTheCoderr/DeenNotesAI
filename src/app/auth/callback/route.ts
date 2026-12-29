@@ -21,6 +21,11 @@ export async function GET(request: Request) {
       if (redirectType === "recovery") return NextResponse.redirect(`${origin}/reset-password`);
       return NextResponse.redirect(`${origin}${next}`);
     }
+    // Supabase accepts the link before it sends a code here, so the email is confirmed. Only the
+    // browser differs from the one that asked, which is common when a mail app opens the link.
+    if (error.code === "pkce_code_verifier_not_found") {
+      return NextResponse.redirect(`${origin}/login?notice=opened-elsewhere`);
+    }
   }
 
   return NextResponse.redirect(`${origin}/login?error=auth`);

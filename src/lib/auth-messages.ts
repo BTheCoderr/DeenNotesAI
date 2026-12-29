@@ -2,6 +2,14 @@
 
 type AuthProblem = { code?: string; status?: number; name?: string; message?: string };
 
+/**
+ * With email confirmation on, signing up again with a used email looks like a
+ * success, but no email is sent. An empty identities list is the only sign.
+ */
+export function alreadyHasAccount(user: { identities?: unknown[] | null } | null): boolean {
+  return Array.isArray(user?.identities) && user.identities.length === 0;
+}
+
 export function authMessage(error: AuthProblem): string {
   switch (error.code) {
     case "invalid_credentials":
@@ -17,6 +25,7 @@ export function authMessage(error: AuthProblem): string {
     case "validation_failed":
       return "Check the email address and try again.";
     case "over_email_send_rate_limit":
+      return "We can’t send any more emails right now. Please try again in an hour.";
     case "over_request_rate_limit":
       return "Too many tries just now. Wait a few minutes and try again.";
     case "signup_disabled":

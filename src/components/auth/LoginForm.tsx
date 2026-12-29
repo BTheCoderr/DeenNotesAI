@@ -13,6 +13,7 @@ export function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const requested = searchParams.get("next");
+  const openedElsewhere = searchParams.get("notice") === "opened-elsewhere";
   const linkFailed = searchParams.get("error") === "auth";
 
   const [email, setEmail] = useState("");
@@ -45,6 +46,12 @@ export function LoginForm() {
 
   return (
     <form onSubmit={onSubmit} className="space-y-5">
+      {openedElsewhere && !error ? (
+        <p role="status" className="border-l-2 border-accent pl-4 leading-relaxed text-ink">
+          If you were confirming your email, that’s done. Sign in to continue. If you were
+          resetting your password, open the link in the browser where you asked for it.
+        </p>
+      ) : null}
       {linkFailed && !error ? (
         <FormError>
           We couldn’t finish with that link. If you were confirming your email, it may already be
