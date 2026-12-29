@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 
+import { ProviderButtons } from "@/components/auth/ProviderButtons";
 import { authLink, CheckboxField, FormError, PasswordField, SubmitButton, TextField } from "@/components/form-fields";
 import { alreadyHasAccount, authMessage } from "@/lib/auth-messages";
 import { EMAIL_UPDATES_LABEL, emailUpdatesData } from "@/lib/email-updates";
@@ -104,6 +105,7 @@ export function SignupForm() {
       <SubmitButton busy={loading}>
         {loading ? "Creating your account…" : "Create free account"}
       </SubmitButton>
+      <ProviderButtons next={next} emailUpdates={emailUpdates} />
       <p className="text-center text-sm leading-relaxed text-muted">
         By creating an account you agree to the{" "}
         <Link href="/terms" className={authLink}>
