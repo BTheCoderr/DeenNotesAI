@@ -18,9 +18,9 @@ test("only an active, matching subscription grants Plus", () => {
   expect(check(payload("2026-12-26"))).toBe("free");
   expect(check(payload("2026-12-26",false,"2027-01-01"))).toBe("plus");
   expect(check(payload("2027-01-01",false,undefined,"2026-01-01"))).toBe("free");
-  expect(check(payload("2027-01-01",true))).toBe("unknown");
+  expect(check(payload("2027-01-01",true))).toBe("free");
   expect(subscriptionAccessDetail(payload("2027-01-01", true), "Plus", now, false)).toEqual({
-    access: "unknown",
+    access: "free",
     reason: "sandbox",
   });
   expect(check(payload(null))).toBe("unknown");

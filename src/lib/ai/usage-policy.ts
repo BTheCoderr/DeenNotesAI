@@ -33,7 +33,8 @@ export function subscriptionAccessDetail(
   if (!record(sub) || typeof sub.is_sandbox !== "boolean") {
     return { access: "unknown", reason: "malformed" };
   }
-  if (sub.is_sandbox && !sandbox) return { access: "unknown", reason: "sandbox" };
+  // A test purchase, including App Review's, never grants Plus here. It keeps the five free uses instead of being refused.
+  if (sub.is_sandbox && !sandbox) return { access: "free", reason: "sandbox" };
   if (sub.refunded_at) return { access: "free" };
   if (typeof grant.expires_date !== "string") return { access: "unknown", reason: "malformed" };
   const expiry = Date.parse(grant.expires_date);
