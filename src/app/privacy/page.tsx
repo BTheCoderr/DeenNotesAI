@@ -103,6 +103,18 @@ export default function PrivacyPolicyPage() {
 
         <section className="space-y-3">
           <h2 className="font-display text-lg font-medium text-ink">
+            Subscriptions
+          </h2>
+          <p>
+            Apple takes payment for DeenNotes Plus. RevenueCat, the service that handles our subscriptions, keeps your purchase status under a customer ID. That is a random ID, or your DeenNotes account ID when you are signed in.
+          </p>
+          <p>
+            From version 1.1, the iPhone app also tells RevenueCat each time the Plus screen is shown and which set of plans it showed, under the same customer ID. We use this to see which plans work best. It is separate from the optional usage counts, and turning off &quot;Share usage counts&quot; does not turn it off.
+          </p>
+        </section>
+
+        <section className="space-y-3">
+          <h2 className="font-display text-lg font-medium text-ink">
             Qur&apos;an Foundation &amp; related APIs
           </h2>
           <p>

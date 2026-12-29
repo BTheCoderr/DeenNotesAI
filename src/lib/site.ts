@@ -16,7 +16,7 @@ export const SITE_DESCRIPTION =
   "Read the Quran, follow your prayer times, and keep what stayed with you from an ayah or a khutbah.";
 
 /** Shown on legal pages; update when counsel revises documents. */
-export const LEGAL_LAST_UPDATED = "May 5, 2026";
+export const LEGAL_LAST_UPDATED = "December 29, 2026";
 
 /** SEO bundle for public static routes (canonical + OG + Twitter summary). */
 export function publicPageMeta(

@@ -8,6 +8,7 @@ import { LandingDemoMedia } from "@/components/marketing/LandingDemoMedia";
 import { PhoneScreen } from "@/components/marketing/PhoneScreen";
 import { SiteFooterNav } from "@/components/marketing/SiteFooterNav";
 import { SiteHeader } from "@/components/marketing/SiteHeader";
+import { SHOWS_UPCOMING_APP } from "@/lib/app-download";
 import { FREE_FEATURES, PLUS_FEATURES } from "@/lib/plus";
 import { getSiteUrl } from "@/lib/site";
 
@@ -39,7 +40,9 @@ const STORIES = [
 const QUESTIONS = [
   {
     q: "Do I need an account?",
-    a: "Not to read the Quran, see prayer times or write notes in the iPhone app. You need a free account for AI reflections and for using DeenNotes on the web.",
+    a: SHOWS_UPCOMING_APP
+      ? "You need a free account for AI reflections and for saving notes on the web. With the next update, the iPhone app lets you read the Quran, see prayer times and write notes without one."
+      : "Not to read the Quran, see prayer times or write notes in the iPhone app. You need a free account for AI reflections and for using DeenNotes on the web.",
   },
   {
     q: "What does the AI do?",
@@ -76,7 +79,9 @@ export default function LandingPage() {
               </Link>
             </div>
             <p className="mt-4 text-sm text-muted">
-              Free to download. No account needed to begin.
+              {SHOWS_UPCOMING_APP
+                ? "Free to download. This page shows our next update, coming soon. Until then, the App Store has the current version."
+                : "Free to download. No account needed to begin."}
             </p>
             <div className="mt-10 hidden items-center gap-5 border-t border-line pt-8 md:flex">
               <Image
