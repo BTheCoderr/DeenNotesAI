@@ -1,42 +1,44 @@
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useMemo, useState, type ReactNode } from "react";
 import { RefreshControl, ScrollView, View } from "react-native";
-import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
+import { SafeAreaView } from "react-native-safe-area-context";
 
 import type { PrayerTodayPayload } from "../../api/types";
-import { RestMode, useRestMode } from "../../components/RestMode";
 import { AppScreenHeader } from "../../components/navigation/AppScreenHeader";
-import { QuickSettingsSheet } from "../../components/settings/QuickSettingsSheet";
-import { DEENNOTES_SAFETY_DISCLAIMER } from "../../contracts/safety-copy";
+import { SETTINGS_PROFILE_ROUTE } from "../../contracts/nav";
+import { AyahReflectionSheet } from "../../components/quran/AyahReflectionSheet";
 import { Button } from "../../design-system/Button";
 import { Mark } from "../../design-system/Mark";
 import { PrayerLine } from "../../design-system/Prayer";
-import { Row } from "../../design-system/Row";
+import { Row, Section } from "../../design-system/Row";
+import { Ornament, RibbonTick, Skeleton } from "../../design-system/Status";
 import { ArabicText, Text, TranslationText } from "../../design-system/Text";
+import { useAyah } from "../../hooks/useAyah";
 import { useDailyAyahGlance } from "../../hooks/useDailyAyahGlance";
 import { useMobileSession } from "../../hooks/useMobileSession";
-import { useTheme } from "../../theme/ThemeProvider";
-import type { ContinueReadingState } from "../../lib/quran-continue-reading";
 import { formatPrayerClock, formatRelativeMinutes } from "../../lib/prayer/prayer-display";
+import { ayahReference } from "../../lib/quran/surah-names";
+import type { ContinueReadingState } from "../../lib/quran-continue-reading";
 import { readRamadanCompanion } from "../../lib/ramadan/companion-storage";
-import { readSessionMemory } from "../../lib/retention/session-storage";
-import { welcomeBackLine } from "../../lib/retention/sessions";
 import { readReflectionLibrary } from "../../lib/reflection-library";
+import { readComposeDraft } from "../../lib/compose-draft-storage";
 import { DEFAULT_TODAY_DASHBOARD, visibleTodaySections, type TodayDashboardPrefs, type TodaySectionId } from "../../lib/today-dashboard/dashboard";
 import { readTodayDashboard } from "../../lib/today-dashboard/dashboard-storage";
-
-type Rhythm = { read: boolean; note: boolean; plan: boolean };
+import { useTheme } from "../../theme/ThemeProvider";
 
 type Props = {
   prayer: PrayerTodayPayload | null;
   prayerLoading: boolean;
+  noLocation: boolean;
   now: number;
-  reading: ContinueReadingState | null;
-  rhythm: Rhythm;
-  plannerPaused: boolean;
+  /** undefined while it is being read, null on a first visit. */
+  reading: ContinueReadingState | null | undefined;
+  done: { read: boolean; note: boolean; plan: boolean };
+  resting: boolean;
+  /** Called after a note is kept or the plan changes, so the three ribbons stay true. */
+  onChanged: () => void;
   onRefresh: () => void;
   refreshing: boolean;
-  ayahPreview?: { arabic: string; translation: string; source: string } | null;
 };
 
 function hijriLabel(now: number, timeZone?: string): string {
@@ -54,27 +56,24 @@ function hijriLabel(now: number, timeZone?: string): string {
   }
 }
 
-export function TodayTabScreen(props: Props) {
-  const { prayer, prayerLoading, now, reading, rhythm, plannerPaused, onRefresh, refreshing, ayahPreview } = props;
+export function TodayTabScreen({ prayer, prayerLoading, noLocation, now, reading, done, resting, onChanged, onRefresh, refreshing }: Props) {
   const router = useRouter();
-  const insets = useSafeAreaInsets();
   const { c, gutter } = useTheme();
   const owner = useMobileSession().session?.user.id ?? null;
-  const rest = useRestMode();
   const daily = useDailyAyahGlance();
-  const [quickOpen, setQuickOpen] = useState(false);
+  const place = useAyah(reading?.surahId ?? null, reading?.ayah ?? null);
+  const [writing, setWriting] = useState(false);
   const [dashboard, setDashboard] = useState<TodayDashboardPrefs>(DEFAULT_TODAY_DASHBOARD);
-  const [welcome, setWelcome] = useState("Assalamu alaikum");
   const [recent, setRecent] = useState<{ id: string; title: string }[]>([]);
   const [intentions, setIntentions] = useState<string[]>([]);
   const [weekCount, setWeekCount] = useState(0);
+  const [hasDraft, setHasDraft] = useState(false);
 
   useFocusEffect(
     useCallback(() => {
       let active = true;
-      void readTodayDashboard(owner).then((value) => { if (active) setDashboard(value); });
-      void readSessionMemory(owner).then((memory) => {
-        if (active) setWelcome(welcomeBackLine({ returning: memory.meaningfulSessions > 1, restMode: rest.paused }));
+      void readTodayDashboard(owner).then((value) => {
+        if (active) setDashboard(value);
       });
       void readReflectionLibrary().then((rows) => {
         if (!active) return;
@@ -82,136 +81,241 @@ export function TodayTabScreen(props: Props) {
         const weekAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
         setWeekCount(rows.filter((row) => new Date(row.created_at).getTime() >= weekAgo).length);
       });
-      void readRamadanCompanion(owner).then((state) => { if (active) setIntentions(state.intentions); });
-      return () => { active = false; };
-    }, [owner, rest.paused]),
+      void readComposeDraft(owner, "plain_note").then((draft) => {
+        if (active) setHasDraft(Boolean(draft.trim()));
+      });
+      void readRamadanCompanion(owner).then((state) => {
+        if (active) setIntentions(state.intentions);
+      });
+      return () => {
+        active = false;
+      };
+    }, [owner]),
   );
 
-  const weekday = new Date(now).toLocaleDateString(undefined, { weekday: "long" });
-  const gregorian = new Date(now).toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" });
-  const hijri = prayer?.hijriLabel?.trim() || hijriLabel(now, prayer?.timezone);
+  const zone = prayer?.timezone;
+  const weekday = useMemo(() => {
+    try {
+      return new Date(now).toLocaleDateString("en-US", { weekday: "long", ...(zone ? { timeZone: zone } : {}) });
+    } catch {
+      return new Date(now).toLocaleDateString("en-US", { weekday: "long" });
+    }
+  }, [now, zone]);
+  const hijri = prayer?.hijriLabel?.trim() || hijriLabel(now, zone);
 
-  const nextLine = useMemo(() => {
-    if (!prayer?.schedule?.nextPrayer) return null;
-    const name = prayer.schedule.nextPrayer;
-    const epoch = prayer.schedule.nextAtEpochMs;
-    const { time, period } = formatPrayerClock(epoch, prayer.timezone);
-    const relative = formatRelativeMinutes(epoch, now);
-    return { name, time, period, relative };
-  }, [now, prayer]);
+  const next = useMemo(() => {
+    const at = prayer?.schedule?.nextAtEpochMs;
+    if (!prayer?.schedule?.nextPrayer || at == null) return null;
+    const key = (value: number) => new Date(value).toLocaleDateString("en-CA", zone ? { timeZone: zone } : undefined);
+    const tomorrow = key(at) !== key(now);
+    return {
+      name: prayer.schedule.nextPrayer,
+      ...formatPrayerClock(at, zone),
+      relative: `${formatRelativeMinutes(at, now)}${tomorrow ? ", tomorrow" : ""}`,
+    };
+  }, [now, prayer, zone]);
 
-  const sections = visibleTodaySections(dashboard);
+  const readerRoute = reading ? (`/quran/${reading.surahId}?ayahStart=${reading.ayah}&mode=continueReading` as const) : ("/quran/1?ayahStart=1&mode=continueReading" as const);
+  const writeThought = () => {
+    if (reading && place.verse) setWriting(true);
+    else router.push("/compose/plain_note");
+  };
+
+  function renderPlace(): ReactNode {
+    if (reading === undefined) return <View style={{ height: 260 }} />;
+    if (!reading) {
+      return (
+        <View style={{ alignItems: "center" }}>
+          <Text variant="heading" center accessibilityRole="header">
+            Where would you like to begin?
+          </Text>
+          <Text variant="secondary" center style={{ marginTop: 6, marginBottom: 16 }}>
+            We will keep your place from the first ayah.
+          </Text>
+          <Button label="Start with Al-Fatihah" onPress={() => router.push(readerRoute)} />
+          <Button kind="text" label="Choose another surah" onPress={() => router.push("/(tabs)/quran")} />
+        </View>
+      );
+    }
+    return (
+      <View style={{ alignItems: "center" }}>
+        <Text variant="secondary" tone="goldText" center style={{ fontWeight: "600" }}>
+          You stopped at {ayahReference(reading.surahId, reading.ayah)}
+        </Text>
+        {place.content ? (
+          <>
+            <ArabicText center style={{ marginTop: 8 }}>
+              {place.content.arabic}
+            </ArabicText>
+            <TranslationText center style={{ marginTop: 6 }}>
+              {place.content.translation}
+            </TranslationText>
+            <Text variant="small" center style={{ marginTop: 8 }}>
+              {place.content.source}
+            </Text>
+          </>
+        ) : place.missing ? (
+          <Text variant="secondary" center style={{ paddingVertical: 22 }}>
+            This surah is not saved on your phone. It opens when you are back online.
+          </Text>
+        ) : (
+          <View style={{ alignSelf: "stretch", alignItems: "center", gap: 14, paddingTop: 20, paddingBottom: 6 }}>
+            <Skeleton height={56} width="80%" />
+            <Skeleton height={18} width="60%" />
+          </View>
+        )}
+        <View style={{ alignSelf: "stretch" }}>
+          <Ornament />
+        </View>
+        <Button label="Resume reading" onPress={() => router.push(readerRoute)} />
+        <Button kind="text" label="Write a thought" onPress={writeThought} />
+      </View>
+    );
+  }
+
+  function renderForToday(): ReactNode {
+    const rows = [
+      { title: "Read a few ayahs", done: done.read, onPress: () => router.push(readerRoute) },
+      { title: "Keep one thought", done: done.note, onPress: writeThought },
+      { title: resting ? "Salah plan, paused" : "Look at your salah plan", done: done.plan, onPress: () => router.push("/salah-planner") },
+    ];
+    return (
+      <Section title="For today" top={8}>
+        {rows.map((row, index) => (
+          <Row
+            key={row.title}
+            first={index === 0}
+            title={row.title}
+            spoken={row.done ? `${row.title}, done` : undefined}
+            leading={<RibbonTick done={row.done} />}
+            trailing={row.done ? <Text variant="small">Done</Text> : undefined}
+            onPress={row.onPress}
+          />
+        ))}
+        {rows.every((row) => row.done) ? (
+          <View style={{ alignItems: "center", paddingTop: 22 }}>
+            <Text variant="heading" center>
+              That is enough for today
+            </Text>
+            <Text variant="secondary" center style={{ marginTop: 4 }}>
+              May it be accepted. Come back whenever you like.
+            </Text>
+          </View>
+        ) : (
+          <Text variant="small" center style={{ marginTop: 16 }}>
+            No streak to keep. Do what helps.
+          </Text>
+        )}
+      </Section>
+    );
+  }
 
   function renderSection(id: TodaySectionId): ReactNode {
-    if (id === "greeting") {
-      return (
-        <View key={id}>
-          <Text variant="title">{welcome}</Text>
-          <Text variant="secondary" style={{ marginTop: 6 }}>
-            {[weekday, gregorian, hijri].filter(Boolean).join(" · ")}
-          </Text>
-        </View>
-      );
-    }
-    if (id === "prayer") {
-      return nextLine ? (
-        <PrayerLine key={id} name={nextLine.name} relative={nextLine.relative} time={nextLine.time} period={nextLine.period} onPress={() => router.push("/(tabs)/prayer")} />
-      ) : (
-        <Row key={id} first title={prayerLoading ? "Gathering prayer times…" : "Choose your city"} sub={prayerLoading ? "" : "Prayer times appear once we know where you are."} onPress={() => router.push("/(tabs)/prayer")} />
-      );
-    }
-    if (id === "dailyAyah") {
-      const ref = daily.data?.ref;
-      if (!ref) {
-        return <Row key={id} first title="Open today’s ayah" sub="The daily ayah loads from the Quran library." onPress={() => router.push("/(tabs)/quran")} />;
+    switch (id) {
+      case "greeting":
+        return (
+          <View>
+            <Text variant="title">Assalamu alaikum</Text>
+            <Text variant="secondary" style={{ marginTop: 5 }}>
+              {[weekday, hijri].filter(Boolean).join(", ")}
+            </Text>
+          </View>
+        );
+      case "prayer":
+        if (next) return <PrayerLine name={next.name} relative={next.relative} time={next.time} period={next.period} onPress={() => router.push("/(tabs)/prayer")} />;
+        if (prayerLoading) {
+          return (
+            <View style={{ paddingVertical: 20 }}>
+              <Skeleton height={46} />
+            </View>
+          );
+        }
+        return noLocation ? (
+          <Row first title="Choose your city" sub="Prayer times appear once we know where you are" onPress={() => router.push("/(tabs)/prayer")} />
+        ) : (
+          <Row first title="Prayer times did not load" sub="Pull down to try again" onPress={onRefresh} />
+        );
+      case "continueReading":
+        return renderPlace();
+      case "forToday":
+        return renderForToday();
+      case "dailyAyah": {
+        const ref = daily.data?.ref;
+        if (!ref) return <Row first title="Open today’s ayah" sub="The daily ayah loads from the Quran library" onPress={() => router.push("/(tabs)/quran")} />;
+        return (
+          <Section title="Daily ayah" top={0}>
+            {daily.data?.arabic ? <ArabicText>{daily.data.arabic}</ArabicText> : null}
+            {daily.data?.translation ? <TranslationText style={{ marginTop: 6 }}>{daily.data.translation}</TranslationText> : null}
+            <Row first title={`Read ${ayahReference(ref.surahId, ref.ayah)}`} onPress={() => router.push(`/quran/${ref.surahId}?ayahStart=${ref.ayah}&mode=singleAyah`)} />
+          </Section>
+        );
       }
-      return (
-        <View key={id} style={{ gap: 10 }}>
-          <Text variant="heading">Daily ayah</Text>
-          {daily.data?.arabic ? <ArabicText>{daily.data.arabic}</ArabicText> : null}
-          {daily.data?.translation ? <TranslationText>{daily.data.translation}</TranslationText> : <Text variant="secondary">Open the reader if this ayah is not saved offline yet.</Text>}
-          <Button kind="quiet" label={`Read ${ref.surahId}:${ref.ayah}`} onPress={() => router.push(`/quran/${ref.surahId}?ayahStart=${ref.ayah}&mode=singleAyah`)} />
-        </View>
-      );
+      case "unfinishedReflection":
+        return <Row first title="Return to your draft" sub="A note you have not finished" onPress={() => router.push("/compose/plain_note")} />;
+      case "quickNote":
+        return <Row first title="Write a note" sub="Stays on this phone" onPress={() => router.push("/compose/plain_note")} />;
+      case "recentReflections":
+        if (!recent.length) return <Row first title="Write your first reflection" onPress={() => router.push("/new-sheet")} />;
+        return (
+          <Section title="Recent reflections" top={0}>
+            {recent.map((item, index) => (
+              <Row key={item.id} first={index === 0} title={item.title} onPress={() => router.push(`/notes/${item.id}`)} />
+            ))}
+          </Section>
+        );
+      case "salahPlanner":
+        return <Row first title={resting ? "Salah plan, paused" : "Salah planner"} onPress={() => router.push("/salah-planner")} />;
+      case "ramadan":
+        return <Row first title="Ramadan" sub="Countdown and saved intentions" onPress={() => router.push("/ramadan-prep")} />;
+      case "intentions":
+        if (!intentions.length) return <Row first title="Add a personal intention" sub="Optional, and kept on this phone" onPress={() => router.push("/ramadan-prep")} />;
+        return (
+          <Section title="Intentions" top={0}>
+            {intentions.slice(0, 3).map((item) => (
+              <Text key={item} variant="note">
+                {item}
+              </Text>
+            ))}
+          </Section>
+        );
+      case "weeklyRecap":
+        return (
+          <Section title="This week" top={0}>
+            <Text variant="secondary">{weekCount ? `${weekCount} ${weekCount === 1 ? "note" : "notes"} kept this week.` : "Nothing kept this week, and that is fine."}</Text>
+          </Section>
+        );
     }
-    if (id === "continueReading") {
-      return reading ? (
-        <View key={id} style={{ gap: 12 }}>
-          <Text variant="subheading" tone="goldText">You stopped at {reading.surahId}:{reading.ayah}</Text>
-          {ayahPreview ? (
-            <>
-              <ArabicText>{ayahPreview.arabic}</ArabicText>
-              <TranslationText>{ayahPreview.translation}</TranslationText>
-            </>
-          ) : (
-            <Text variant="secondary">Open the reader to load this ayah’s text.</Text>
-          )}
-          <Button label="Resume reading" onPress={() => router.push(`/quran/${reading.surahId}?ayahStart=${reading.ayah}&mode=continueReading`)} />
-        </View>
-      ) : (
-        <View key={id} style={{ gap: 10 }}>
-          <Text variant="heading">Begin reading</Text>
-          <Button label="Start with Al-Fatihah" onPress={() => router.push("/quran/1?mode=continueReading&ayahStart=1")} />
-        </View>
-      );
-    }
-    if (id === "unfinishedReflection") {
-      return <Row key={id} first title="Resume a reflection" sub="Continue a draft or start a note" onPress={() => router.push("/compose/plain_note")} />;
-    }
-    if (id === "quickNote") {
-      return <Row key={id} first title="Write a personal note" sub="Stays on this device" onPress={() => router.push("/compose/plain_note")} />;
-    }
-    if (id === "recentReflections") {
-      if (!recent.length) return <Row key={id} first title="Write your first reflection" onPress={() => router.push("/new-sheet")} />;
-      return (
-        <View key={id}>
-          <Text variant="heading">Recent reflections</Text>
-          {recent.map((item, index) => (
-            <Row key={item.id} first={index === 0} title={item.title} onPress={() => router.push(`/notes/${item.id}`)} />
-          ))}
-        </View>
-      );
-    }
-    if (id === "salahPlanner") {
-      return <Row key={id} first title={plannerPaused ? "Salah plan, paused" : "Look at your salah plan"} onPress={() => router.push("/salah-planner")} trailing={rhythm.plan ? <Text variant="rowSub">Noted</Text> : undefined} />;
-    }
-    if (id === "ramadan") {
-      return <Row key={id} first title="Ramadan companion" sub="Seasonal countdown and saved intentions" onPress={() => router.push("/(tabs)/prayer")} />;
-    }
-    if (id === "intentions") {
-      if (!intentions.length) return <Row key={id} first title="Add a personal intention" sub="Optional, and kept on this device" onPress={() => router.push("/(tabs)/prayer")} />;
-      return (
-        <View key={id} style={{ gap: 6 }}>
-          <Text variant="heading">Intentions</Text>
-          {intentions.slice(0, 3).map((item) => <Text key={item} variant="secondary">{item}</Text>)}
-        </View>
-      );
-    }
-    if (id === "weeklyRecap") {
-      return (
-        <View key={id} style={{ gap: 6 }}>
-          <Text variant="heading">This week</Text>
-          <Text variant="secondary">{weekCount ? `${weekCount} saved reflection${weekCount === 1 ? "" : "s"} this week.` : "No reflections saved this week. That is fine."}</Text>
-        </View>
-      );
-    }
-    return null;
   }
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }} edges={["top", "left", "right"]}>
-      <AppScreenHeader leading={<Mark height={38} />} onSettings={() => setQuickOpen(true)} />
-      <QuickSettingsSheet context="today" open={quickOpen} onClose={() => setQuickOpen(false)} />
+      <AppScreenHeader leading={<Mark height={38} />} onSettings={() => router.push(SETTINGS_PROFILE_ROUTE)} />
       <ScrollView
-        contentContainerStyle={{ paddingHorizontal: gutter, paddingTop: 8, paddingBottom: Math.max(insets.bottom, 24) + 16, gap: 22 }}
+        contentContainerStyle={{ paddingHorizontal: gutter, paddingTop: 8, paddingBottom: 32 }}
         showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={c.emerald} />}
       >
-        <RestMode />
-        {sections.map((id) => renderSection(id))}
-        <Text variant="small" center>No streak to keep. Do what helps.</Text>
-        <Text variant="small" style={{ lineHeight: 18, color: c.muted }}>{DEENNOTES_SAFETY_DISCLAIMER}</Text>
+        {visibleTodaySections(dashboard).filter((id) => id !== "unfinishedReflection" || hasDraft).map((id, index) => (
+          <View key={id} style={{ marginTop: index === 0 || id === "prayer" ? 0 : 26 }}>
+            {renderSection(id)}
+          </View>
+        ))}
+        <Button kind="text" label="Arrange this page" onPress={() => router.push("/settings/customize-today")} style={{ marginTop: 24 }} />
       </ScrollView>
+      {writing && reading && place.verse ? (
+        <AyahReflectionSheet
+          chapter={reading.surahId}
+          verse={place.verse}
+          close={() => {
+            setWriting(false);
+            onChanged();
+          }}
+          compose={() => {
+            setWriting(false);
+            router.push({ pathname: "/compose/quran_reflection", params: { surah: String(reading.surahId), ayah: String(reading.ayah) } });
+          }}
+        />
+      ) : null}
     </SafeAreaView>
   );
 }

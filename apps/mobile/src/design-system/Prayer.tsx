@@ -1,5 +1,5 @@
-import { useMemo, type ReactNode } from "react";
-import { Pressable, View } from "react-native";
+import { useMemo, useState, type ReactNode } from "react";
+import { Pressable, TextInput, View, useWindowDimensions } from "react-native";
 import Svg, { Circle, G, Path, Text as SvgText } from "react-native-svg";
 import { useTheme } from "../theme/ThemeProvider";
 import { fixed, font, size } from "../theme/tokens";
@@ -8,13 +8,13 @@ import { markPaths } from "./Mark";
 import { Text } from "./Text";
 
 /** Next prayer on Today. The strings come from the app's existing schedule and time zone code. */
-export function PrayerLine({ name, relative, time, period, onPress }: { name: string; relative: string; time: string; period?: string; onPress: () => void }) {
+export function PrayerLine({ name, relative, time, period, onPress }: { name: string; relative: string; time?: string; period?: string; onPress: () => void }) {
   const { c } = useTheme();
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={`${name}, ${relative}, at ${time} ${period ?? ""}`} onPress={onPress}
-      style={{ flexDirection: "row", alignItems: "flex-end", justifyContent: "space-between", gap: 12, paddingTop: 18, paddingBottom: 20, borderBottomWidth: 1, borderBottomColor: c.line }}>
+    <Pressable accessibilityRole="button" accessibilityLabel={time ? `${name}, ${relative}, at ${time} ${period ?? ""}` : `${name}, ${relative}`} onPress={onPress}
+      style={{ flexDirection: "row", alignItems: time ? "flex-end" : "center", justifyContent: "space-between", gap: 12, paddingTop: 18, paddingBottom: 20, borderBottomWidth: 1, borderBottomColor: c.line }}>
       <View style={{ flexShrink: 1 }}><Text variant="prayerName">{name}</Text><Text variant="secondary">{relative}</Text></View>
-      <View style={{ flexDirection: "row", alignItems: "baseline", gap: 4 }}><Text variant="prayerTime">{time}</Text>{period ? <Text tone="muted" style={{ fontSize: 17 }}>{period}</Text> : null}</View>
+      {time ? <View style={{ flexDirection: "row", alignItems: "baseline", gap: 4 }}><Text variant="prayerTime">{time}</Text>{period ? <Text tone="muted" style={{ fontSize: 17 }}>{period}</Text> : null}</View> : <Icon name="next" size={18} color={c.muted} />}
     </Pressable>
   );
 }
@@ -76,10 +76,12 @@ type PrayerRowProps = { name: string; time: string; state: "past" | "next" | "la
 /** Sunrise has no `reminder`, so it shows no bell. */
 export function PrayerRow({ name, time, state, reminder }: PrayerRowProps) {
   const { c } = useTheme();
+  // On most iPhones the design's row height leaves Isha just under the tab bar.
+  const tall = useWindowDimensions().height >= 900;
   const tone = state === "next" ? "emerald" : state === "past" ? "muted" : "ink";
   const weight = state === "next" ? { fontWeight: "700" as const } : null;
   return (
-    <View style={{ flexDirection: "row", alignItems: "center", gap: 12, minHeight: size.prayerRow, borderTopWidth: 1, borderTopColor: c.line }}>
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 12, minHeight: tall ? size.prayerRow : 47, borderTopWidth: 1, borderTopColor: c.line }}>
       <Text tone={tone} style={[{ flex: 1, fontSize: 17 }, weight]}>{name}</Text>
       <Text variant={"listTime"} tone={tone} style={state === "next" ? { fontFamily: font.serifMedium } : null}>{time}</Text>
       {reminder ? (
@@ -132,6 +134,24 @@ export function PlannerTask({ text, done, onToggle, onMore }: PlannerTaskProps) 
       </Pressable>
       <Text tone={done ? "muted" : "ink"} style={[{ flex: 1 }, done && { textDecorationLine: "line-through" }]}>{text}</Text>
       {onMore ? <Pressable accessibilityRole="button" accessibilityLabel={`Move or remove ${text}`} onPress={onMore} style={{ width: size.touch, height: size.touch, alignItems: "center", justifyContent: "center" }}><Icon name="more" size={20} color={c.emerald} /></Pressable> : null}
+    </View>
+  );
+}
+
+/** One quiet line at the end of each prayer. Return keeps it and leaves the line ready for another. */
+export function PlannerAdd({ prayer, onAdd }: { prayer: string; onAdd: (text: string) => void }) {
+  const { c } = useTheme();
+  const [text, setText] = useState("");
+  function keep() {
+    const value = text.trim();
+    setText("");
+    if (value) onAdd(value);
+  }
+  return (
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 12, minHeight: 46 }}>
+      <View style={{ width: size.touch, height: size.touch, marginLeft: -11, alignItems: "center", justifyContent: "center" }}><Icon name="plus" size={21} color={c.goldText} /></View>
+      <TextInput accessibilityLabel={`Add after ${prayer}`} placeholder="Add something small" placeholderTextColor={c.muted} selectionColor={c.emerald} value={text} onChangeText={setText} onBlur={keep} onSubmitEditing={keep}
+        submitBehavior="submit" returnKeyType="done" maxLength={80} style={{ flex: 1, minHeight: size.touch, paddingVertical: 10, fontSize: 17, color: c.ink }} />
     </View>
   );
 }

@@ -53,6 +53,7 @@ export async function readMobileQuranPrefs(): Promise<QuranPreferenceContract> {
           : DEFAULT_TRANSLATION_ID,
       offlineIntent: o.offlineIntent ?? defaultPrefs.offlineIntent,
       immersiveReading: Boolean(o.immersiveReading),
+      simpleArabic: Boolean(o.simpleArabic),
       audioWifiOnly: typeof o.audioWifiOnly === "boolean" ? o.audioWifiOnly : defaultPrefs.audioWifiOnly,
       audioMaxCacheMb:
         typeof o.audioMaxCacheMb === "number"

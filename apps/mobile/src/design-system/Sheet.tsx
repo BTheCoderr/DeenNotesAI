@@ -4,7 +4,7 @@ import { Gesture, GestureDetector, GestureHandlerRootView } from "react-native-g
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useTheme } from "../theme/ThemeProvider";
+import { PageTheme, useTheme } from "../theme/ThemeProvider";
 import { haptic } from "../theme/haptics";
 import { duration, ease, fixed, radius, size } from "../theme/tokens";
 import { IconButton } from "./Button";
@@ -16,11 +16,21 @@ type Props = {
   onClose: () => void;
   /** Return false to refuse a close, for example while a note is still being saved. */
   canClose?: () => boolean;
+  /** Runs once the sheet has gone, so a full-screen page can open without being trapped behind it. */
+  onClosed?: () => void;
   children: ReactNode;
 };
 
 /** Bottom sheet: sized by its content, up to 44 pt below the top. Drag the header down to close. */
-export function Sheet({ open, title, onClose, canClose, children }: Props) {
+export function Sheet(props: Props) {
+  return (
+    <PageTheme>
+      <SheetPanel {...props} />
+    </PageTheme>
+  );
+}
+
+function SheetPanel({ open, title, onClose, canClose, onClosed, children }: Props) {
   const { c, still, gutter } = useTheme();
   const { height } = useWindowDimensions();
   const { bottom } = useSafeAreaInsets();
@@ -29,6 +39,17 @@ export function Sheet({ open, title, onClose, canClose, children }: Props) {
   const drag = useSharedValue(0);
   const panel = useSharedValue(height);
   const wasOpen = useRef(false);
+
+  const shown = useRef(open);
+  const closed = useRef(onClosed);
+  useEffect(() => { closed.current = onClosed; }, [onClosed]);
+  useEffect(() => {
+    if (mounted) { shown.current = true; return; }
+    if (!shown.current) return;
+    shown.current = false;
+    const id = setTimeout(() => closed.current?.(), 60);
+    return () => clearTimeout(id);
+  }, [mounted]);
 
   if (open && !mounted) setMounted(true);
   useEffect(() => {

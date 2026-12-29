@@ -36,6 +36,20 @@ function prefsFingerprint(stored: Awaited<ReturnType<typeof readMobilePrayerLoca
   ].join("|");
 }
 
+type StoredPrefs = Awaited<ReturnType<typeof readMobilePrayerLocationPrefs>>;
+
+export function monthCacheKey(stored: StoredPrefs, year: number, month: number): string {
+  return cacheKeyForMonth({
+    year,
+    month,
+    location: prefsFingerprint(stored),
+    method: stored?.method ?? 2,
+    school: stored?.school ?? 0,
+    adjustment: stored?.adjustment,
+    timeZone: stored?.timeZone,
+  });
+}
+
 export function usePrayerMonth(opts?: Opts) {
   const now = new Date();
   const y = typeof opts?.year === "number" ? opts.year : now.getFullYear();
@@ -58,15 +72,7 @@ export function usePrayerMonth(opts?: Opts) {
       if (!q) {
         throw new Error("Choose a city or enable location to load the calendar.");
       }
-      const key = cacheKeyForMonth({
-        year: y,
-        month: m,
-        location: prefsFingerprint(stored),
-        method: stored?.method ?? 2,
-        school: stored?.school ?? 0,
-        adjustment: stored?.adjustment,
-        timeZone: stored?.timeZone,
-      });
+      const key = monthCacheKey(stored, y, m);
       try {
         const payload = await fetchPrayerMonth({ ...q, year: y, month: m });
         if (

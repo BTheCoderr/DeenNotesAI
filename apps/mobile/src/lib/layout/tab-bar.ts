@@ -1,9 +1,9 @@
-import { Platform } from "react-native";
+import { size } from "../../theme/tokens";
 
-/** Primary tab bar row height (icons + labels) before per-device safe-area padding. */
-export const MOBILE_TAB_BAR_BASE_PTS = Platform.select({ ios: 49, default: 56 }) ?? 56;
+/** Height of the tab bar above the phone's own bottom inset: its top padding and the round New button. */
+const TAB_BAR = 8 + size.tabNew;
 
-/** Bottom offset for floating chrome that must sit above the tab bar. */
-export function mobileTabFloatingBottomOffset(bottomInset: number, liftPts = 12): number {
-  return MOBILE_TAB_BAR_BASE_PTS + bottomInset + liftPts;
+/** Where something must sit to rest on top of the tab bar. */
+export function aboveTabBar(bottomInset: number): number {
+  return TAB_BAR + Math.max(bottomInset, 10);
 }

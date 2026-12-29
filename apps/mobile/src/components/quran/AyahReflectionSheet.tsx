@@ -3,16 +3,22 @@ import { AYAH_NOTE_LIMIT, ayahNoteKey, canSaveAyahNote, encodeAyahNote, readAyah
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useEffect, useRef, useState } from "react";
 import { Alert, Pressable, View } from "react-native";
+import { useRouter } from "expo-router";
 
 import type { VerseDto } from "../../api/types";
 import { useMobileSession } from "../../hooks/useMobileSession";
 import { Button } from "../../design-system/Button";
 import { NoteInput, Segmented } from "../../design-system/Fields";
+import { Mark } from "../../design-system/Mark";
 import { AyahQuote } from "../../design-system/Quran";
 import { Sheet } from "../../design-system/Sheet";
 import { ErrorNote } from "../../design-system/Status";
 import { Text } from "../../design-system/Text";
-import { readableTranslationText } from "../../lib/quran/normalize-verses";
+import { ayahContent } from "../../hooks/useAyah";
+import { ayahReference } from "../../lib/quran/surah-names";
+import { markTodayRhythm } from "../../lib/today-rhythm-storage";
+import { showToast } from "../../lib/toast";
+import { haptic } from "../../theme/haptics";
 import { AyahTafsir } from "./AyahTafsir";
 
 let writes = Promise.resolve();
@@ -28,6 +34,8 @@ type Props = {
   close: () => void;
   compose: () => void;
   initialStudy?: boolean;
+  /** Already on this surah's page, so "Return to the ayah" only closes the sheet. */
+  onReader?: boolean;
 };
 
 export function AyahReflectionSheet(props: Props) {
@@ -48,7 +56,7 @@ export function AyahReflectionSheet(props: Props) {
           closeRef={closeRef}
         />
       ) : (
-        <Sheet open title="Ayah" onClose={props.close}>
+        <Sheet open title={ayahReference(props.chapter, props.verse.verseNumber)} onClose={props.close}>
           <Button label="Close" onPress={props.close} />
         </Sheet>
       )}
@@ -66,6 +74,7 @@ function Editor({
   guest,
   closeRef,
   initialStudy = false,
+  onReader = false,
 }: Props & {
   pendingDrafts: Map<string, string>;
   storageKey: string;
@@ -91,14 +100,9 @@ function Editor({
   }
   const [sourceId, setSourceId] = useState<number | null>(null);
   const [study, setStudy] = useState(initialStudy);
-  const translation = verse.translations[0];
-
-  const ayahContent = {
-    arabic: verse.textUthmani,
-    translation: readableTranslationText(translation?.text),
-    source: translation?.resourceName ?? "",
-    verseKey: `${chapter}:${verse.verseNumber}`,
-  };
+  const [kept, setKept] = useState(false);
+  const router = useRouter();
+  const reference = ayahReference(chapter, verse.verseNumber);
 
   function resetBroken() {
     if (!broken) return;
@@ -153,7 +157,6 @@ function Editor({
           setMessage("Draft unreadable. Showing the saved note.");
         }
         setDraft(recovered ?? body);
-        if (recovered !== undefined) setMessage("Unsaved draft restored");
         setPhase("ready");
       })
       .catch(() => {
@@ -165,36 +168,20 @@ function Editor({
     };
   }, [storageKey, draftKey, attempt, pendingDrafts]);
 
+  /** Every keystroke is already kept as a draft, so leaving never costs the words. */
   function leave(action: () => void) {
     if (busy.current) return;
-    if (original === draft && !pendingDrafts.has(storageKey)) return action();
-    Alert.alert("Discard unsaved changes?", "Keep the draft on this device to finish later, or discard it.", [
-      { text: "Keep writing", style: "cancel" },
-      {
-        text: "Keep draft",
-        onPress: async () => {
-          try {
-            await enqueue(() => AsyncStorage.setItem(draftKey, JSON.stringify({ original, body: draft })));
-            if (mounted.current) action();
-          } catch {
-            setMessage("Couldn’t keep draft. Please retry.");
-          }
-        },
-      },
-      {
-        text: "Discard changes",
-        style: "destructive",
-        onPress: async () => {
-          try {
-            await enqueue(() => AsyncStorage.removeItem(draftKey));
-            pendingDrafts.delete(storageKey);
-            if (mounted.current) action();
-          } catch {
-            setMessage("Couldn’t discard draft. Please retry.");
-          }
-        },
-      },
-    ]);
+    if (kept || original === draft) return action();
+    void enqueue(() =>
+      draft.trim() ? AsyncStorage.setItem(draftKey, JSON.stringify({ original, body: draft })) : AsyncStorage.removeItem(draftKey),
+    )
+      .then(() => {
+        pendingDrafts.delete(storageKey);
+        if (mounted.current) action();
+      })
+      .catch(() => {
+        if (mounted.current) setMessage("The draft did not save. Your words are still here, so you can try again.");
+      });
   }
 
   useEffect(() => {
@@ -223,9 +210,16 @@ function Editor({
       const next = remove ? "" : draft;
       setOriginal(next);
       setDraft(next);
-      setMessage(remove ? "Note deleted" : "Saved on this device");
+      if (remove) {
+        showToast("Thought deleted");
+        close();
+      } else {
+        void markTodayRhythm("reflection");
+        haptic("success");
+        setKept(true);
+      }
     } catch {
-      if (mounted.current) setMessage("Could not update the note. Try again.");
+      if (mounted.current) setMessage("That did not save. Your words are still here, so you can try again.");
     } finally {
       busy.current = false;
       if (mounted.current) setPhase("ready");
@@ -233,12 +227,32 @@ function Editor({
   }
 
   const enabled = phase === "ready" && canSaveAyahNote(original, draft);
-  const sheetTitle = `Ayah · ${chapter}:${verse.verseNumber}`;
+  const failedSave = message.startsWith("That did not save");
+
+  if (kept) {
+    return (
+      <Sheet open title="Your thought is kept" onClose={close}>
+        <View style={{ alignItems: "center", paddingTop: 4, paddingBottom: 12 }}>
+          <Mark height={112} />
+        </View>
+        <Text variant="secondary" center>
+          A ribbon now marks {reference} in the reader.
+        </Text>
+        <Text variant="quoteOwn" center style={{ paddingTop: 18, paddingBottom: 22 }}>
+          {original}
+        </Text>
+        <Button label="Return to the ayah" onPress={onReader ? close : () => {
+          close();
+          router.push(`/quran/${chapter}?ayahStart=${verse.verseNumber}&mode=continueReading`);
+        }} />
+      </Sheet>
+    );
+  }
 
   return (
     <Sheet
       open
-      title={sheetTitle}
+      title={reference}
       onClose={() => leave(close)}
       canClose={() => !busy.current && phase !== "writing"}
     >
@@ -251,13 +265,16 @@ function Editor({
           { id: "tafsir", label: "Tafsir" },
         ]}
       />
-
-      <AyahQuote ayah={ayahContent} />
+      <View style={{ height: 14 }} />
+      <AyahQuote ayah={ayahContent(chapter, verse)} />
 
       {study ? (
-        <AyahTafsir selected={sourceId} select={setSourceId} verseKey={`${chapter}:${verse.verseNumber}`} />
+        <>
+          <AyahTafsir selected={sourceId} select={setSourceId} verseKey={`${chapter}:${verse.verseNumber}`} />
+          <Button kind="quiet" label="Write what you take from it" onPress={() => setStudy(false)} style={{ marginTop: 20 }} />
+        </>
       ) : (
-        <View style={{ gap: 10 }}>
+        <View>
           {broken ? (
             <Pressable accessibilityRole="button" onPress={resetBroken} style={{ minHeight: 44, justifyContent: "center" }}>
               <Text tone="emerald" style={{ fontWeight: "600" }}>
@@ -266,15 +283,20 @@ function Editor({
             </Pressable>
           ) : null}
           {phase === "loading" ? (
-            <Text variant="secondary">Opening note…</Text>
+            <Text variant="secondary">Opening your thought…</Text>
           ) : phase === "failed" ? (
-            <Button label="Couldn’t open this note — retry" kind="quiet" onPress={() => retry((n) => n + 1)} />
+            <>
+              <ErrorNote>This thought could not be opened. Nothing was changed.</ErrorNote>
+              <Button label="Try again" kind="quiet" onPress={() => retry((n) => n + 1)} style={{ marginTop: 12 }} />
+            </>
           ) : (
             <>
-              <Text variant="subheading">My reflection</Text>
+              <Text variant="note" style={{ marginBottom: 8 }}>
+                What stayed with you?
+              </Text>
               <NoteInput
-                label="My reflection"
-                placeholder="What stood out to you?"
+                label="What stayed with you?"
+                placeholder="Write it the way you would say it"
                 editable={phase === "ready"}
                 maxLength={AYAH_NOTE_LIMIT}
                 value={draft}
@@ -286,39 +308,37 @@ function Editor({
                       ? AsyncStorage.removeItem(draftKey)
                       : AsyncStorage.setItem(draftKey, JSON.stringify({ original, body: text })),
                   ).catch(() => {
-                    if (mounted.current) setMessage("Draft backup failed. Keep this sheet open.");
+                    if (mounted.current) setMessage("The draft did not save. Keep this open until it does.");
                   });
                   setBroken(null);
                   setDraft(text);
                   setMessage("");
                 }}
               />
-              <Text variant="secondary">
-                {guest
-                  ? "Anyone using guest mode on this device can read this note."
-                  : "Saved locally for this account. No sync or AI processing."}
+              <Text variant="small" accessibilityLiveRegion="polite" style={{ marginTop: 8, marginHorizontal: 2 }}>
+                {draft.length > AYAH_NOTE_LIMIT - 500
+                  ? `${AYAH_NOTE_LIMIT - draft.length} characters left`
+                  : draft !== original && draft.trim()
+                    ? "Draft kept on this phone"
+                    : guest
+                      ? "Stays on this phone"
+                      : "Stays on this phone, in this account"}
               </Text>
-              <Text variant="small">
-                {draft.length} / {AYAH_NOTE_LIMIT}
-              </Text>
-              {message ? (
-                <Text variant="secondary" accessibilityLiveRegion="polite">
-                  {message}
-                </Text>
-              ) : null}
+              {message ? <ErrorNote>{message}</ErrorNote> : null}
               <Button
-                label={phase === "writing" ? "Updating…" : original ? "Save changes" : "Save on this device"}
+                label={failedSave ? "Try again" : "Keep this thought"}
                 disabled={!enabled}
                 busy={phase === "writing"}
                 onPress={() => void persist(false)}
+                style={{ marginTop: 14 }}
               />
               {original ? (
                 <Button
                   kind="destructive"
-                  label="Delete local note"
+                  label="Delete this thought"
                   disabled={phase !== "ready"}
                   onPress={() =>
-                    Alert.alert("Delete this note?", "This removes the saved note and any edits for this ayah.", [
+                    Alert.alert("Delete this thought?", "This removes the saved thought and any edits for this ayah.", [
                       { text: "Cancel", style: "cancel" },
                       { text: "Delete", style: "destructive", onPress: () => void persist(true) },
                     ])
@@ -327,10 +347,9 @@ function Editor({
               ) : null}
             </>
           )}
-          <Button kind="text" label="Start a separate AI reflection" onPress={() => leave(compose)} />
+          <Button kind="text" label="Shape a reflection with AI" onPress={() => leave(compose)} />
         </View>
       )}
-      {phase === "failed" ? <ErrorNote>We could not read this note from storage.</ErrorNote> : null}
     </Sheet>
   );
 }

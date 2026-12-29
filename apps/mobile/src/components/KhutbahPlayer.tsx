@@ -1,17 +1,18 @@
 import { setAudioModeAsync } from "expo-audio";
-import { useCallback, useEffect, useRef, useState } from "react";
-import { Pressable, View } from "react-native";
+import { useCallback, useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
+import { View } from "react-native";
 
 import { PlayerControls, Scrubber } from "../design-system/Khutbah";
+import { Button } from "../design-system/Button";
 import { ErrorNote, Skeleton } from "../design-system/Status";
 import { Text } from "../design-system/Text";
-import { useTheme } from "../theme/ThemeProvider";
 import {
   createManagedPlayer,
   type ManagedPlayer,
   type PlayerSnapshot,
 } from "../lib/audio/managed-player";
 import { formatDurationShort } from "../lib/khutbah-compose";
+import { claimPlayback, isKhutbahRecordingActive, registerPlaybackPause } from "../lib/mobile-audio-coordinator";
 import {
   cyclePlaybackRate,
   normalizePlaybackRate,
@@ -21,17 +22,21 @@ import {
 type Props = {
   uri: string;
   durationMillis: number;
-  markersMs?: number[];
   caption?: string;
+  /** Adds the flag button. Receives the current position. */
+  onMark?: (positionMs: number) => void;
+  ref?: Ref<KhutbahPlayerHandle>;
 };
+
+/** Lets a marker jump to its moment and play from there. */
+export type KhutbahPlayerHandle = { playFrom: (ms: number) => void };
 
 export function KhutbahPlayer(props: Props) {
   const [attempt, setAttempt] = useState(0);
   return <KhutbahPlayerSession key={`${props.uri}:${attempt}`} {...props} onRetry={() => setAttempt((v) => v + 1)} />;
 }
 
-function KhutbahPlayerSession({ uri, durationMillis, caption, markersMs, onRetry }: Props & { onRetry: () => void }) {
-  const { gutter } = useTheme();
+function KhutbahPlayerSession({ uri, durationMillis, caption, onMark, ref, onRetry }: Props & { onRetry: () => void }) {
   const playerRef = useRef<ManagedPlayer | null>(null);
   const [positionMs, setPositionMs] = useState(0);
   const [nativeDuration, setNativeDuration] = useState<number | null>(null);
@@ -40,6 +45,7 @@ function KhutbahPlayerSession({ uri, durationMillis, caption, markersMs, onRetry
   const [busy, setBusy] = useState(false);
   const [ready, setReady] = useState(false);
   const [error, setError] = useState(false);
+  const [blocked, setBlocked] = useState(false);
   const [rate, setRate] = useState<QuranPlaybackRate>(1);
   const rateRef = useRef<QuranPlaybackRate>(1);
   const operationRef = useRef(false);
@@ -64,8 +70,6 @@ function KhutbahPlayerSession({ uri, durationMillis, caption, markersMs, onRetry
 
     void (async () => {
       try {
-        await setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true });
-        if (cancelled) return;
         const player = createManagedPlayer(uri, { onStatus, onError: onFailure });
         active = player;
         if (!(await player.ready) || cancelled) return;
@@ -85,6 +89,28 @@ function KhutbahPlayerSession({ uri, durationMillis, caption, markersMs, onRetry
       active?.release();
     };
   }, [uri]);
+
+  // Quran recitation or a new recording can quiet this player at any time.
+  useEffect(
+    () =>
+      registerPlaybackPause("khutbah", () => {
+        playerRef.current?.pause();
+        setPlaying(false);
+      }),
+    [],
+  );
+
+  /** Plays only when nothing is being recorded, and pauses the Quran first. */
+  const begin = useCallback(async (player: ManagedPlayer) => {
+    if (!(await claimPlayback("khutbah"))) {
+      setBlocked(true);
+      return;
+    }
+    setBlocked(false);
+    await setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true, interruptionMode: "doNotMix" });
+    if (playerRef.current !== player || isKhutbahRecordingActive()) return;
+    player.play();
+  }, []);
 
   const perform = useCallback(async (action: (player: ManagedPlayer) => Promise<void> | void) => {
     const player = playerRef.current;
@@ -119,7 +145,7 @@ function KhutbahPlayerSession({ uri, durationMillis, caption, markersMs, onRetry
       if (status.finished || (status.durationMs != null && status.positionMs >= status.durationMs)) {
         await player.seekToMs(0);
       }
-      player.play();
+      await begin(player);
     });
   }
 
@@ -131,6 +157,17 @@ function KhutbahPlayerSession({ uri, durationMillis, caption, markersMs, onRetry
       setPositionMs(target);
     });
   }
+
+  function playFrom(ms: number) {
+    void perform(async (player) => {
+      const target = Math.max(0, Math.min(duration, ms));
+      await player.seekToMs(target);
+      setPositionMs(target);
+      if (!player.snapshot()?.playing) await begin(player);
+    });
+  }
+
+  useImperativeHandle(ref, () => ({ playFrom }));
 
   function skip(deltaMs: number) {
     if (duration <= 0) return;
@@ -153,42 +190,26 @@ function KhutbahPlayerSession({ uri, durationMillis, caption, markersMs, onRetry
   const disabled = !ready || busy || error;
 
   return (
-    <View style={{ gap: 12, paddingVertical: 8 }}>
+    <View>
       {caption ? <Text variant="secondary">{caption}</Text> : null}
       {error ? (
-        <View style={{ gap: 10 }}>
-          <ErrorNote>
-            This recording could not be played. Your note is still saved on this device.
-          </ErrorNote>
-          <Pressable
-            accessibilityRole="button"
-            onPress={onRetry}
-            style={{ minHeight: 44, justifyContent: "center" }}
-          >
-            <Text tone="emerald" style={{ fontWeight: "600", textAlign: "center" }}>
-              Retry audio
-            </Text>
-          </Pressable>
-        </View>
+        <>
+          <ErrorNote>The audio could not be opened. Your title, markers and notes are still here.</ErrorNote>
+          <Button kind="quiet" label="Try again" onPress={onRetry} style={{ marginTop: 12, marginBottom: 18 }} />
+        </>
       ) : !ready ? (
-        <View style={{ gap: 8 }}>
-          <Skeleton height={12} width="60%" />
-          <Skeleton height={48} />
+        <View accessible accessibilityRole="progressbar" accessibilityLabel="Opening the recording" style={{ gap: 12, paddingTop: 24, paddingBottom: 22 }}>
+          <Skeleton height={6} />
+          <Skeleton height={68} />
         </View>
       ) : (
         <>
+          <View style={{ height: 14 }} />
+          <Scrubber position={positionMs} duration={duration} onSeek={(p) => void seekTo(p)} label="Position" />
           <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
-            <Text variant="small" tone="goldText">
-              {formatDurationShort(positionMs)}
-            </Text>
+            <Text variant="small">{formatDurationShort(positionMs)}</Text>
             <Text variant="small">{formatDurationShort(duration)}</Text>
           </View>
-          <Scrubber
-            position={positionMs}
-            duration={duration}
-            onSeek={(p) => void seekTo(p)}
-            label="Khutbah playback position"
-          />
           <PlayerControls
             playing={playing}
             disabled={disabled}
@@ -196,25 +217,9 @@ function KhutbahPlayerSession({ uri, durationMillis, caption, markersMs, onRetry
             onSkip={(sec) => void skip(sec * 1000)}
             rate={rate}
             onRate={cycleRate}
+            onMark={onMark ? () => onMark(positionMs) : undefined}
           />
-          {markersMs?.length ? (
-            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 4 }}>
-              {markersMs.map((ms, i) => (
-                <Pressable
-                  key={`${ms}-${i}`}
-                  accessibilityRole="button"
-                  disabled={disabled || ms >= duration}
-                  accessibilityLabel={`Go to marker ${i + 1}, ${formatDurationShort(ms)}`}
-                  onPress={() => void seekTo(ms)}
-                  style={{ minHeight: 44, justifyContent: "center", paddingHorizontal: gutter / 2 }}
-                >
-                  <Text variant="action" tone="emerald">
-                    {formatDurationShort(ms)}
-                  </Text>
-                </Pressable>
-              ))}
-            </View>
-          ) : null}
+          {blocked ? <ErrorNote>Finish the recording in progress before you listen.</ErrorNote> : null}
         </>
       )}
     </View>

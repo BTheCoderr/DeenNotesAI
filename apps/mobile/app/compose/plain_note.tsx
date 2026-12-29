@@ -1,98 +1,117 @@
+import { useNavigation } from "expo-router/react-navigation";
 import { useRouter } from "expo-router";
-import { useEffect, useState } from "react";
-import { Alert, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { useEffect, useRef, useState } from "react";
+import { KeyboardAvoidingView, Platform, ScrollView, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { ScreenErrorBoundary } from "../../src/components/ScreenErrorBoundary";
 import { Button } from "../../src/design-system/Button";
 import { HeaderBar } from "../../src/design-system/Chrome";
 import { NoteInput } from "../../src/design-system/Fields";
+import { ErrorNote } from "../../src/design-system/Status";
 import { Text } from "../../src/design-system/Text";
-import { appendLocalReflection } from "../../src/lib/reflection-library";
-import { readComposeDraft, writeComposeDraft } from "../../src/lib/compose-draft-storage";
+import { useAutosave } from "../../src/hooks/useAutosave";
 import { useMobileSession } from "../../src/hooks/useMobileSession";
+import { readComposeDraft, writeComposeDraft } from "../../src/lib/compose-draft-storage";
+import { safeBack } from "../../src/lib/navigation/safe-back";
 import { setActivityFlag } from "../../src/lib/purchases/activity-flags";
+import { appendLocalReflection } from "../../src/lib/reflection-library";
+import { showToast } from "../../src/lib/toast";
+import { haptic } from "../../src/theme/haptics";
 import { useTheme } from "../../src/theme/ThemeProvider";
 
 export default function PlainNoteScreen() {
+  const auth = useMobileSession();
+  if (!auth.ready) return null;
+  const owner = auth.session?.user.id ?? null;
   return (
     <ScreenErrorBoundary scope="plain-note">
-      <PlainNoteInner />
+      <PlainNote key={owner ?? "guest"} owner={owner} />
     </ScreenErrorBoundary>
   );
 }
 
-function PlainNoteInner() {
+/** Free, on this phone, with no account and no AI. The draft survives leaving the screen. */
+function PlainNote({ owner }: { owner: string | null }) {
   const router = useRouter();
+  const navigation = useNavigation();
+  const insets = useSafeAreaInsets();
   const { c, gutter } = useTheme();
-  const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
+  const [restored, setRestored] = useState(false);
   const [busy, setBusy] = useState(false);
-  const owner = useMobileSession().session?.user.id ?? null;
+  const [failed, setFailed] = useState(false);
+  const typed = useRef(false);
+  const draft = useAutosave((text) => writeComposeDraft(owner, "plain_note", text), 350);
 
   useEffect(() => {
     setActivityFlag("composing", true);
+    let alive = true;
     void readComposeDraft(owner, "plain_note").then((saved) => {
-      if (saved) setBody(saved);
+      if (!alive || !saved || typed.current) return;
+      setBody(saved);
+      setRestored(true);
     });
-    return () => setActivityFlag("composing", false);
+    return () => {
+      alive = false;
+      setActivityFlag("composing", false);
+    };
   }, [owner]);
 
-  useEffect(() => {
-    const handle = setTimeout(() => {
-      void writeComposeDraft(owner, "plain_note", body);
-    }, 400);
-    return () => clearTimeout(handle);
-  }, [body, owner]);
-
-  async function save() {
-    const t = title.trim() || "Personal note";
-    const b = body.trim();
-    if (!b) {
-      Alert.alert("Add a few words", "Your note stays on this device until you save something.");
-      return;
-    }
+  async function keep() {
+    const text = body.trim();
+    if (!text || busy) return;
     setBusy(true);
+    setFailed(false);
     try {
-      const row = await appendLocalReflection({
-        title: t,
-        short_summary: b,
-        main_reminder: null,
-        note_type: "plain",
-        created_at: new Date().toISOString(),
-      });
-      await writeComposeDraft(owner, "plain_note", "");
-      router.replace(`/notes/${row.id}`);
+      await appendLocalReflection({ title: "Personal note", short_summary: null, main_reminder: text, note_type: "plain", created_at: new Date().toISOString() });
+      draft.cancel();
+      await writeComposeDraft(owner, "plain_note", "").catch(() => {});
+      haptic("success");
+      showToast("Kept on this phone");
+      router.dismissTo("/(tabs)/reflect");
+    } catch {
+      setFailed(true);
     } finally {
       setBusy(false);
     }
   }
 
+  /** Optional. The words go with the person, and nothing is sent until they ask on the next screen. */
+  async function shape() {
+    await draft.flush();
+    await writeComposeDraft(owner, "paste_notes", body).catch(() => {});
+    router.push("/compose/paste_notes");
+  }
+
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }} edges={["bottom", "left", "right"]}>
-      <HeaderBar title="Your words" onBack={() => router.back()} />
-      <View style={{ flex: 1, paddingHorizontal: gutter, paddingTop: 12, gap: 16 }}>
-        <Text variant="secondary">
-          This stays on your phone. No AI runs unless you ask for it elsewhere.
-        </Text>
-        <NoteInput
-          label="Title"
-          value={title}
-          onChangeText={setTitle}
-          placeholder="Optional title"
-          bare
-          minHeight={44}
-        />
-        <NoteInput
-          label="Note"
-          value={body}
-          onChangeText={setBody}
-          placeholder="Write what you want to remember"
-          bare
-          minHeight={200}
-        />
-        <Button label={busy ? "Saving…" : "Save on this device"} onPress={() => void save()} disabled={busy} />
-      </View>
-    </SafeAreaView>
+    <View style={{ flex: 1, backgroundColor: c.bg }}>
+      <HeaderBar title="New note" onBack={() => safeBack(router, navigation, "/(tabs)/reflect")} />
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+        <ScrollView style={{ flex: 1 }} keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1, paddingHorizontal: gutter, paddingTop: 10, paddingBottom: 16 }}>
+          <NoteInput
+            label="Note"
+            autoFocus
+            minHeight={220}
+            scrollEnabled={false}
+            placeholder="A dua, a question, something you heard"
+            value={body}
+            onChangeText={(text) => {
+              typed.current = true;
+              setBody(text);
+              draft.change(text);
+            }}
+          />
+          <Text variant="small" accessibilityLiveRegion="polite" style={{ marginTop: 8, marginHorizontal: 2 }}>
+            {body.trim() && (restored || draft.state === "saved") ? "Draft kept on this phone" : "Stays on this phone"}
+          </Text>
+          {failed ? <ErrorNote>That did not save. Your words are still here, so you can try again.</ErrorNote> : null}
+        </ScrollView>
+        <View style={{ paddingHorizontal: gutter, paddingTop: 8, paddingBottom: Math.max(insets.bottom, 14) }}>
+          <Button label={failed ? "Try again" : "Keep this note"} busy={busy} disabled={!body.trim()} onPress={() => void keep()} />
+          {body.trim() ? <Button kind="text" label="Shape it with AI" onPress={() => void shape()} /> : null}
+        </View>
+      </KeyboardAvoidingView>
+    </View>
   );
 }

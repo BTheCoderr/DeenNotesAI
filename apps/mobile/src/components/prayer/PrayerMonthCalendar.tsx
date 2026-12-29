@@ -1,16 +1,15 @@
-import { useRouter } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 import { AppState, PanResponder, Pressable, View } from "react-native";
 
-import type { PrayerCalendarDayDto, PrayerName } from "../../api/types";
+import type { PrayerName } from "../../api/types";
 import { usePrayerMonth } from "../../api/hooks/usePrayerMonth";
 import { Button, IconButton } from "../../design-system/Button";
-import { Row } from "../../design-system/Row";
 import { Skeleton } from "../../design-system/Status";
 import { Text } from "../../design-system/Text";
-import { SALAH_PLANNER_ROUTE } from "../../contracts/nav";
 import { readMobilePrayerLocationPrefs } from "../../lib/mobile-prayer-prefs";
 import {
+  dayForIso,
+  firstDayToShow,
   formatFullGregorian,
   formatMonthHeading,
   localYmd,
@@ -28,25 +27,19 @@ import { useTheme } from "../../theme/ThemeProvider";
 
 const PRAYERS: PrayerName[] = ["Fajr", "Sunrise", "Dhuhr", "Asr", "Maghrib", "Isha"];
 
-type Props = {
-  plannerUnlocked: boolean;
-  onUnlockPlanner: () => void;
-};
-
-function dayForIso(days: PrayerCalendarDayDto[] | undefined, iso: string, day: number): PrayerCalendarDayDto | undefined {
-  return days?.find((row) => row.gregorianIso === iso) ?? days?.find((row) => row.gregorianDay === day);
-}
-
-export function PrayerMonthCalendar({ plannerUnlocked, onUnlockPlanner }: Props) {
+export function PrayerMonthCalendar() {
   const { c } = useTheme();
-  const router = useRouter();
   const [timeZone, setTimeZone] = useState<string | undefined>();
   const [hour12, setHour12] = useState<boolean | undefined>();
   const [now, setNow] = useState(() => Date.now());
   const today = localYmd(timeZone, new Date(now));
   const [cursor, setCursor] = useState(() => ({ year: today.year, month: today.month }));
-  const [selectedIso, setSelectedIso] = useState(() => toIsoDate(today.year, today.month, today.day));
+  const [pickedIso, setSelectedIso] = useState(() => toIsoDate(today.year, today.month, today.day));
   const [browsing, setBrowsing] = useState(false);
+
+  // The day below the grid always belongs to the month above it.
+  const picked = parseIsoDate(pickedIso);
+  const selectedIso = picked?.year === cursor.year && picked.month === cursor.month ? pickedIso : firstDayToShow(cursor, today);
 
   const query = usePrayerMonth({ year: cursor.year, month: cursor.month, enabled: true });
 
@@ -94,7 +87,7 @@ export function PrayerMonthCalendar({ plannerUnlocked, onUnlockPlanner }: Props)
 
   const grid = useMemo(() => monthGrid(cursor.year, cursor.month), [cursor.year, cursor.month]);
   const selected = parseIsoDate(selectedIso) ?? today;
-  const selectedDay = dayForIso(query.data?.days, selectedIso, selected.day);
+  const selectedDay = dayForIso(query.data?.days, selectedIso);
   const isToday =
     selected.year === today.year && selected.month === today.month && selected.day === today.day;
   const schedule = selectedDay
@@ -147,13 +140,11 @@ export function PrayerMonthCalendar({ plannerUnlocked, onUnlockPlanner }: Props)
     setNow(Date.now());
   }
 
-  const ramadanSoon = (query.data?.days ?? []).some((day) => day.hijriMonthNum === 8 || day.hijriMonthNum === 9);
-
   return (
     <View style={{ gap: 16 }}>
       <Text variant="secondary">
         {query.data?.locationLabel ?? "Your selected location"}
-        {query.data?.timezone ? ` · ${query.data.timezone}` : ""}
+        
       </Text>
 
       <View {...pan.panHandlers} style={{ gap: 12 }}>
@@ -175,7 +166,7 @@ export function PrayerMonthCalendar({ plannerUnlocked, onUnlockPlanner }: Props)
         ) : (
           <View style={{ flexDirection: "row", flexWrap: "wrap" }}>
             {grid.map((cell) => {
-              const dto = cell.inMonth ? dayForIso(query.data?.days, cell.iso, cell.day) : undefined;
+              const dto = cell.inMonth ? dayForIso(query.data?.days, cell.iso) : undefined;
               const isSel = cell.iso === selectedIso;
               const isTod =
                 cell.year === today.year && cell.month === today.month && cell.day === today.day;
@@ -229,12 +220,12 @@ export function PrayerMonthCalendar({ plannerUnlocked, onUnlockPlanner }: Props)
       </View>
 
       {query.error && !query.data ? (
-        <Text variant="secondary">This month could not load. A saved copy will appear here when one is available.</Text>
+        <Text variant="secondary">This month did not load. Check your connection and open it again.</Text>
       ) : null}
 
       <View style={{ gap: 8, paddingTop: 8, borderTopWidth: 1, borderTopColor: c.line }}>
         <Text variant="subheading">{formatFullGregorian(selected.year, selected.month, selected.day)}</Text>
-        <Text variant="secondary">{selectedDay?.hijriLabel ?? "Hijri date unavailable"}</Text>
+        <Text variant="secondary">{selectedDay?.hijriLabel ?? ""}</Text>
         {selectedDay
           ? occasionsForDay({
               hijriMonth: selectedDay.hijriMonthNum,
@@ -242,13 +233,13 @@ export function PrayerMonthCalendar({ plannerUnlocked, onUnlockPlanner }: Props)
               weekday: selectedDay.weekday ?? selectedIsoWeekday(selectedIso),
             }).map((item) => (
               <Text key={item.id} variant="small" tone="goldText">
-                {item.label}{item.estimated ? " · estimated, local moon sighting may differ" : ""}
+                {item.label}{item.estimated ? ". Calculated, so your community may differ" : ""}
               </Text>
             ))
           : null}
         {isToday && schedule?.nextPrayer ? (
           <Text variant="secondary" tone="emerald">
-            Next · {schedule.nextPrayer} {formatRelativeMinutes(schedule.nextAtEpochMs, now)}
+            Next, {schedule.nextPrayer} {formatRelativeMinutes(schedule.nextAtEpochMs, now)}
           </Text>
         ) : null}
         {PRAYERS.map((name) => {
@@ -264,28 +255,24 @@ export function PrayerMonthCalendar({ plannerUnlocked, onUnlockPlanner }: Props)
         })}
       </View>
 
-      <View style={{ gap: 4 }}>
-        <Text variant="subheading">This day</Text>
-        <Row first title="Salah planner" sub={plannerUnlocked ? "Plan around this day’s prayers" : "Advanced planning stays with Plus"} onPress={() => (plannerUnlocked ? router.push(SALAH_PLANNER_ROUTE) : onUnlockPlanner())} />
-        <Row title="Prayer reminders" sub="Review reminder times" onPress={() => router.push("/settings/notifications")} />
-        <Row title="Personal intention" sub="Write a note for this day" onPress={() => router.push("/compose/plain_note")} />
-        {ramadanSoon ? <Row title="Ramadan preparation" sub="Open the preparation companion" onPress={() => router.push("/ramadan-prep")} /> : null}
-      </View>
-
       {upcoming.length ? (
         <View style={{ gap: 8 }}>
           <Text variant="subheading">Upcoming occasions</Text>
           {upcoming.map((item) => (
             <Text key={`${item.iso}-${item.label}`} variant="secondary">
-              {item.label} · {item.iso}{item.estimated ? " · estimated" : ""}
+              {item.label}, {occasionDate(item.iso)}{item.estimated ? ", calculated" : ""}
             </Text>
           ))}
         </View>
       ) : (
-        <Text variant="small">Occasion dates follow the calculated Hijri calendar and local moon-sighting differences.</Text>
+        <Text variant="small">Hijri dates are calculated. Follow your community where they differ.</Text>
       )}
     </View>
   );
+}
+
+function occasionDate(iso: string): string {
+  return new Intl.DateTimeFormat("en-US", { month: "long", day: "numeric", timeZone: "UTC" }).format(new Date(`${iso}T12:00:00Z`));
 }
 
 function selectedIsoWeekday(iso: string): number {

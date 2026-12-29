@@ -1,3 +1,4 @@
+import { checkedVerseKey } from "@shared/chapter-verse-counts";
 import { useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { FlatList, View } from "react-native";
@@ -6,8 +7,10 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import type { Chapter } from "../../api/types";
 import { Segmented, SearchField } from "../../design-system/Fields";
 import { AppScreenHeader } from "../../components/navigation/AppScreenHeader";
-import { QuickSettingsSheet } from "../../components/settings/QuickSettingsSheet";
+import { SETTINGS_PROFILE_ROUTE } from "../../contracts/nav";
 import { Row } from "../../design-system/Row";
+import { RibbonTick, StateMessage } from "../../design-system/Status";
+import { ayahReference } from "../../lib/quran/surah-names";
 import { Text } from "../../design-system/Text";
 import { useTheme } from "../../theme/ThemeProvider";
 import { getJuzFirstAyah } from "../../lib/quran/juz-meta";
@@ -31,8 +34,7 @@ function matchAyahQuery(q: string): { surah: number; ayah: number } | null {
   if (!m) return null;
   const surah = Number(m[1]);
   const ayah = Number(m[2]);
-  if (!Number.isFinite(surah) || !Number.isFinite(ayah)) return null;
-  return { surah, ayah };
+  return checkedVerseKey(surah, ayah) ? { surah, ayah } : null;
 }
 
 export function QuranLibraryScreen({
@@ -49,7 +51,6 @@ export function QuranLibraryScreen({
     void readStoredSegment("quran", ["surah", "juz", "marks"] as const, "surah").then(setSegment);
   }, []);
   const [query, setQuery] = useState("");
-  const [quickOpen, setQuickOpen] = useState(false);
 
   const ayahJump = matchAyahQuery(query);
   const filteredSurahs = useMemo(() => {
@@ -101,14 +102,14 @@ export function QuranLibraryScreen({
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }} edges={["top", "left", "right"]}>
-      <AppScreenHeader leading={<Text variant="title">Quran</Text>} onSettings={() => setQuickOpen(true)} />
-      <QuickSettingsSheet context="quran" open={quickOpen} onClose={() => setQuickOpen(false)} />
+      <AppScreenHeader leading={<Text variant="title">Quran</Text>} onSettings={() => router.push(SETTINGS_PROFILE_ROUTE)} />
       <View style={{ paddingHorizontal: gutter, paddingTop: 8, gap: 10 }}>
 
         {continueReading ? (
           <Row
             first
-            title={`Continue ${continueReading.surahId}:${continueReading.ayah}`}
+            title={`Continue ${ayahReference(continueReading.surahId, continueReading.ayah)}`}
+            leading={<RibbonTick done />}
             onPress={() =>
               router.push(
                 `/quran/${continueReading.surahId}?ayahStart=${continueReading.ayah}&mode=continueReading`,
@@ -139,11 +140,11 @@ export function QuranLibraryScreen({
         />
       </View>
 
-      {segment === "surah" && ayahJump ? (
+      {ayahJump ? (
         <View style={{ paddingHorizontal: gutter, paddingTop: 8 }}>
           <Row
             first
-            title={`${ayahJump.surah}:${ayahJump.ayah}`}
+            title={ayahReference(ayahJump.surah, ayahJump.ayah)}
             sub="Go to this ayah"
             onPress={() =>
               router.push(
@@ -154,7 +155,7 @@ export function QuranLibraryScreen({
         </View>
       ) : null}
 
-      {segment === "surah" ? (
+      {segment === "surah" && !ayahJump ? (
         <FlatList
           data={filteredSurahs}
           keyExtractor={(item) => String(item.id)}
@@ -163,7 +164,7 @@ export function QuranLibraryScreen({
           ListEmptyComponent={
             loading ? (
               <Text variant="secondary" style={{ paddingVertical: 20 }}>
-                Loading surahs…
+                Opening the Quran…
               </Text>
             ) : (
               <Text variant="secondary" style={{ paddingVertical: 20 }}>
@@ -174,7 +175,7 @@ export function QuranLibraryScreen({
         />
       ) : null}
 
-      {segment === "juz" ? (
+      {segment === "juz" && !ayahJump ? (
         <FlatList
           data={juzRows}
           keyExtractor={(item) => String(item.j)}
@@ -186,7 +187,7 @@ export function QuranLibraryScreen({
               <Row
                 first={index === 0}
                 title={`Juz ${item.j}`}
-                sub={`Begins at ${st.surah}:${st.ayah}`}
+                sub={`Begins at ${ayahReference(st.surah, st.ayah)}`}
                 onPress={() =>
                   router.push(
                     `/quran/${st.surah}?ayahStart=${st.ayah}&mode=continueReading`,
@@ -198,23 +199,20 @@ export function QuranLibraryScreen({
         />
       ) : null}
 
-      {segment === "marks" ? (
+      {segment === "marks" && !ayahJump ? (
         <FlatList
           data={bookmarks}
           keyExtractor={(item) => `${item.surahId}:${item.ayah}`}
           contentContainerStyle={{ paddingHorizontal: gutter, paddingBottom: listBottomPad }}
           ListEmptyComponent={
-            <View style={{ alignItems: "center", paddingVertical: 36, gap: 8 }}>
-              <Text variant="heading">No bookmarks yet</Text>
-              <Text variant="secondary" center>
-                Tap any ayah while reading, then Bookmark.
-              </Text>
-            </View>
+            <StateMessage title="No bookmarks yet" body="Tap any ayah while reading, then Bookmark." />
           }
           renderItem={({ item, index }) => (
             <Row
               first={index === 0}
-              title={`${item.surahId}:${item.ayah}`}
+              title={ayahReference(item.surahId, item.ayah)}
+              sub={chapters.find((row) => row.id === item.surahId)?.translatedName ?? undefined}
+              leading={<RibbonTick done />}
               onPress={() =>
                 router.push(
                   `/quran/${item.surahId}?ayahStart=${item.ayah}&mode=continueReading`,

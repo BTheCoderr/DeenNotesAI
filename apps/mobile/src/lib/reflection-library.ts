@@ -2,6 +2,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 
 import { scopedStorageKey } from "./owner-scope";
 import { supabase } from "./supabase";
+import { markTodayRhythm } from "./today-rhythm-storage";
 
 /**
  * Client-side reflection rows; replace with Supabase list when session + RLS land.
@@ -19,7 +20,7 @@ export type ReflectionLibraryItem = {
   source: "local" | "supabase";
 };
 
-const BASE = "deennotes.mobile.reflectionLibrary.v1";
+export const REFLECTION_LIBRARY_KEY = "deennotes.mobile.reflectionLibrary.v1";
 
 function sortByDateDesc(a: ReflectionLibraryItem, b: ReflectionLibraryItem): number {
   return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
@@ -31,7 +32,7 @@ async function currentOwner(): Promise<string | null> {
 }
 
 async function libraryKey(): Promise<string> {
-  return scopedStorageKey(BASE, await currentOwner());
+  return scopedStorageKey(REFLECTION_LIBRARY_KEY, await currentOwner());
 }
 
 function parseLibrary(raw: string | null): ReflectionLibraryItem[] {
@@ -64,14 +65,14 @@ function parseLibrary(raw: string | null): ReflectionLibraryItem[] {
 export async function readReflectionLibrary(): Promise<ReflectionLibraryItem[]> {
   try {
     const owner = await currentOwner();
-    const key = scopedStorageKey(BASE, owner);
+    const key = scopedStorageKey(REFLECTION_LIBRARY_KEY, owner);
     const scoped = await AsyncStorage.getItem(key);
     if (scoped) return parseLibrary(scoped);
     if (owner) return [];
-    const legacy = await AsyncStorage.getItem(BASE);
+    const legacy = await AsyncStorage.getItem(REFLECTION_LIBRARY_KEY);
     if (!legacy) return [];
     await AsyncStorage.setItem(key, legacy);
-    await AsyncStorage.removeItem(BASE);
+    await AsyncStorage.removeItem(REFLECTION_LIBRARY_KEY);
     return parseLibrary(legacy);
   } catch {
     return [];
@@ -97,7 +98,26 @@ export async function appendLocalReflection(
     source: "local",
   };
   await writeReflectionLibrary([row, ...list.filter((x) => x.id !== row.id)].sort(sortByDateDesc));
+  void markTodayRhythm("reflection");
   return row;
+}
+
+/** A plain note's text. Older notes kept it in the summary field. */
+export function localNoteText(item: ReflectionLibraryItem): string {
+  return (item.main_reminder ?? item.short_summary ?? "").trim();
+}
+
+let edits: Promise<unknown> = Promise.resolve();
+/** Rewrites the text of a note kept on this phone. Edits run one after another so none is lost. */
+export function updateLocalReflectionText(id: string, text: string): Promise<void> {
+  const next = edits.then(async () => {
+    const list = await readReflectionLibrary();
+    await writeReflectionLibrary(
+      list.map((row) => (row.id !== id ? row : row.main_reminder !== null ? { ...row, main_reminder: text } : { ...row, short_summary: text })),
+    );
+  });
+  edits = next.catch(() => {});
+  return next;
 }
 
 export async function removeLocalReflection(id: string): Promise<void> {
@@ -106,5 +126,5 @@ export async function removeLocalReflection(id: string): Promise<void> {
 }
 
 export async function clearReflectionLibrary(owner: string): Promise<void> {
-  await AsyncStorage.removeItem(scopedStorageKey(BASE, owner));
+  await AsyncStorage.removeItem(scopedStorageKey(REFLECTION_LIBRARY_KEY, owner));
 }

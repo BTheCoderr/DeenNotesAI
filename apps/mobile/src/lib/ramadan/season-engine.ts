@@ -20,6 +20,8 @@ export type RamadanSeasonInput = {
   hijriDay: number | null;
   hijriYear: number | null;
   ramadanDays: RamadanDayTimes[];
+  /** Maghrib on the evening before the first fast, when Ramadan begins. */
+  ramadanStartMs?: number | null;
   todayFajrMs: number | null;
   todayMaghribMs: number | null;
   restMode: boolean;
@@ -112,9 +114,12 @@ export function resolveRamadanSeason(input: RamadanSeasonInput): RamadanSeasonRe
 
   let live: RamadanCountdown | null = null;
   if (season === "before" || season === "prepareNext") {
-    const start = days[0];
-    const target = start?.maghribMs ?? start?.fajrMs ?? null;
-    live = countdown("Until Ramadan", target, input.nowMs);
+    const start = input.ramadanStartMs ?? null;
+    const firstFast = days.find((day) => day.hijriDay === 1)?.fajrMs ?? null;
+    if (start != null && input.nowMs < start) live = countdown("Until Ramadan", start, input.nowMs);
+    else if (firstFast != null && input.nowMs < firstFast) {
+      live = countdown("Until the first fast", firstFast, input.nowMs);
+    }
   } else if (season === "during" || season === "lastTen") {
     const fajr = input.todayFajrMs;
     const maghrib = input.todayMaghribMs;

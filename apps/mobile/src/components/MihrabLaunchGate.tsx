@@ -4,7 +4,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
 
 import { LaunchMark } from "../design-system/Mark";
-import { Text } from "../design-system/Text";
+import { Wordmark } from "../design-system/Wordmark";
 import { fixed } from "../theme/tokens";
 
 const ONBOARDING_KEY = "deennotes.mobile.onboarding.v1";
@@ -41,13 +41,8 @@ export function MihrabLaunchGate({ children }: { children: ReactNode }) {
           pointerEvents="auto"
           accessibilityElementsHidden={false}
         >
-          <LaunchMark height={160} />
-          <Text variant="wordmark" center style={{ color: fixed.launchInk, marginTop: 18 }}>
-            DeenNotes
-            <Text variant="wordmark" style={{ fontStyle: "italic", color: fixed.launchGold }}>
-              AI
-            </Text>
-          </Text>
+          <LaunchMark height={190} />
+          <Wordmark />
         </View>
       ) : null}
     </View>
@@ -61,5 +56,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     paddingHorizontal: 28,
+    gap: 34,
   },
 });

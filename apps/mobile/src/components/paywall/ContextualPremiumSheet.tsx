@@ -1,35 +1,14 @@
 import { Button } from "../../design-system/Button";
-import { Mark } from "../../design-system/Mark";
 import { Sheet } from "../../design-system/Sheet";
 import { Text } from "../../design-system/Text";
 import type { PremiumGateReason } from "../../contracts/premium";
 
 const COPY: Record<string, { title: string; body: string; free: string }> = {
-  offline_quran_audio: {
-    title: "Offline Quran audio",
-    body: "Plus can keep recitation on this device. Online listening stays free.",
-    free: "Continue listening online",
-  },
-  khutbah_recording: {
-    title: "Khutbah recording",
-    body: "Plus can save khutbah recordings on this device. Written reflections stay available.",
-    free: "Write a personal note",
-  },
-  compose_ai_quota: {
-    title: "AI reflection credits",
-    body: "The free saved AI reflections for this account are used. Plus still shares the daily limit for everyone.",
-    free: "Keep writing this note",
-  },
-  advanced_prayer_reminders: {
-    title: "Advanced reminders",
-    body: "Plus adds optional lead times and special reminders. Basic prayer reminders stay free.",
-    free: "Keep basic reminders",
-  },
-  ramadan_planning: {
-    title: "Month planning",
-    body: "Advanced planning stays with Plus. Calendar browsing and today’s prayer times stay free.",
-    free: "Return to prayer times",
-  },
+  offline_quran_audio: { title: "Save this recitation", body: "Plus keeps recitation on this phone for when you are offline. Listening online stays free.", free: "Keep listening online" },
+  khutbah_recording: { title: "Record a khutbah", body: "Plus records on this phone, with markers and notes. Writing notes stays free.", free: "Write a note instead" },
+  compose_ai_quota: { title: "Your five free AI reflections are used", body: "Plus adds more, within a daily limit everyone shares. Your own notes are always free.", free: "Keep writing on my own" },
+  advanced_prayer_reminders: { title: "Extra reminders", body: "Plus adds Jumu’ah, suhoor and iftar, and a reminder 30 minutes before. The five daily reminders are free.", free: "Keep the five daily ones" },
+  ramadan_planning: { title: "Planning with Plus", body: "The calendar and prayer times stay free.", free: "Not now" },
 };
 
 export function ContextualPremiumSheet({
@@ -45,18 +24,16 @@ export function ContextualPremiumSheet({
 }) {
   const copy = (reason && COPY[reason]) || {
     title: "DeenNotes Plus",
-    body: "This optional tool is part of Plus. Your saved notes stay available.",
+    body: "This is part of Plus. Everything you saved stays yours.",
     free: "Not now",
   };
   return (
     <Sheet open={open} title={copy.title} onClose={onClose}>
-      <Mark height={36} />
-      <Text variant="secondary" style={{ marginTop: 12 }}>
+      <Text variant="secondary">
         {copy.body}
       </Text>
-      <Button label="View Plus" onPress={onUpgrade} style={{ marginTop: 16 }} />
-      <Button kind="quiet" label={copy.free} onPress={onClose} style={{ marginTop: 8 }} />
-      <Button kind="text" label="Dismiss" onPress={onClose} />
+      <Button label="See what Plus adds" onPress={onUpgrade} style={{ marginTop: 16 }} />
+      <Button kind="text" label={copy.free} onPress={onClose} style={{ marginTop: 4 }} />
     </Sheet>
   );
 }

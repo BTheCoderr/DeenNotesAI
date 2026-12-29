@@ -1,7 +1,6 @@
-import { useNavigation } from "expo-router/react-navigation";
 import * as Clipboard from "expo-clipboard";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useEffect, useLayoutEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, ScrollView, Share, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -16,10 +15,13 @@ import { HeaderBar } from "../../src/design-system/Chrome";
 import { Ornament, StateMessage } from "../../src/design-system/Status";
 import { Section } from "../../src/design-system/Row";
 import { Text } from "../../src/design-system/Text";
+import { FREE_AI_REFLECTION_LIMIT } from "../../src/contracts/premium";
+import { usePremium } from "../../src/hooks/usePremium";
 import { useMobileSession } from "../../src/hooks/useMobileSession";
 import { formatQuranRefs, useStringLines } from "../../src/lib/note-display";
 import { findRecordingForReflection } from "../../src/lib/khutbah-recordings-storage";
-import { readReflectionLibrary, type ReflectionLibraryItem } from "../../src/lib/reflection-library";
+import { OwnNoteScreen } from "../../src/screens/mihrab/OwnNoteScreen";
+import { showToast } from "../../src/lib/toast";
 import { supabase } from "../../src/lib/supabase";
 import { useTheme } from "../../src/theme/ThemeProvider";
 
@@ -93,21 +95,17 @@ function DetailSection({ title, lines }: { title: string; lines: string[] }) {
 }
 
 function NoteDetailScreen() {
+  const { isPremium, isHydrated, purchasesAvailable, openPaywall } = usePremium();
+  const freeUsed = Number(useLocalSearchParams<{ freeUsed?: string }>().freeUsed) || 0;
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
-  const navigation = useNavigation();
   const auth = useMobileSession();
   const { c, gutter } = useTheme();
   const nid = Array.isArray(id) ? id[0] : id;
 
-  const [localLib, setLocalLib] = useState<ReflectionLibraryItem[]>([]);
   const attachKey = `${nid ?? ""}:${auth.ready ? "1" : "0"}:${auth.session?.user.id ?? ""}`;
   const [khState, setKhState] = useState<{ key: string; row: KhutbahRecordingMeta | null }>({ key: "", row: null });
   const khAttach = nid && auth.ready && khState.key === attachKey ? khState.row : null;
-  useEffect(() => {
-    void readReflectionLibrary().then(setLocalLib);
-  }, [nid]);
-
   useEffect(() => {
     if (!nid || !auth.ready) return;
     let alive = true;
@@ -119,16 +117,9 @@ function NoteDetailScreen() {
 
   const hasSignedIn = Boolean(auth.ready && supabase && auth.accessToken);
   const noteQuery = useDeenNote(nid, hasSignedIn);
-  const localItem = nid ? localLib.find((x) => x.id === nid) : undefined;
 
   const note = noteQuery.data;
-  const cloudMissing = Boolean(nid) && hasSignedIn && noteQuery.isSuccess && note == null;
-  const cloudFailed = Boolean(nid) && hasSignedIn && noteQuery.isError;
-
-  useLayoutEffect(() => {
-    const t = note?.title ?? localItem?.title;
-    navigation.setOptions({ title: t ? t.slice(0, 48) : "Reflection", headerShown: false });
-  }, [navigation, note?.title, localItem?.title]);
+  const cloudFailed = hasSignedIn && noteQuery.isError;
 
   const keyReminders = useStringLines(note?.key_reminders);
   const actionSteps = useStringLines(note?.action_steps);
@@ -139,6 +130,7 @@ function NoteDetailScreen() {
   async function onCopy() {
     if (!note) return;
     await Clipboard.setStringAsync(plainTextFromNote(note));
+    showToast("Copied");
   }
 
   async function onShare() {
@@ -207,10 +199,17 @@ function NoteDetailScreen() {
             </Section>
           ) : null}
 
-          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10, marginTop: 24 }}>
-            <Button label="Share" onPress={() => void onShare()} style={{ flex: 1, minWidth: 140 }} />
-            <Button kind="quiet" label="Copy" onPress={() => void onCopy()} style={{ flex: 1, minWidth: 140 }} />
-          </View>
+          <Button kind="quiet" icon="share" label="Share" onPress={() => void onShare()} style={{ marginTop: 24 }} />
+          <Button kind="text" label="Copy the text" onPress={() => void onCopy()} />
+
+          {freeUsed && purchasesAvailable && isHydrated && !isPremium ? (
+            <Section title="Your free AI reflections" top={20}>
+              <Text variant="secondary">
+                {`You have used ${Math.min(freeUsed, FREE_AI_REFLECTION_LIMIT)} of ${FREE_AI_REFLECTION_LIMIT}. Writing your own notes is always free.`}
+              </Text>
+              <Button kind="text" label="See what Plus adds" onPress={() => openPaywall("general")} />
+            </Section>
+          ) : null}
 
           {note.disclaimer ? <Text variant="small">{note.disclaimer}</Text> : null}
         </ScrollView>
@@ -220,35 +219,33 @@ function NoteDetailScreen() {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }} edges={["bottom", "left", "right"]}>
-      <HeaderBar title={localItem?.title ?? "Reflection"} onBack={() => router.back()} />
-      <ScrollView contentContainerStyle={{ paddingHorizontal: gutter, paddingBottom: 120, gap: 14 }} showsVerticalScrollIndicator={false}>
-        <Text variant="heading">{localItem?.title ?? "Reflection"}</Text>
-        <Text variant="small">#{nid ?? "—"}</Text>
-        {localItem?.short_summary || localItem?.main_reminder ? (
-          <Text variant="note">{localItem.main_reminder ?? localItem.short_summary}</Text>
+      <HeaderBar title="Reflection" onBack={() => router.back()} />
+      <View style={{ paddingHorizontal: gutter }}>
+        {cloudFailed ? (
+          <StateMessage title="This reflection did not load" body="Nothing was lost. Check your connection and try again." action="Try again" onAction={() => void noteQuery.refetch()} />
+        ) : hasSignedIn ? (
+          <StateMessage title="This reflection is not here" body="It may have been deleted, or it belongs to another account." />
         ) : (
-          <Text variant="secondary">
-            {cloudFailed
-              ? "We could not load this reflection. Check your connection and try again."
-              : cloudMissing
-                ? "We could not find this reflection. It may have been removed or you may need to sign in on the account that created it."
-                : "Sign in to load reflections from your account, or open a note you saved on this device."}
-          </Text>
+          <StateMessage title="Sign in to open this" body="This reflection is kept in your account." action="Sign in" onAction={() => router.push("/login")} />
         )}
-        {hasSignedIn && (cloudFailed || cloudMissing) ? (
-          <Button label="Retry" onPress={() => void noteQuery.refetch()} />
-        ) : null}
-        {!hasSignedIn ? <Button label="Sign in" onPress={() => router.push("/login")} /> : null}
-        <Button kind="quiet" label="New reflection" onPress={() => router.push("/new-sheet")} />
-      </ScrollView>
+      </View>
     </SafeAreaView>
   );
+}
+
+function NoteRoute() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const auth = useMobileSession();
+  const nid = Array.isArray(id) ? id[0] : id;
+  const owner = auth.session?.user.id ?? null;
+  if (nid && /^(local_|ayah-)/.test(nid)) return auth.ready ? <OwnNoteScreen key={`${owner ?? "guest"}:${nid}`} id={nid} owner={owner} /> : null;
+  return <NoteDetailScreen />;
 }
 
 export default function NoteDetailScreenExported() {
   return (
     <ScreenErrorBoundary scope="note-detail">
-      <NoteDetailScreen />
+      <NoteRoute />
     </ScreenErrorBoundary>
   );
 }

@@ -1,14 +1,38 @@
 import { useQuery } from "@tanstack/react-query";
 
 import {
+  type MobilePrayerLocationPrefs,
   readMobilePrayerLocationPrefs,
   writeMobilePrayerLocationPrefs,
 } from "../../lib/mobile-prayer-prefs";
 import { prayerTodayQueryFromPrefs } from "../../lib/prayer-query";
 import { friendlyPrayerLocationLabel } from "../../lib/prayer/friendly-location";
+import { readMonthCache } from "../../lib/prayer/calendar-cache";
+import { localYmd, shiftMonth } from "../../lib/prayer/calendar-month";
+import { todayFromMonth } from "../../lib/prayer/live-day";
+import { CALCULATION_METHOD_OPTIONS } from "../../lib/prayer/prayer-methods";
 import { fetchPrayerToday } from "../prayer";
+import { monthCacheKey } from "./usePrayerMonth";
 
 export const prayerTodayQueryKey = ["prayer", "today"] as const;
+
+/** Without a connection, today's times come from the month saved on this phone. */
+async function savedToday(stored: MobilePrayerLocationPrefs | null) {
+  const now = new Date();
+  const { year, month } = localYmd(stored?.timeZone, now);
+  const saved = await readMonthCache(monthCacheKey(stored, year, month));
+  if (!saved) return null;
+  const after = shiftMonth(year, month, 1);
+  return todayFromMonth(
+    saved,
+    now.getTime(),
+    {
+      methodLabel: CALCULATION_METHOD_OPTIONS.find((row) => row.id === stored?.method)?.label ?? "",
+      schoolLabel: stored?.school === 1 ? "Hanafi" : "Standard",
+    },
+    await readMonthCache(monthCacheKey(stored, after.year, after.month)),
+  );
+}
 
 export function usePrayerToday() {
   return useQuery({
@@ -38,7 +62,7 @@ export function usePrayerToday() {
           }),
         };
       }
-      return res;
+      return (await savedToday(stored)) ?? res;
     },
     staleTime: 15 * 60_000,
     gcTime: 86_400_000,

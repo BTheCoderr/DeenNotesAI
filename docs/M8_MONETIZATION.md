@@ -6,8 +6,8 @@ DeenNotes mobile uses **RevenueCat** (`react-native-purchases`) as the only subs
 
 | App Store product | Purpose |
 | ----------------- | ------- |
-| `deennotes.monthly` | Monthly DeenNotes Plus |
-| `deennotes.yearly` | Annual DeenNotes Plus (primary in paywall) |
+| `deennotes_premium_monthly` | Monthly DeenNotes Plus |
+| `deennotes_premium_yearly` | Annual DeenNotes Plus (primary in paywall) |
 
 | RevenueCat entitlement | Default env / constant |
 | ---------------------- | ------------------------ |
@@ -25,14 +25,14 @@ Loaded via `apps/mobile/app.config.ts` and `src/lib/purchases/expo-extra.ts`:
 
 1. Create iOS app + connect App Store Connect API key / shared secret as RevenueCat requires.
 2. Create entitlement **`premium`** (or match `EXPO_PUBLIC_REVENUECAT_ENTITLEMENT_PREMIUM`).
-3. Add products **`deennotes.monthly`** and **`deennotes.yearly`** and attach them to the entitlement.
+3. Add products **`deennotes_premium_monthly`** and **`deennotes_premium_yearly`** and attach them to the entitlement.
 4. Create a default Offering; include **annual** and **monthly** packages mapped to those products (or rely on RevenueCat `$rc_annual` / `$rc_monthly` slotting).
 5. Optional: configure introductory offer / free trial in **App Store Connect**; RevenueCat surfaces StoreKit-eligible intros — copy in-app stays factual (“trial when offered”).
 6. Set **REST API** / webhook only if needed later — **not** required for client-only M8.
 
 ## App Store Connect (checklist)
 
-1. Create subscription group; add **`deennotes.yearly`** and **`deennotes.monthly`** with correct duration and pricing tiers.
+1. Create subscription group; add **`deennotes_premium_yearly`** and **`deennotes_premium_monthly`** with correct duration and pricing tiers.
 2. Attach **localized subscription display names**, **`Terms of Use` / Privacy Policy URLs** per Apple requirements.
 3. Configure **introductory pricing** / free trial per product if desired.
 4. Ensure **Paid Applications Agreement**, tax/banking completed.

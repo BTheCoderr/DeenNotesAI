@@ -1,13 +1,11 @@
 import { useEffect, useState } from "react";
-import { View } from "react-native";
 
 import type { PrayerTodayPayload } from "../../api/types";
-import { Button } from "../../design-system/Button";
-import { Section } from "../../design-system/Row";
-import { Text } from "../../design-system/Text";
+import { Row, Section } from "../../design-system/Row";
+import { ErrorNote } from "../../design-system/Status";
 import { useMobileSession } from "../../hooks/useMobileSession";
-import { epochFromIso } from "../../lib/ramadan/days";
-import { readLiveActivityPrefs } from "../../lib/live-activity/prefs";
+import type { LiveActivityKind } from "../../lib/live-activity/eligibility";
+import { writeLiveActivityPrefs, readLiveActivityPrefs } from "../../lib/live-activity/prefs";
 import {
   liveActivitySupport,
   readLiveActivityActive,
@@ -15,83 +13,80 @@ import {
   startPrayerLiveActivity,
   stopPrayerLiveActivity,
 } from "../../lib/live-activity/runtime";
-import type { LiveActivityKind } from "../../lib/live-activity/eligibility";
 import { formatPrayerClock } from "../../lib/prayer/prayer-display";
+import { epochFromIso } from "../../lib/ramadan/days";
 
-export function LiveActivityControls({ prayer, now }: { prayer: PrayerTodayPayload | null; now: number }) {
+const PREF = { iftar: "iftar", fajr: "fajr", next_prayer: "nextPrayer" } as const;
+
+/** Starts or stops a Lock Screen countdown. Draws nothing where the phone cannot show one. */
+export function LiveActivityControls({ prayer, now, hour12 }: { prayer: PrayerTodayPayload | null; now: number; hour12?: boolean }) {
   const owner = useMobileSession().session?.user.id ?? null;
-  const support = liveActivitySupport();
+  const supported = liveActivitySupport().supported;
   const [active, setActive] = useState(false);
-  const [message, setMessage] = useState(support.explanation);
+  const [message, setMessage] = useState("");
 
   useEffect(() => {
-    void readLiveActivityActive().then(setActive);
+    if (!supported) return;
+    let alive = true;
     const fajr = epochFromIso(prayer?.timingsIso?.Fajr);
     const maghrib = epochFromIso(prayer?.timingsIso?.Maghrib);
     const target = fajr && now < fajr ? fajr : maghrib && now < maghrib ? maghrib : prayer?.schedule.nextAtEpochMs ?? null;
-    void reconcilePrayerLiveActivity({ targetMs: target, locationChanged: false }).then(() => readLiveActivityActive().then(setActive));
-  }, [now, prayer]);
+    void reconcilePrayerLiveActivity({ targetMs: target, locationChanged: false })
+      .then(readLiveActivityActive)
+      .then((on) => {
+        if (alive) setActive(on);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [now, prayer, supported]);
 
-  async function start(kind: LiveActivityKind) {
-    const prefs = await readLiveActivityPrefs(owner);
-    const enabled = kind === "iftar" ? prefs.iftar : kind === "fajr" ? prefs.fajr : prefs.nextPrayer;
-    const target =
-      kind === "iftar"
-        ? epochFromIso(prayer?.timingsIso?.Maghrib)
-        : kind === "fajr"
-          ? epochFromIso(prayer?.timingsIso?.Fajr)
-          : prayer?.schedule.nextAtEpochMs ?? null;
-    const clock = formatPrayerClock(target, prayer?.timezone);
-    const result = await startPrayerLiveActivity({
-      kind,
-      title: kind === "iftar" ? "Until iftar" : kind === "fajr" ? "Until Fajr" : "Next prayer",
-      localTime: `${clock.time} ${clock.period}`.trim(),
-      targetMs: target ?? Number.NaN,
-      ramadanDay: prayer?.isRamadanDay ? prayer.ramadanDay ?? null : null,
-      enabled,
-    });
-    setMessage(result.message);
-    setActive(await readLiveActivityActive());
+  if (!supported || !prayer) return null;
+
+  async function start(kind: LiveActivityKind, title: string, targetMs: number | null) {
+    setMessage("");
+    try {
+      // Choosing it here is the permission. The same switches stay in Settings.
+      await writeLiveActivityPrefs(owner, { ...(await readLiveActivityPrefs(owner)), [PREF[kind]]: true });
+      const clock = formatPrayerClock(targetMs, prayer?.timezone, hour12);
+      const result = await startPrayerLiveActivity({
+        kind,
+        title,
+        localTime: `${clock.time} ${clock.period}`.trim(),
+        targetMs: targetMs ?? Number.NaN,
+        ramadanDay: prayer?.isRamadanDay ? prayer.ramadanDay ?? null : null,
+        enabled: true,
+      });
+      if (!result.ok) setMessage(result.message);
+      setActive(await readLiveActivityActive());
+    } catch {
+      setMessage("The countdown did not start. Please try again.");
+    }
   }
 
+  const { nextPrayer, nextAtEpochMs } = prayer.schedule;
+  const maghrib = epochFromIso(prayer.timingsIso?.Maghrib);
   return (
-    <Section title="Show countdown on Lock Screen" top={8}>
-      <Text variant="secondary">{message}</Text>
-      <Text variant="small">{active ? "A countdown is on the Lock Screen." : "No countdown is active."}</Text>
-      <View style={{ gap: 8, marginTop: 8 }}>
-        <Button kind="quiet" label="Start iftar countdown" onPress={() => void start("iftar")} />
-        <Button kind="quiet" label="Start Fajr countdown" onPress={() => void start("fajr")} />
-        <Button kind="quiet" label="Start next prayer countdown" onPress={() => void start("next_prayer")} />
-        <Button
-          kind="text"
-          label="Stop countdown"
-          onPress={() => {
-            void stopPrayerLiveActivity().then(async () => {
-              setActive(false);
-              setMessage("Countdown stopped.");
-            });
-          }}
+    <Section title="Lock Screen countdown" top={24}>
+      {active ? (
+        <Row
+          first
+          title="Stop the countdown"
+          trailing={null}
+          onPress={() =>
+            void stopPrayerLiveActivity()
+              .then(() => setActive(false))
+              .catch(() => setMessage("The countdown did not stop. Swipe it off the Lock Screen."))
+          }
         />
-        {__DEV__ ? (
-          <Button
-            kind="text"
-            label="Preview a two-minute countdown"
-            onPress={() => {
-              void startPrayerLiveActivity({
-                kind: "next_prayer",
-                title: "Preview",
-                localTime: "Two minutes",
-                targetMs: Date.now() + 120_000,
-                ramadanDay: null,
-                enabled: true,
-              }).then(async (result) => {
-                setMessage(result.message);
-                setActive(await readLiveActivityActive());
-              });
-            }}
-          />
-        ) : null}
-      </View>
+      ) : (
+        <>
+          <Row first title={`Count down to ${nextPrayer}`} sub="Stays for up to eight hours" trailing={null} onPress={() => void start(nextPrayer === "Fajr" ? "fajr" : "next_prayer", nextPrayer === "Fajr" ? "Until Fajr" : "Next prayer", nextAtEpochMs)} />
+          {prayer.isRamadanDay && maghrib && maghrib > now && nextPrayer !== "Maghrib" ? <Row title="Count down to iftar" trailing={null} onPress={() => void start("iftar", "Until iftar", maghrib)} /> : null}
+        </>
+      )}
+      {message ? <ErrorNote>{message}</ErrorNote> : null}
     </Section>
   );
 }

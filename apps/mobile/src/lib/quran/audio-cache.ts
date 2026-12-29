@@ -90,6 +90,42 @@ async function writeIndex(next: QuranAudioCacheIndexV1): Promise<void> {
   });
 }
 
+let indexQueue: Promise<unknown> = Promise.resolve();
+
+/**
+ * Several ayahs download at once. Every read-change-write of the index takes its turn here, so none can
+ * overwrite another's entry. `save: false` leaves the file as it is.
+ */
+function withIndex<T>(change: (idx: QuranAudioCacheIndexV1) => Promise<{ save: boolean; value: T }>): Promise<T> {
+  const turn = indexQueue.then(async () => {
+    const idx = await readIndex();
+    const { save, value } = await change(idx);
+    if (save) await writeIndex(idx);
+    return value;
+  });
+  indexQueue = turn.catch(() => {});
+  return turn;
+}
+
+function putRow(key: string, row: AudioCacheRow): Promise<void> {
+  return withIndex(async (idx) => {
+    idx.entries[key] = row;
+    return { save: true, value: undefined };
+  });
+}
+
+/** iOS can move the app's folder on an update, so only the file name in a stored path is trusted. */
+function currentUri(stored: string): string {
+  const base = FileSystem.documentDirectory;
+  return base ? `${base}quran_audio/${stored.slice(stored.lastIndexOf("/") + 1)}` : stored;
+}
+
+/** The size of a file that can be played, or 0 when it is missing or empty. */
+async function playableBytes(uri: string): Promise<number> {
+  const inf = await FileSystem.getInfoAsync(uri);
+  return inf.exists && "size" in inf && typeof inf.size === "number" ? inf.size : 0;
+}
+
 function localAudioPath(reciterId: string, surah: number, ayah: number, ext: string): string | null {
   const base = FileSystem.documentDirectory;
   if (!base) return null;
@@ -97,66 +133,58 @@ function localAudioPath(reciterId: string, surah: number, ayah: number, ext: str
   return `${base}quran_audio/${r}_s${surah}_a${ayah}${ext}`;
 }
 
+/** The saved copy for this exact reciter and ayah. A row whose file is missing or empty is dropped, not returned as ready. */
 export async function getAudioCacheRow(
   reciterId: string,
   surah: number,
   ayah: number,
 ): Promise<AudioCacheRow | null> {
-  const idx = await readIndex();
   const k = verseAudioDiskKey(reciterId, surah, ayah);
-  const row = idx.entries[k];
-  if (!row) return null;
-  if (row.status === "ready" && row.localUri) {
-    try {
-      const inf = await FileSystem.getInfoAsync(row.localUri);
-      if (!inf.exists) {
-        idx.entries[k] = {
-          status: "failed",
-          updatedAt: Date.now(),
-          errorMessage: "missing_file",
-        };
-        await writeIndex(idx);
-        return null;
-      }
-    } catch {
-      return null;
-    }
-  }
-  return row;
+  return withIndex(async (idx) => {
+    const row = idx.entries[k];
+    if (!row || row.status !== "ready" || !row.localUri) return { save: false, value: row ?? null };
+    const localUri = currentUri(row.localUri);
+    if ((await playableBytes(localUri).catch(() => 0)) > 0) return { save: false, value: { ...row, localUri } };
+    idx.entries[k] = { status: "failed", updatedAt: Date.now(), errorMessage: "missing_file" };
+    return { save: true, value: null };
+  });
 }
 
-async function enforceBudget(maxCacheMb: number): Promise<void> {
+/** Forgets a saved ayah whose file would not play, so it streams now and can be saved again later. */
+export async function discardCachedAudio(reciterId: string, surah: number, ayah: number): Promise<void> {
+  const k = verseAudioDiskKey(reciterId, surah, ayah);
+  await withIndex(async (idx) => {
+    const row = idx.entries[k];
+    if (row?.localUri) await FileSystem.deleteAsync(currentUri(row.localUri), { idempotent: true }).catch(() => {});
+    delete idx.entries[k];
+    return { save: Boolean(row), value: undefined };
+  });
+}
+
+/** Removes the oldest files until the total fits. Never the one that was just saved. */
+function enforceBudget(maxCacheMb: number, keep: string): Promise<void> {
   const cap = Math.max(32, maxCacheMb) * 1024 * 1024;
-  let idx = await readIndex();
-  let total = 0;
-  const ready: { key: string; updatedAt: number; bytes: number }[] = [];
-  for (const [key, row] of Object.entries(idx.entries)) {
-    if (row.status !== "ready" || !row.localUri || !row.bytes) continue;
-    total += row.bytes;
-    ready.push({ key, updatedAt: row.updatedAt, bytes: row.bytes });
-  }
-  if (total <= cap) return;
-  ready.sort((a, b) => a.updatedAt - b.updatedAt);
-  for (const item of ready) {
-    if (total <= cap) break;
-    const row = idx.entries[item.key];
-    if (row?.localUri) {
-      try {
-        const inf = await FileSystem.getInfoAsync(row.localUri);
-        if (inf.exists) await FileSystem.deleteAsync(row.localUri, { idempotent: true });
-      } catch {
-        /* ignore */
-      }
+  return withIndex(async (idx) => {
+    const ready = Object.entries(idx.entries).filter(([, row]) => row.status === "ready" && row.localUri && row.bytes);
+    let total = ready.reduce((sum, [, row]) => sum + (row.bytes ?? 0), 0);
+    if (total <= cap) return { save: false, value: undefined };
+    ready.sort(([, a], [, b]) => a.updatedAt - b.updatedAt);
+    for (const [key, row] of ready) {
+      if (total <= cap) break;
+      if (key === keep) continue;
+      await FileSystem.deleteAsync(currentUri(row.localUri ?? ""), { idempotent: true }).catch(() => {});
+      total -= row.bytes ?? 0;
+      delete idx.entries[key];
     }
-    total -= item.bytes;
-    delete idx.entries[item.key];
-  }
-  await writeIndex(idx);
+    return { save: true, value: undefined };
+  });
 }
 
 /**
  * Downloads verse audio unless Wi‑Fi–only skips, or duplicate in flight.
  * Does not enqueue the full mushaf — caller batches windows only.
+ * The file arrives under a temporary name and is only given its real one once it is whole, so an interrupted
+ * download can never be mistaken for a saved ayah.
  */
 export async function cacheVerseAudioIfNeeded(opts: {
   reciterId: string;
@@ -166,85 +194,44 @@ export async function cacheVerseAudioIfNeeded(opts: {
   maxCacheMb: number;
 }): Promise<{ ok: boolean; localUri?: string; skippedWifi?: boolean; error?: string }> {
   const { reciterId, surah, ayah } = opts;
-  const wifi = opts.audioWifiOnly ?? false;
-  const maxMb = opts.maxCacheMb || DEFAULT_AUDIO_MAX_CACHE_MB;
-
   const k = verseAudioDiskKey(reciterId, surah, ayah);
-  let idx = await readIndex();
-  const existing = idx.entries[k];
-  if (existing?.status === "ready" && existing.localUri) {
-    idx.entries[k] = {
-      ...existing,
-      updatedAt: Date.now(),
-    };
-    await writeIndex(idx);
-    return { ok: true, localUri: existing.localUri };
-  }
-  if (ACTIVE.has(k)) {
-    return { ok: false, error: "in_flight" };
-  }
-
-  const gate = await preferSkipMobileDownload(wifi);
-  if (gate.skip) {
-    return { ok: false, skippedWifi: true };
-  }
-
-  let meta: Awaited<ReturnType<typeof fetchVerseAudio>>;
-  try {
-    meta = await fetchVerseAudio(surah, ayah, reciterId);
-  } catch (e) {
-    return { ok: false, error: e instanceof Error ? e.message : String(e) };
-  }
-
-  const ext = extFromUrlOrFormat(meta.audioUrl, meta.format);
-  const dest = localAudioPath(reciterId, surah, ayah, ext);
-  if (!dest) return { ok: false, error: "no_document_dir" };
-
+  if (ACTIVE.has(k)) return { ok: false, error: "in_flight" };
   ACTIVE.add(k);
-  idx = await readIndex();
-  idx.entries[k] = {
-    status: "downloading",
-    updatedAt: Date.now(),
-  };
-  await writeIndex(idx);
-
+  let part: string | null = null;
   try {
-    await ensureBaseDir();
-    const dl = await FileSystem.downloadAsync(meta.audioUrl, dest);
-    if (typeof dl.status === "number" && dl.status >= 400) {
-      throw new Error(`audio_http_${dl.status}`);
+    const saved = await getAudioCacheRow(reciterId, surah, ayah);
+    if (saved?.status === "ready" && saved.localUri) {
+      await putRow(k, { ...saved, updatedAt: Date.now() });
+      return { ok: true, localUri: saved.localUri };
     }
-    const inf = await FileSystem.getInfoAsync(dl.uri);
-    const bytes =
-      inf.exists && "size" in inf && typeof (inf as { size?: unknown }).size === "number"
-        ? (inf as { size: number }).size
-        : undefined;
+    if ((await preferSkipMobileDownload(opts.audioWifiOnly ?? false)).skip) return { ok: false, skippedWifi: true };
 
-    idx = await readIndex();
-    idx.entries[k] = {
-      status: "ready",
-      localUri: dl.uri,
-      bytes: typeof bytes === "number" && bytes > 0 ? bytes : 0,
-      updatedAt: Date.now(),
-    };
-    await writeIndex(idx);
-    await enforceBudget(maxMb);
-    return { ok: true, localUri: dl.uri };
+    const meta = await fetchVerseAudio(surah, ayah, reciterId);
+    const dest = localAudioPath(reciterId, surah, ayah, extFromUrlOrFormat(meta.audioUrl, meta.format));
+    if (!dest) return { ok: false, error: "no_document_dir" };
+    await ensureBaseDir();
+    part = `${dest}.part`;
+    const dl = await FileSystem.downloadAsync(meta.audioUrl, part);
+    if (dl.status < 200 || dl.status >= 300) throw new Error(`audio_http_${dl.status}`);
+    const header = (name: string) => Object.entries(dl.headers ?? {}).find(([h]) => h.toLowerCase() === name)?.[1];
+    if (/^(text\/|application\/(json|xml))/i.test(header("content-type") ?? "")) throw new Error("audio_not_audio");
+    const bytes = await playableBytes(part);
+    const expected = header("content-encoding") ? NaN : Number(header("content-length"));
+    if (!bytes || (expected > 0 && bytes < expected)) throw new Error("audio_incomplete");
+
+    await FileSystem.deleteAsync(dest, { idempotent: true });
+    await FileSystem.moveAsync({ from: part, to: dest });
+    part = null;
+    await putRow(k, { status: "ready", localUri: dest, bytes, updatedAt: Date.now() });
+    await enforceBudget(opts.maxCacheMb || DEFAULT_AUDIO_MAX_CACHE_MB, k);
+    return { ok: true, localUri: dest };
   } catch (e) {
-    idx = await readIndex();
-    idx.entries[k] = {
-      status: "failed",
-      updatedAt: Date.now(),
-      errorMessage: e instanceof Error ? e.message : String(e),
-    };
-    await writeIndex(idx);
-    try {
-      const inf = await FileSystem.getInfoAsync(dest);
-      if (inf.exists) await FileSystem.deleteAsync(dest, { idempotent: true });
-    } catch {
-      /* ignore */
+    const error = e instanceof Error ? e.message : String(e);
+    if (part) {
+      await FileSystem.deleteAsync(part, { idempotent: true }).catch(() => {});
+      await putRow(k, { status: "failed", updatedAt: Date.now(), errorMessage: error }).catch(() => {});
     }
-    return { ok: false, error: idx.entries[k].errorMessage };
+    return { ok: false, error };
   } finally {
     ACTIVE.delete(k);
   }
@@ -267,4 +254,25 @@ export async function prefetchAyahWindow(
     });
     await new Promise((r) => setTimeout(r, 40));
   }
+}
+
+export type SavedRecitation = { ayahs: number; surahs: number; bytes: number };
+
+/** What is kept on this phone, for every reciter together. */
+export async function savedRecitation(): Promise<SavedRecitation> {
+  const ready = Object.entries((await readIndex()).entries).filter(([, row]) => row.status === "ready");
+  return {
+    ayahs: ready.length,
+    surahs: new Set(ready.map(([key]) => key.split(":").at(-2))).size,
+    bytes: ready.reduce((sum, [, row]) => sum + (row.bytes ?? 0), 0),
+  };
+}
+
+export async function clearSavedRecitation(): Promise<void> {
+  const base = FileSystem.documentDirectory;
+  if (!base) return;
+  await withIndex(async () => {
+    await FileSystem.deleteAsync(`${base}quran_audio`, { idempotent: true });
+    return { save: false, value: undefined };
+  });
 }

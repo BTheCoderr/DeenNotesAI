@@ -209,3 +209,17 @@ export function cacheKeyForMonth(input: {
     input.timeZone ?? "local",
   ].join(":");
 }
+
+/** The calendar row for one exact date. Never a row that only shares the day number. */
+export function dayForIso<T extends { gregorianIso?: string | null }>(days: readonly T[] | undefined, iso: string): T | undefined {
+  return days?.find((row) => row.gregorianIso === iso);
+}
+
+/** The day to open when the month changes: today in its own month, otherwise the first. */
+export function firstDayToShow(
+  month: { year: number; month: number },
+  today: { year: number; month: number; day: number },
+): string {
+  const here = month.year === today.year && month.month === today.month;
+  return toIsoDate(month.year, month.month, here ? today.day : 1);
+}

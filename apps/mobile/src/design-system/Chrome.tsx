@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Pressable, View } from "react-native";
+import { Platform, Pressable, View } from "react-native";
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTheme } from "../theme/ThemeProvider";
@@ -10,10 +10,11 @@ import { Icon, type IconName } from "./Icon";
 import { PressScale } from "./Pressable";
 import { Text } from "./Text";
 
-/** Header of a pushed screen. `hidden` slides it away while the reader scrolls down. */
-export function HeaderBar({ title, onBack, right, hidden = false, middle }: { title?: string; onBack?: () => void; right?: ReactNode; hidden?: boolean; middle?: ReactNode }) {
+/** Header of a pushed screen. `hidden` slides it away while the reader scrolls down. `sheet` is for pages inside an iPhone sheet, which starts below the clock. */
+export function HeaderBar({ title, onBack, right, hidden = false, middle, sheet = false }: { title?: string; onBack?: () => void; right?: ReactNode; hidden?: boolean; middle?: ReactNode; sheet?: boolean }) {
   const { c, still } = useTheme();
-  const { top } = useSafeAreaInsets();
+  const insets = useSafeAreaInsets();
+  const top = sheet && Platform.OS === "ios" ? 10 : insets.top;
   const height = top + 52;
   const slide = useAnimatedStyle(() => ({
     transform: [{ translateY: withTiming(hidden ? -height : 0, { duration: still ? 0 : duration.bar, easing: Easing.bezier(...ease) }) }],

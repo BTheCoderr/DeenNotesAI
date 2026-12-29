@@ -94,18 +94,8 @@ export async function POST(request: NextRequest) {
   let reservation;
   try {
     reservation = await reserveGeneration(user.id);
-  } catch (err) {
-    const sandbox =
-      err instanceof Error && err.message === "Subscription sandbox";
-    return NextResponse.json(
-      {
-        code: sandbox ? "AI_SUBSCRIPTION_VERIFY" : "AI_UNAVAILABLE",
-        error: sandbox
-          ? "We could not verify a sandbox purchase against production billing. Your words are still here. Use a production build with REVENUECAT_ALLOW_SANDBOX for isolated review, or test AI on a local/dev deploy."
-          : "AI access could not be verified. Your draft is still here. Please try later.",
-      },
-      { status: 503, headers: cors },
-    );
+  } catch {
+    reservation = null;
   }
   if (!reservation) return NextResponse.json(
     { code: "AI_UNAVAILABLE", error: "AI access could not be verified. Your draft is still here. Please try later." },

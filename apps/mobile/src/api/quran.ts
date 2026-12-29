@@ -99,3 +99,5 @@ export async function fetchRecitations(): Promise<RecitationResourceDto[]> {
 }
 
 export const FALLBACK_MOBILE_RECITER_ID = "7";
+/** As Quran.com lists reciter 7, for when its list has not loaded yet. */
+export const FALLBACK_MOBILE_RECITER_NAME = "Mishari Rashid al-`Afasy";

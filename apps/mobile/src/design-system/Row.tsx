@@ -6,7 +6,7 @@ import { duration, ease, radius, shadow, size } from "../theme/tokens";
 import { Icon } from "./Icon";
 import { Text } from "./Text";
 
-type Base = { title: string; sub?: string; leading?: ReactNode; onPress: () => void; first?: boolean };
+type Base = { title: string; sub?: string; leading?: ReactNode; onPress: () => void; first?: boolean; /** Read by VoiceOver instead of the title and sub. */ spoken?: string };
 type Props = Base & (
   | { kind?: "link"; trailing?: ReactNode }
   | { kind: "switch"; value: boolean; disabled?: boolean }
@@ -24,7 +24,7 @@ export function Row(props: Props) {
   return (
     <View>
       {first ? null : <View style={{ height: 1, backgroundColor: c.line }} />}
-      <Pressable {...a11y} accessibilityLabel={sub ? `${title}, ${sub}` : title} onPress={onPress} disabled={props.kind === "switch" && props.disabled}
+      <Pressable {...a11y} accessibilityLabel={props.spoken ?? (sub ? `${title}, ${sub}` : title)} onPress={onPress} disabled={props.kind === "switch" && props.disabled}
         style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 14, minHeight: size.row, marginHorizontal: -12, paddingHorizontal: 12, paddingVertical: 10, borderRadius: radius.row, backgroundColor: pressed ? c.mint : "transparent" })}>
         {leading}
         <View style={{ flex: 1 }}>

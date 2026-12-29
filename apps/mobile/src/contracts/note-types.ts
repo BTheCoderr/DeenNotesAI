@@ -8,8 +8,9 @@ export const NOTE_TYPE_LABELS: Record<
   quran_reflection: "Quran reflection",
   halaqa: "Halaqa",
   personal_reminder: "Reminder & dua",
+  plain: "Note",
 };
 
 export function labelForNoteType(type: string): string {
-  return NOTE_TYPE_LABELS[type] ?? type;
+  return NOTE_TYPE_LABELS[type] ?? "Reflection";
 }

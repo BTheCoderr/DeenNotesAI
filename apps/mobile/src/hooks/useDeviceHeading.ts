@@ -76,7 +76,7 @@ export function useDeviceHeading(active = true): DeviceHeadingState {
         if (cancelled) return;
         if (!isAvailable) {
           setAvailable(false);
-          setError("Compass sensors are not available on this device.");
+          setError("There is no compass on this device. The dial shows north at the top.");
           return;
         }
         Magnetometer.setUpdateInterval(100);

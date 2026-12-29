@@ -1,14 +1,12 @@
 import * as Linking from "expo-linking";
 import { useRouter } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
-import { ActivityIndicator, Modal, Pressable, ScrollView, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { Modal, Pressable, ScrollView, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { PurchasesPackage } from "react-native-purchases";
 import Purchases, { PACKAGE_TYPE } from "react-native-purchases";
 
 import {
-  PRODUCT_MONTHLY_DEENNOTES,
-  PRODUCT_YEARLY_DEENNOTES,
   type PremiumGateReason,
 } from "../../contracts/premium";
 import { Button, IconButton } from "../../design-system/Button";
@@ -16,7 +14,6 @@ import { Mark } from "../../design-system/Mark";
 import {
   COPY_PURCHASE_INCOMPLETE,
   COPY_RESTORE_INCOMPLETE,
-  COPY_SUBSCRIPTIONS_CATALOG_RETRY,
 } from "../../contracts/review-user-copy";
 import {
   logProductEvent,
@@ -24,12 +21,9 @@ import {
 } from "../../lib/analytics/mobile-product-events";
 import { getLegalPrivacyUrl, getLegalTermsUrl } from "../../lib/purchases/expo-extra";
 import {
-  annualSavingsPercent,
   COPY_PREVIEW_PRICING,
   COPY_PREVIEW_PURCHASE_DISABLED,
-  DEV_PREVIEW_ANNUAL_AMOUNT,
   DEV_PREVIEW_ANNUAL_PRICE,
-  DEV_PREVIEW_MONTHLY_AMOUNT,
   DEV_PREVIEW_MONTHLY_PRICE,
   developmentPreviewOfferingsAllowed,
 } from "../../lib/purchases/preview-offerings";
@@ -42,9 +36,11 @@ import {
   isRevenueCatAvailable,
 } from "../../lib/purchases/revenuecat-bootstrap";
 import { PlanOption } from "../../design-system/Lists";
-import { Icon, type IconName } from "../../design-system/Icon";
-import { Section } from "../../design-system/Row";
+import { Icon } from "../../design-system/Icon";
+import { HeaderBar } from "../../design-system/Chrome";
+import { ErrorNote, Skeleton } from "../../design-system/Status";
 import { Text } from "../../design-system/Text";
+import { usePremium } from "../../hooks/usePremium";
 import { useTheme } from "../../theme/ThemeProvider";
 
 export type PaywallOutcome = "user_closed" | "purchase_completed" | "restore_completed";
@@ -58,62 +54,19 @@ export type PremiumPaywallModalProps = {
   asScreen?: boolean;
 };
 
-const PLUS_BENEFITS: { title: string; body: string; icon: IconName }[] = [
-  {
-    title: "More AI reflections",
-    body: "Plus includes more saved AI reflections than the free allowance. Requests still share a daily limit, and you can always write your own notes.",
-    icon: "pen",
-  },
-  {
-    title: "Khutbah recordings",
-    body: "Save khutbah recordings on this device and write from them.",
-    icon: "mic",
-  },
-  {
-    title: "Offline listening",
-    body: "Download surah audio to listen offline. Online listening stays free.",
-    icon: "book",
-  },
-  {
-    title: "Advanced reminders",
-    body: "Optional lead times and special reminders. Basic prayer reminders stay free.",
-    icon: "bell",
-  },
-  {
-    title: "Advanced planning",
-    body: "Personal planning tools around prayer. Calendar browsing and daily schedules stay free.",
-    icon: "list",
-  },
-  {
-    title: "Cloud reflection library",
-    body: "Signed-in reflections stay available across revisits.",
-    icon: "mark",
-  },
+const PLUS_ADDS = [
+  "Record khutbahs and keep them on this phone",
+  "Save recitation audio and listen offline",
+  "AI help beyond the five free uses, within a shared daily limit",
 ];
 
-const FREE_POINTS = [
-  "Quran reading and online listening",
-  "Daily prayer times and calendar browsing",
-  "Personal notes and reflections",
-  "Basic prayer reminders",
-];
-
-function ReasonLine({ reason }: { reason: PremiumGateReason | null }) {
-  if (!reason || reason === "general") return null;
-  const copy: Partial<Record<PremiumGateReason, string>> = {
-    compose_ai_quota: "Your free AI credits are used up. Plus still shares the daily limit across all users.",
-    khutbah_recording: "Record khutbahs on this device with Plus.",
-    offline_quran_audio: "Download recitations with Plus. Online listening remains free.",
-    advanced_prayer_reminders: "Optional lead times and speciality reminders stay with Plus. Daily salah reminders stay free.",
-    ramadan_planning: "Advanced planning tools stay with Plus. Calendar browsing remains free.",
-    reflect_cloud_sync: "Keep your signed-in reflections in one library.",
-    after_onboarding: "Plus is optional. The free app already covers daily prayer, Quran reading, and personal notes.",
-    after_first_generation: "If that reflection helped, Plus is available whenever you want it.",
-  };
-  const line = copy[reason];
-  if (!line) return null;
-  return <Text variant="secondary" tone="goldText">{line}</Text>;
-}
+/** One line on why this opened. Nothing when someone simply came to look. */
+const REASON_LINE: Partial<Record<PremiumGateReason, string>> = {
+  compose_ai_quota: "You have used your five free AI reflections. Writing your own notes is always free.",
+  khutbah_recording: "Recording a khutbah is part of Plus.",
+  offline_quran_audio: "Saving recitation is part of Plus. Listening online is free.",
+  advanced_prayer_reminders: "Extra reminders are part of Plus. The five daily ones are free.",
+};
 
 function settleUserClose(reason: PremiumGateReason | null, finalize: (o: PaywallOutcome) => void) {
   logProductEvent("paywall_dismissed", reason ? { reason } : {});
@@ -148,17 +101,14 @@ async function fetchCatalog(): Promise<CatalogSnapshot> {
     const current = offers.current;
     const pkgs = current?.availablePackages ?? [];
 
+    // Chosen by package, never by product id, so store products can be renamed. Other packages, such as weekly, are not offered.
     const annual =
       current?.annual ??
-      pkgs.find((p) => (p.product?.identifier ?? "") === PRODUCT_YEARLY_DEENNOTES) ??
-      pkgs.find((p) => p.identifier === PRODUCT_YEARLY_DEENNOTES) ??
       pkgs.find((p) => p.packageType === PACKAGE_TYPE.ANNUAL) ??
       null;
 
     const monthly =
       current?.monthly ??
-      pkgs.find((p) => (p.product?.identifier ?? "") === PRODUCT_MONTHLY_DEENNOTES) ??
-      pkgs.find((p) => p.identifier === PRODUCT_MONTHLY_DEENNOTES) ??
       pkgs.find((p) => p.packageType === PACKAGE_TYPE.MONTHLY) ??
       null;
 
@@ -193,6 +143,8 @@ function PaywallBody({
   const [offeringsBusy, setOfferingsBusy] = useState(false);
   const [planChoice, setPlanChoice] = useState<"annual" | "monthly">("annual");
   const { c, gutter } = useTheme();
+  const { isPremium } = usePremium();
+  const insets = useSafeAreaInsets();
 
   function finalize(kind: PaywallOutcome) {
     onOutcome(kind);
@@ -229,9 +181,6 @@ function PaywallBody({
   const preview = shownCatalog === "preview";
   const annualPrice = preview ? DEV_PREVIEW_ANNUAL_PRICE : annualPkg?.product.priceString;
   const monthlyPrice = preview ? DEV_PREVIEW_MONTHLY_PRICE : monthlyPkg?.product.priceString;
-  const annualAmount = preview ? DEV_PREVIEW_ANNUAL_AMOUNT : annualPkg?.product.price;
-  const monthlyAmount = preview ? DEV_PREVIEW_MONTHLY_AMOUNT : monthlyPkg?.product.price;
-  const savings = annualAmount && monthlyAmount ? annualSavingsPercent(monthlyAmount, annualAmount) : null;
   const canShowPlans = preview || shownCatalog === "ready";
 
   async function onBuy(kind: "annual" | "monthly") {
@@ -299,153 +248,112 @@ function PaywallBody({
     if (!router.canGoBack()) router.replace("/(tabs)");
   };
 
+  const loading = offeringsBusy || shownCatalog === "loading" || shownCatalog === "idle";
+  // One plan may be missing from the store. Always act on the one that is really shown.
+  const plan: "annual" | "monthly" = planChoice === "annual" ? (annualPrice ? "annual" : "monthly") : monthlyPrice ? "monthly" : "annual";
+  const planPrice = plan === "annual" ? `${annualPrice} a year` : `${monthlyPrice} a month`;
+  const intro = !preview && Boolean((plan === "annual" ? annualPkg : monthlyPkg)?.product.introPrice);
+  const line = reason ? REASON_LINE[reason] : undefined;
+
+  function choose(next: "annual" | "monthly") {
+    setPlanChoice(next);
+    logProductEvent("subscription_plan_selected", { plan: next });
+  }
+
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }} edges={["top", "bottom", "left", "right"]}>
-      <View style={{ paddingHorizontal: gutter, paddingTop: 8, paddingBottom: 8, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 12, flex: 1 }}>
-          <Mark height={44} label="Mihrab bookmark" />
-          <Text variant="subheading">DeenNotes Plus</Text>
-        </View>
-        <IconButton icon="close" label="Close subscription screen" onPress={closeUser} />
-      </View>
-
-      <ScrollView contentContainerStyle={{ paddingHorizontal: gutter, paddingBottom: 36, gap: 16 }} showsVerticalScrollIndicator={false}>
-        <View style={{ alignItems: "center", paddingTop: 8, gap: 10 }}>
-          <Mark height={72} label="Mihrab bookmark" />
-          <Text variant="title" center>Make more room for reflection.</Text>
-          <Text variant="lead" center>
-            Keep your favorite recitations close, capture what you learn, and return to your reflections.
+    <View style={{ flex: 1, backgroundColor: c.bg }}>
+      <HeaderBar right={<IconButton icon="close" label="Close" onPress={closeUser} />} />
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: gutter, paddingBottom: 24 }}>
+        <View style={{ alignItems: "center" }}>
+          <Mark height={84} />
+          <Text variant="title" center style={{ marginTop: 14 }}>
+            {isPremium ? "You have Plus" : "Take the recitation with you"}
           </Text>
-          <ReasonLine reason={reason} />
-        </View>
-
-        {preview ? <Text variant="small" tone="goldText" center>{COPY_PREVIEW_PRICING}</Text> : (
-          <Text variant="small" center>
-            Prices come from the App Store for your region. Trials appear only when the store returns them.
-          </Text>
-        )}
-
-        {canShowPlans ? (
-          <>
-            {monthlyPrice ? (
-              <PlanOption
-                name="Monthly"
-                price={preview ? `${monthlyPrice} · preview` : monthlyPrice}
-                selected={planChoice === "monthly"}
-                onPress={() => {
-                  setPlanChoice("monthly");
-                  logProductEvent("subscription_plan_selected", { plan: "monthly" });
-                }}
-              />
-            ) : null}
-            {annualPrice ? (
-              <PlanOption
-                name="Annual"
-                price={preview ? `${annualPrice} · preview` : annualPrice}
-                selected={planChoice === "annual"}
-                onPress={() => {
-                  setPlanChoice("annual");
-                  logProductEvent("subscription_plan_selected", { plan: "annual" });
-                }}
-              />
-            ) : null}
-            {savings != null ? (
-              <Text variant="small" tone="goldText">Annual saves {savings}% compared with monthly.</Text>
-            ) : null}
-            {!preview && annualPkg?.product.introPrice ? (
-              <Text variant="small">The store lists an introductory offer for the annual plan. Eligibility is confirmed at checkout.</Text>
-            ) : null}
-            {!preview && monthlyPkg?.product.introPrice ? (
-              <Text variant="small">The store lists an introductory offer for the monthly plan. Eligibility is confirmed at checkout.</Text>
-            ) : null}
-            <Button
-              label={preview ? "Subscribe unavailable in preview" : busy ? "Working…" : `Continue with ${planChoice} plan`}
-              disabled={preview || Boolean(busy)}
-              busy={Boolean(busy)}
-              onPress={() =>
-                void (planChoice === "annual" && (preview || annualPkg)
-                  ? onBuy("annual")
-                  : preview || monthlyPkg
-                    ? onBuy("monthly")
-                    : annualPkg
-                      ? onBuy("annual")
-                      : undefined)
-              }
-            />
-            {preview ? <Text variant="secondary">{COPY_PREVIEW_PURCHASE_DISABLED}</Text> : null}
-          </>
-        ) : (
-          <View style={{ gap: 10, paddingVertical: 12 }}>
-            {(offeringsBusy || shownCatalog === "loading" || shownCatalog === "idle") && !err ? (
-              <ActivityIndicator color={c.fill} />
-            ) : null}
-            <Text variant="secondary" center>
-              {shownCatalog === "loading" || shownCatalog === "idle"
-                ? "Loading plans…"
-                : COPY_SUBSCRIPTIONS_CATALOG_RETRY}
+          {line && !isPremium ? (
+            <Text variant="secondary" center style={{ marginTop: 8 }}>
+              {line}
             </Text>
-            {shownCatalog !== "loading" && shownCatalog !== "idle" ? (
-              <Button kind="quiet" label={offeringsBusy ? "Reconnecting…" : "Try again"} onPress={() => void reloadOfferings()} disabled={offeringsBusy} />
-            ) : null}
-            <Button kind="primary" label="Subscribe" disabled onPress={() => undefined} />
-          </View>
-        )}
-
-        {err ? (
-          <Text variant="secondary" accessibilityRole="alert">
-            {err}
-          </Text>
-        ) : null}
-
-        <Section title="Free and Plus" top={8}>
-          <Text variant="rowTitle">Free includes</Text>
-          {FREE_POINTS.map((line) => (
-            <Text key={line} variant="secondary">· {line}</Text>
-          ))}
-          <Text variant="rowTitle" style={{ marginTop: 10 }}>Plus adds</Text>
-          {PLUS_BENEFITS.map((item, index) => (
-            <View key={item.title} style={{ paddingVertical: 12, borderTopWidth: index === 0 ? 0 : 1, borderTopColor: c.line, flexDirection: "row", gap: 12 }}>
-              <Icon name={item.icon} color={c.goldText} />
-              <View style={{ flex: 1, gap: 4 }}>
-                <Text variant="rowTitle">{item.title}</Text>
-                <Text variant="rowSub">{item.body}</Text>
-              </View>
+          ) : null}
+        </View>
+        <View style={{ marginTop: 20, gap: 14 }}>
+          {PLUS_ADDS.map((text) => (
+            <View key={text} style={{ flexDirection: "row", gap: 14 }}>
+              <Icon name="check" color={c.goldText} />
+              <Text variant="note" style={{ flex: 1 }}>
+                {text}
+              </Text>
             </View>
           ))}
-        </Section>
+        </View>
+        <Text variant="secondary" style={{ marginTop: 18, paddingTop: 16, borderTopWidth: 1, borderTopColor: c.line }}>
+          Always free: reading the Quran, basic prayer times, and every note you write.
+        </Text>
 
-        <Section title="Subscription details" top={8}>
-          <Text variant="small">
-            Payment is charged to your Apple ID at confirmation. Renewal happens within 24 hours before the period ends unless auto-renew is turned off in Settings.
+        {isPremium ? (
+          <Text variant="secondary" style={{ marginTop: 20 }}>
+            Change or cancel in the App Store at any time.
           </Text>
-          <Text variant="small">
-            Free trials and introductory periods convert to paid subscriptions unless canceled at least 24 hours before they end, when store rules apply.
-          </Text>
-          <Text variant="small">
-            Manage or cancel in Apple ID subscriptions. Canceling does not delete your DeenNotes account.
-          </Text>
-        </Section>
+        ) : canShowPlans ? (
+          <View accessibilityRole="radiogroup" accessibilityLabel="Plan" style={{ marginTop: 18 }}>
+            {annualPrice ? <PlanOption name="Yearly" price={`${annualPrice} a year`} selected={plan === "annual"} onPress={() => choose("annual")} /> : null}
+            {monthlyPrice ? <PlanOption name="Monthly" price={`${monthlyPrice} a month`} selected={plan === "monthly"} onPress={() => choose("monthly")} /> : null}
+            {intro ? (
+              <Text variant="small" style={{ marginTop: 10 }}>
+                The App Store lists an introductory offer for this plan. It confirms whether you can use it before you pay.
+              </Text>
+            ) : null}
+            {preview ? (
+              <Text variant="small" tone="goldText" style={{ marginTop: 10 }}>
+                {COPY_PREVIEW_PRICING}
+              </Text>
+            ) : null}
+          </View>
+        ) : loading ? (
+          <View accessible accessibilityRole="progressbar" accessibilityLabel="Loading plans" style={{ marginTop: 28, gap: 10 }}>
+            <Skeleton height={76} />
+            <Skeleton height={76} />
+          </View>
+        ) : (
+          <View style={{ marginTop: 22, gap: 12 }}>
+            <Text variant="secondary">The App Store did not return any plans. Nothing was charged.</Text>
+            <Button kind="quiet" label="Try again" onPress={() => void reloadOfferings()} />
+          </View>
+        )}
       </ScrollView>
 
-      <View style={{ paddingHorizontal: gutter, paddingBottom: 16, paddingTop: 8, borderTopWidth: 1, borderTopColor: c.line, gap: 8 }}>
-        <Button kind="quiet" label="Continue with Free" onPress={closeUser} />
-        <Button
-          kind="text"
-          label={busy === "restore" ? "Restoring…" : "Restore purchases"}
-          onPress={() => void onRestore()}
-          disabled={busy !== null}
-          busy={busy === "restore"}
-        />
-        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10, justifyContent: "center" }}>
-          <Pressable accessibilityRole="link" onPress={() => void Linking.openURL(getLegalTermsUrl())} style={{ minHeight: 44, justifyContent: "center" }}>
-            <Text variant="action" tone="emerald">Terms of use</Text>
-          </Pressable>
-          <Pressable accessibilityRole="link" onPress={() => void Linking.openURL(getLegalPrivacyUrl())} style={{ minHeight: 44, justifyContent: "center" }}>
-            <Text variant="action" tone="emerald">Privacy policy</Text>
-          </Pressable>
+      <View style={{ paddingHorizontal: gutter, paddingTop: 10, paddingBottom: Math.max(insets.bottom, 12) }}>
+        {err ? <ErrorNote>{err}</ErrorNote> : null}
+        {!isPremium && canShowPlans ? (
+          <>
+            <Button
+              label={preview ? "Preview only" : busy && busy !== "restore" ? "Waiting for the App Store" : `Subscribe, ${planPrice}`}
+              disabled={preview || busy !== null}
+              busy={busy !== null && busy !== "restore"}
+              onPress={() => void onBuy(plan)}
+            />
+            <Text variant="small" center style={{ marginTop: 8 }}>
+              Renews until you cancel in the App Store.
+            </Text>
+          </>
+        ) : null}
+        {isPremium ? <Button kind="quiet" label="Manage in the App Store" onPress={() => void Linking.openURL("https://apps.apple.com/account/subscriptions")} /> : null}
+        <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: 6 }}>
+          <FooterLink label={busy === "restore" ? "Restoring…" : "Restore"} role="button" disabled={busy !== null} onPress={() => void onRestore()} />
+          <FooterLink label="Terms" role="link" onPress={() => void Linking.openURL(getLegalTermsUrl())} />
+          <FooterLink label="Privacy" role="link" onPress={() => void Linking.openURL(getLegalPrivacyUrl())} />
         </View>
       </View>
-    </SafeAreaView>
+    </View>
+  );
+}
+
+function FooterLink({ label, role, onPress, disabled }: { label: string; role: "button" | "link"; onPress: () => void; disabled?: boolean }) {
+  return (
+    <Pressable accessibilityRole={role} accessibilityLabel={label} disabled={disabled} onPress={onPress} style={{ minHeight: 44, paddingHorizontal: 12, justifyContent: "center" }}>
+      <Text variant="small" tone="emerald" style={{ fontWeight: "500" }}>
+        {label}
+      </Text>
+    </Pressable>
   );
 }
 
