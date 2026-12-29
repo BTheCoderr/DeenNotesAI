@@ -4,8 +4,9 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 
-import { authLink, FormError, PasswordField, SubmitButton, TextField } from "@/components/form-fields";
+import { authLink, CheckboxField, FormError, PasswordField, SubmitButton, TextField } from "@/components/form-fields";
 import { alreadyHasAccount, authMessage } from "@/lib/auth-messages";
+import { EMAIL_UPDATES_LABEL, emailUpdatesData } from "@/lib/email-updates";
 import { safeAppPath } from "@/lib/safe-app-path";
 import { createClient } from "@/lib/supabase/client";
 
@@ -14,6 +15,7 @@ export function SignupForm() {
   const next = safeAppPath(useSearchParams().get("next"));
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [emailUpdates, setEmailUpdates] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [taken, setTaken] = useState(false);
@@ -29,7 +31,10 @@ export function SignupForm() {
       const { data, error: refused } = await createClient().auth.signUp({
         email: address,
         password,
-        options: { emailRedirectTo: `${window.location.origin}/auth/callback` },
+        options: {
+          emailRedirectTo: `${window.location.origin}/auth/callback`,
+          data: emailUpdatesData(emailUpdates),
+        },
       });
       if (refused?.code === "user_already_exists" || refused?.code === "email_exists") {
         setTaken(true);
@@ -76,6 +81,11 @@ export function SignupForm() {
         minLength={8}
         value={password}
         onChange={setPassword}
+      />
+      <CheckboxField
+        label={EMAIL_UPDATES_LABEL}
+        checked={emailUpdates}
+        onChange={setEmailUpdates}
       />
       {error ? <FormError>{error}</FormError> : null}
       {taken ? (

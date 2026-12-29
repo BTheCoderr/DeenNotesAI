@@ -94,6 +94,28 @@ export function PasswordField({ label, hint, onChange, ...input }: Omit<FieldPro
   );
 }
 
+type CheckboxProps = {
+  label: string;
+  checked: boolean;
+  disabled?: boolean;
+  onChange: (checked: boolean) => void;
+};
+
+export function CheckboxField({ label, checked, disabled, onChange }: CheckboxProps) {
+  return (
+    <label className="flex min-h-[44px] cursor-pointer items-center gap-3 text-ink">
+      <input
+        type="checkbox"
+        checked={checked}
+        disabled={disabled}
+        onChange={(e) => onChange(e.target.checked)}
+        className="h-5 w-5 shrink-0 accent-accent"
+      />
+      {label}
+    </label>
+  );
+}
+
 export function SubmitButton({ busy, children }: { busy: boolean; children: ReactNode }) {
   return (
     <button
