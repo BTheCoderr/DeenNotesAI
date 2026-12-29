@@ -17,17 +17,25 @@
     },
     "preview": {
       "distribution": "internal",
-      "channel": "preview"
+      "channel": "preview",
+      "env": {
+        "SHARP_IGNORE_GLOBAL_LIBVIPS": "1"
+      }
     },
     "production": {
       "channel": "production",
       "autoIncrement": true,
       "env": {
-        "EXPO_PUBLIC_NEXT_ORIGIN": "https://deennotesai.netlify.app"
+        "EXPO_PUBLIC_NEXT_ORIGIN": "https://deennotesai.netlify.app",
+        "SHARP_IGNORE_GLOBAL_LIBVIPS": "1"
       }
     }
   },
   "submit": {
-    "production": {}
+    "production": {
+      "ios": {
+        "ascAppId": "6767057471"
+      }
+    }
   }
 }
