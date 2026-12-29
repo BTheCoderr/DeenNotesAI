@@ -14,12 +14,12 @@ export class GenerationError extends Error {
   constructor(public code: string, message: string) { super(message); }
 }
 
-export type GenerateNoteResponse = { noteId: string } | { error: string; code?: string };
+export type GenerateNoteResponse = { noteId: string; freeUsed?: number } | { error: string; code?: string };
 
 export async function postGenerateNote(
   accessToken: string,
   body: GenerateNoteBody,
-): Promise<{ noteId: string }> {
+): Promise<{ noteId: string; freeUsed: number | null }> {
   const res = await fetch(apiUrl("/api/generate-note"), {
     method: "POST",
     headers: {
@@ -44,5 +44,5 @@ export async function postGenerateNote(
     throw new Error(msg);
   }
 
-  return { noteId: data.noteId };
+  return { noteId: data.noteId, freeUsed: Number.isInteger(data.freeUsed) ? (data.freeUsed as number) : null };
 }

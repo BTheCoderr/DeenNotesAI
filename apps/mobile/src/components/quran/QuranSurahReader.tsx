@@ -5,6 +5,7 @@ import { useFocusEffect, useNavigation, useRouter } from "expo-router";
 import { AyahShareSheet } from "../mihrab/AyahShareSheet";
 import { AyahReflectionSheet } from "./AyahReflectionSheet";
 import {
+  type ComponentRef,
   useCallback,
   useEffect,
   useMemo,
@@ -41,9 +42,10 @@ import { estimateJuz } from "../../lib/quran/juz-meta";
 import { showToast } from "../../lib/toast";
 import { cacheVerseAudioIfNeeded, prefetchAyahWindow } from "../../lib/quran/audio-cache";
 import type { QuranPreferenceContract } from "../../contracts/quran-preferences";
+import { placeStep } from "../../lib/quran/place-step";
 import { markTodayRhythm } from "../../lib/today-rhythm-storage";
 import { writeContinueReading } from "../../lib/quran-continue-reading";
-import { readMobileQuranPrefs } from "../../lib/mobile-quran-prefs";
+import { readMobileQuranPrefs, writeMobileQuranPrefs } from "../../lib/mobile-quran-prefs";
 import { safeBack } from "../../lib/navigation/safe-back";
 import {
   addQuranBookmark,
@@ -107,6 +109,10 @@ export function QuranSurahReader({
   const retryTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const target = useRef<number | null>(null);
   const attempts = useRef(0);
+  const settled = useRef(0);
+  const offset = useRef(0);
+  const frame = useRef<ComponentRef<typeof View>>(null);
+  const rows = useRef(new Map<number, ComponentRef<typeof View>>());
   const userScrolled = useRef(false);
   const restored = useRef(false);
   const [selectedVerse, setSelectedVerse] = useState<VerseDto | null>(null);
@@ -138,8 +144,9 @@ export function QuranSurahReader({
   const [prefs, setPrefs] = useState<QuranPreferenceContract | null>(null);
   const [translationsOverride, setTranslationsOverride] = useState<boolean | null>(null);
   const [downloadBusy, setDownloadBusy] = useState(false);
-  const [showImlaei, setShowImlaei] = useState(false);
   const [appearanceOpen, setAppearanceOpen] = useState(false);
+  /** The Plus page is a full-screen page, so the sheet has to be gone before it can open. */
+  const plusAfterSheet = useRef(false);
   const { readingSize, setReadingSize } = useReadingSize();
   const [bookmarkKeys, setBookmarkKeys] = useState<ReadonlySet<string>>(() => new Set());
   const {
@@ -192,6 +199,12 @@ export function QuranSurahReader({
   const reciter = (prefs?.reciterId?.trim() || reciterIdEffective) as string;
 
   const immersive = Boolean(prefs?.immersiveReading);
+  const showImlaei = Boolean(prefs?.simpleArabic);
+  const toggleImlaei = () => {
+    const simpleArabic = !showImlaei;
+    setPrefs((prev) => (prev ? { ...prev, simpleArabic } : prev));
+    void writeMobileQuranPrefs({ simpleArabic }).catch(() => {});
+  };
 
   const translationsRevealed = translationsOverride ?? !immersive;
 
@@ -226,11 +239,25 @@ export function QuranSurahReader({
     target.current = null;
   }, []);
 
+  const positionRef = useRef<() => void>(() => {});
   const positionTarget = useCallback(() => {
     const index = target.current;
-    if (index === null || !scrollRef.current) return;
-    scrollRef.current.scrollToIndex({ index, animated: false, viewOffset: 8 });
-  }, []);
+    if (index === null || !scrollRef.current || !frame.current) return;
+    /** Row heights are guesses until a row is drawn, so look at where the ayah really is and correct until it holds still. */
+    const next = (rowTop: number | null) => {
+      if (target.current !== index) return;
+      const step = placeStep({ rowTop, offset: offset.current, settled: settled.current, attempts: ++attempts.current });
+      settled.current = step.settled;
+      if (step.done) { cancelJump(); return; }
+      if (step.offset != null) scrollRef.current?.scrollToOffset({ offset: step.offset, animated: false });
+      else if (rowTop === null) scrollRef.current?.scrollToIndex({ index, animated: false, viewOffset: 8 });
+      retryTimer.current = setTimeout(() => positionRef.current(), 90);
+    };
+    const row = rows.current.get(index);
+    if (!row) { next(null); return; }
+    frame.current.measureInWindow((_x, top) => row.measureInWindow((_rx, rowTop, _w, height) => next(height > 0 ? rowTop - top : null)));
+  }, [cancelJump]);
+  useEffect(() => { positionRef.current = positionTarget; }, [positionTarget]);
 
   const jumpToSaved = useCallback((explicit = false) => {
     if (!initialResumeAyah || !scrollRef.current || (!explicit && (restored.current || userScrolled.current))) return;
@@ -239,6 +266,7 @@ export function QuranSurahReader({
     cancelJump();
     restored.current = true;
     attempts.current = 0;
+    settled.current = 0;
     target.current = index;
     positionTarget();
   }, [initialResumeAyah, resumeAyah, versesView, cancelJump, positionTarget]);
@@ -298,7 +326,8 @@ export function QuranSurahReader({
 
   async function onDownloadSurahAudio() {
     if (!offlineAudioUnlocked) {
-      onRequestOfflineAudioPremium();
+      plusAfterSheet.current = true;
+      setAppearanceOpen(false);
       return;
     }
     if (!effectivePayload?.verses?.length || !prefs || downloadBusy) return;
@@ -501,7 +530,7 @@ export function QuranSurahReader({
         current?.surahId === chapterId && current.ayah === v.verseNumber;
       const isPlaying = isActive && playing;
       return (
-        <View>
+        <View collapsable={false} ref={(row) => { if (row) rows.current.set(index, row); else rows.current.delete(index); }}>
           <AyahBlock
             ayah={verseToContent(v)}
             selected={expandedVerseKey === key}
@@ -622,6 +651,7 @@ export function QuranSurahReader({
           </Pressable>
         }
       />
+      <View ref={frame} collapsable={false} style={{ flex: 1 }}>
       <FlatList<VerseDto>
         ref={scrollRef}
         data={versesView}
@@ -633,10 +663,15 @@ export function QuranSurahReader({
         removeClippedSubviews={false}
         onScrollToIndexFailed={({ index, averageItemLength }) => {
           if (target.current !== index) return;
-          if (++attempts.current > 5) { cancelJump(); return; }
           scrollRef.current?.scrollToOffset({ offset: index * (averageItemLength || 260), animated: false });
-          retryTimer.current = setTimeout(positionTarget, 140 * attempts.current);
+          if (retryTimer.current == null) {
+            attempts.current = 0;
+            settled.current = 0;
+            retryTimer.current = setTimeout(positionTarget, 90);
+          }
         }}
+        onScroll={(event) => { offset.current = event.nativeEvent.contentOffset.y; }}
+        scrollEventThrottle={16}
         onScrollBeginDrag={() => { userScrolled.current = true; followPlayback.current = false; setFollowPlaybackUi(false); cancelJump(); }}
         contentContainerStyle={{
           paddingHorizontal: gutter,
@@ -715,7 +750,17 @@ export function QuranSurahReader({
           </View>
         }
       />
-      <Sheet open={appearanceOpen} title="Text and listening" onClose={() => setAppearanceOpen(false)}>
+      </View>
+      <Sheet
+        open={appearanceOpen}
+        title="Text and listening"
+        onClose={() => setAppearanceOpen(false)}
+        onClosed={() => {
+          if (!plusAfterSheet.current) return;
+          plusAfterSheet.current = false;
+          onRequestOfflineAudioPremium();
+        }}
+      >
         <Section title="Text size" top={4}>
           {READING_SIZE_OPTIONS.map((opt, index) => (
             <Row
@@ -738,7 +783,7 @@ export function QuranSurahReader({
         </Section>
         {hasAnyImlaei ? (
           <Section title="Arabic script" top={22}>
-            <Row first kind="switch" title="Show simple Arabic" value={showImlaei} onPress={() => setShowImlaei((x) => !x)} />
+            <Row first kind="switch" title="Show simple Arabic" value={showImlaei} onPress={toggleImlaei} />
           </Section>
         ) : null}
       </Sheet>

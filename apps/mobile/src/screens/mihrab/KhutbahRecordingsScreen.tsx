@@ -24,7 +24,7 @@ export function KhutbahRecordingsScreen({ owner }: { owner: string | null }) {
   const router = useRouter();
   const navigation = useNavigation();
   const { c, gutter } = useTheme();
-  const { isHydrated, assertPremiumOrPaywall } = usePremium();
+  const { isHydrated, isPremium, purchasesAvailable, assertPremiumOrPaywall } = usePremium();
   const [rows, setRows] = useState<KhutbahRecordingMeta[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [recovering, setRecovering] = useState(false);
@@ -100,6 +100,9 @@ export function KhutbahRecordingsScreen({ owner }: { owner: string | null }) {
               <Row first kind="switch" title="Keep recording when locked" sub="The microphone stays on if you lock the phone or switch apps" value={locked} onPress={() => setLocked((on) => !on)} />
             ) : null}
             <Button icon="mic" label="Start recording" onPress={start} style={{ marginTop: 12 }} />
+            {purchasesAvailable && isHydrated && !isPremium ? (
+              <Text variant="small" center style={{ marginTop: 8 }}>Recording is part of Plus. Listening back is free.</Text>
+            ) : null}
             <Text variant="heading" accessibilityRole="header" style={{ marginTop: 30, marginBottom: 6 }}>
               Recordings
             </Text>

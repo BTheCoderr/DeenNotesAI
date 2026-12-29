@@ -14,9 +14,8 @@ import { NoteRow, SwipeRow } from "../../src/design-system/Lists";
 import { Row } from "../../src/design-system/Row";
 import { Skeleton, StateMessage } from "../../src/design-system/Status";
 import { Text } from "../../src/design-system/Text";
+import { supabase } from "../../src/lib/supabase";
 import { useMobileSession } from "../../src/hooks/useMobileSession";
-import { usePremium } from "../../src/hooks/usePremium";
-import { usePremiumFeatureFlags } from "../../src/hooks/usePremiumFeatureFlags";
 import { formatDurationShort } from "../../src/lib/khutbah-compose";
 import { listKhutbahRecordings } from "../../src/lib/khutbah-recordings-storage";
 import { deleteAyahNote, listAyahNotes } from "../../src/lib/notes/ayah-notes";
@@ -44,11 +43,9 @@ function ReflectScreenInner() {
   const router = useRouter();
   const auth = useMobileSession();
   const { c, gutter } = useTheme();
-  const { isHydrated, openPaywall, purchasesAvailable } = usePremium();
-  const { canUseReflectionMemory } = usePremiumFeatureFlags();
   const owner = auth.session?.user.id ?? null;
   const signedIn = Boolean(auth.ready && auth.accessToken);
-  const cloud = useDeenNotesList(signedIn && canUseReflectionMemory);
+  const cloud = useDeenNotesList(signedIn);
 
   const [local, setLocal] = useState<NoteEntry[] | null>(null);
   const [refreshing, setRefreshing] = useState(false);
@@ -108,7 +105,7 @@ function ReflectScreenInner() {
   );
 
   const entries = useMemo(() => {
-    const online = (canUseReflectionMemory ? cloud.data ?? [] : []).map<NoteEntry>((row) => ({
+    const online = (cloud.data ?? []).map<NoteEntry>((row) => ({
       id: row.id,
       kind: kindOf(row.note_type),
       heading: row.title,
@@ -118,16 +115,16 @@ function ReflectScreenInner() {
     }));
     const seen = new Set(online.map((row) => row.id));
     return [...online, ...(local ?? []).filter((row) => !seen.has(row.id))].sort((a, b) => b.at - a.at);
-  }, [canUseReflectionMemory, cloud.data, local]);
+  }, [cloud.data, local]);
 
   const shown = useMemo(() => filterEntries(entries, filter, search), [entries, filter, search]);
-  const waiting = local === null || (signedIn && canUseReflectionMemory && cloud.isPending && !entries.length);
+  const waiting = local === null || (signedIn && cloud.isPending && !entries.length);
 
   async function onRefresh() {
     setRefreshing(true);
     try {
       await reload();
-      if (signedIn && canUseReflectionMemory) await cloud.refetch();
+      if (signedIn) await cloud.refetch();
     } finally {
       setRefreshing(false);
     }
@@ -147,7 +144,7 @@ function ReflectScreenInner() {
   const header = (
     <View style={{ paddingHorizontal: gutter, paddingBottom: 6 }}>
       <Text variant="secondary" style={{ marginBottom: 14 }}>
-        {signedIn && canUseReflectionMemory ? "Your thoughts, in one place. Always yours to read." : "Kept on this phone. Always yours to read."}
+        {signedIn ? "Your thoughts, in one place. Always yours to read." : "Kept on this phone. Always yours to read."}
       </Text>
       <SearchField label="Search notes" placeholder="Search your words" value={search} onChangeText={setSearch} />
       <View style={{ height: 12 }} />
@@ -163,8 +160,8 @@ function ReflectScreenInner() {
   const footer = (
     <View style={{ paddingHorizontal: gutter, borderTopWidth: shown.length ? 1 : 0, borderTopColor: c.line }}>
       <Row first title="Khutbah Studio" sub="Record, mark and listen back" leading={<Icon name="mic" color={c.goldText} />} onPress={() => router.push("/recordings")} />
-      {signedIn && purchasesAvailable && isHydrated && !canUseReflectionMemory ? (
-        <Row title="See your account’s reflections here" sub="Part of Plus" onPress={() => openPaywall("reflect_cloud_sync")} />
+      {auth.ready && !signedIn && supabase ? (
+        <Row title="Create a free account" sub="Includes five AI reflections, saved for you" leading={<Icon name="person" color={c.goldText} />} onPress={() => router.push("/login?mode=create")} />
       ) : null}
     </View>
   );

@@ -18,6 +18,8 @@ import { ErrorNote } from "../src/design-system/Status";
 import { Text } from "../src/design-system/Text";
 import { Wordmark } from "../src/design-system/Wordmark";
 import { REMINDERS_BLOCKED, type ReminderPrayer } from "../src/hooks/usePrayerReminders";
+import { useMobileSession } from "../src/hooks/useMobileSession";
+import { supabase } from "../src/lib/supabase";
 import { hasAnalyticsConsent } from "../src/lib/analytics/analytics-consent";
 import { logProductEvent } from "../src/lib/analytics/mobile-product-events";
 import { isPrayerLocationConfigured } from "../src/contracts/prayer-location";
@@ -43,13 +45,20 @@ const REMINDERS: { id: ReminderPrayer; name: PrayerName }[] = [
   { id: "isha", name: "Isha" },
 ];
 
-/** Four short pages: begin, city, translation, reminders. Every one can be left for later. */
+const ACCOUNT_POINTS = [
+  ["Five AI reflections included", "Turn a few words of yours into a reflection to keep"],
+  ["Saved for you", "Open your AI reflections on the web too"],
+  ["Private notes stay private", "They are kept on this phone, not in the account"],
+] as const;
+
+/** Begin, city, translation, reminders, then an optional account. Every one can be left for later. */
 export default function OnboardingScreen() {
   const router = useRouter();
   const { c, gutter } = useTheme();
   const insets = useSafeAreaInsets();
   const { data } = usePrayerToday();
   const prayer = data?.ok ? data : null;
+  const auth = useMobileSession();
   const [step, setStep] = useState(0);
   const [place, setPlace] = useState<string | null>(null);
   const [translationId, setTranslationId] = useState(20);
@@ -112,7 +121,9 @@ export default function OnboardingScreen() {
       await AsyncStorage.setItem(DONE_KEY, "1");
       logProductEvent(place ? "onboarding_completed" : "onboarding_skipped");
       haptic("success");
-      router.replace("/(tabs)");
+      // Setup is saved by now, so leaving the account page in any way still opens Today next time.
+      if (supabase && auth.ready && !auth.session) setStep(4);
+      else router.replace("/(tabs)");
     } catch {
       setError("Your setup did not save. Please try again.");
     } finally {
@@ -129,7 +140,7 @@ export default function OnboardingScreen() {
       <View style={{ paddingTop: insets.top, paddingHorizontal: 10, minHeight: insets.top + 52, flexDirection: "row", alignItems: "center" }}>
         <IconButton icon="back" label="Back" onPress={() => go(step - 1)} />
         <View style={{ flex: 1, alignItems: "center" }}>
-          <ProgressDots step={step} of={3} />
+          <ProgressDots step={step} of={4} />
         </View>
         <View style={{ width: 44 }} />
       </View>
@@ -165,6 +176,19 @@ export default function OnboardingScreen() {
                   );
                 }}
               />
+            ))}
+          </>
+        ) : step === 4 ? (
+          <>
+            <Text variant="title">Would you like an account?</Text>
+            <Text variant="secondary" style={{ marginTop: 10, marginBottom: 14 }}>
+              It is free, and you can do it later. The Quran, prayer times and your own notes work without one.
+            </Text>
+            {ACCOUNT_POINTS.map(([title, sub]) => (
+              <View key={title} accessible style={{ paddingVertical: 12, borderTopWidth: 1, borderTopColor: c.line }}>
+                <Text variant="rowTitle">{title}</Text>
+                <Text variant="secondary" style={{ marginTop: 2 }}>{sub}</Text>
+              </View>
             ))}
           </>
         ) : (
@@ -215,6 +239,11 @@ export default function OnboardingScreen() {
           </>
         ) : step === 2 ? (
           <Button label="Continue" onPress={() => go(3)} />
+        ) : step === 4 ? (
+          <>
+            <Button label="Create a free account" onPress={() => { router.replace("/(tabs)"); router.push("/login?mode=create"); }} />
+            <Button kind="text" label="Not now" onPress={() => router.replace("/(tabs)")} />
+          </>
         ) : (
           <Button
             label={count ? `Turn on ${count} ${count > 1 ? "reminders" : "reminder"}` : "Continue without reminders"}

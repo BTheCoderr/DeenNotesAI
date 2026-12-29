@@ -1,13 +1,15 @@
 import { useEffect, useMemo, useState } from "react";
 import { AppState, PanResponder, Pressable, View } from "react-native";
 
-import type { PrayerCalendarDayDto, PrayerName } from "../../api/types";
+import type { PrayerName } from "../../api/types";
 import { usePrayerMonth } from "../../api/hooks/usePrayerMonth";
 import { Button, IconButton } from "../../design-system/Button";
 import { Skeleton } from "../../design-system/Status";
 import { Text } from "../../design-system/Text";
 import { readMobilePrayerLocationPrefs } from "../../lib/mobile-prayer-prefs";
 import {
+  dayForIso,
+  firstDayToShow,
   formatFullGregorian,
   formatMonthHeading,
   localYmd,
@@ -25,10 +27,6 @@ import { useTheme } from "../../theme/ThemeProvider";
 
 const PRAYERS: PrayerName[] = ["Fajr", "Sunrise", "Dhuhr", "Asr", "Maghrib", "Isha"];
 
-function dayForIso(days: PrayerCalendarDayDto[] | undefined, iso: string, day: number): PrayerCalendarDayDto | undefined {
-  return days?.find((row) => row.gregorianIso === iso) ?? days?.find((row) => row.gregorianDay === day);
-}
-
 export function PrayerMonthCalendar() {
   const { c } = useTheme();
   const [timeZone, setTimeZone] = useState<string | undefined>();
@@ -36,8 +34,12 @@ export function PrayerMonthCalendar() {
   const [now, setNow] = useState(() => Date.now());
   const today = localYmd(timeZone, new Date(now));
   const [cursor, setCursor] = useState(() => ({ year: today.year, month: today.month }));
-  const [selectedIso, setSelectedIso] = useState(() => toIsoDate(today.year, today.month, today.day));
+  const [pickedIso, setSelectedIso] = useState(() => toIsoDate(today.year, today.month, today.day));
   const [browsing, setBrowsing] = useState(false);
+
+  // The day below the grid always belongs to the month above it.
+  const picked = parseIsoDate(pickedIso);
+  const selectedIso = picked?.year === cursor.year && picked.month === cursor.month ? pickedIso : firstDayToShow(cursor, today);
 
   const query = usePrayerMonth({ year: cursor.year, month: cursor.month, enabled: true });
 
@@ -85,7 +87,7 @@ export function PrayerMonthCalendar() {
 
   const grid = useMemo(() => monthGrid(cursor.year, cursor.month), [cursor.year, cursor.month]);
   const selected = parseIsoDate(selectedIso) ?? today;
-  const selectedDay = dayForIso(query.data?.days, selectedIso, selected.day);
+  const selectedDay = dayForIso(query.data?.days, selectedIso);
   const isToday =
     selected.year === today.year && selected.month === today.month && selected.day === today.day;
   const schedule = selectedDay
@@ -164,7 +166,7 @@ export function PrayerMonthCalendar() {
         ) : (
           <View style={{ flexDirection: "row", flexWrap: "wrap" }}>
             {grid.map((cell) => {
-              const dto = cell.inMonth ? dayForIso(query.data?.days, cell.iso, cell.day) : undefined;
+              const dto = cell.inMonth ? dayForIso(query.data?.days, cell.iso) : undefined;
               const isSel = cell.iso === selectedIso;
               const isTod =
                 cell.year === today.year && cell.month === today.month && cell.day === today.day;
