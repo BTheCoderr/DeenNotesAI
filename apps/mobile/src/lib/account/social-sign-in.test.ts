@@ -3,10 +3,16 @@ import { isNewAccount, readSocialReturn, socialProvidersFrom, usesApple } from "
 
 describe("social sign-in", () => {
   it("offers only providers that are clearly on", () => {
-    expect(socialProvidersFrom({ external: { apple: true, google: false } })).toEqual({ apple: true, google: false });
-    for (const odd of [null, undefined, {}, { external: { apple: "true" } }]) {
+    expect(socialProvidersFrom({ external: { apple: true, google: false }, mailer_autoconfirm: false })).toEqual({ apple: true, google: false });
+    for (const odd of [null, undefined, {}, { external: { apple: "true" }, mailer_autoconfirm: false }]) {
       expect(socialProvidersFrom(odd)).toEqual({ apple: false, google: false });
     }
+  });
+
+  it("offers none while emails are accepted without confirmation", () => {
+    const external = { apple: true, google: true };
+    expect(socialProvidersFrom({ external, mailer_autoconfirm: true })).toEqual({ apple: false, google: false });
+    expect(socialProvidersFrom({ external })).toEqual({ apple: false, google: false });
   });
 
   it("reads the session that comes back", () => {

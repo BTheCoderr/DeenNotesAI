@@ -4,9 +4,14 @@ export const SOCIAL_REDIRECT_URL = "deennotes://auth";
 export type SocialProviders = { apple: boolean; google: boolean };
 export const NO_SOCIAL_PROVIDERS: SocialProviders = { apple: false, google: false };
 
-/** Which providers are turned on, from Supabase's public settings. Anything unexpected counts as off. */
+/**
+ * Which providers are turned on, from Supabase's public settings. Anything unexpected counts as off.
+ * Both stay off while new emails are accepted without confirmation: someone could then register another
+ * person's address, and that person's Apple or Google sign-in would join the same account.
+ */
 export function socialProvidersFrom(settings: unknown): SocialProviders {
-  const external = (settings as { external?: Record<string, unknown> } | null | undefined)?.external;
+  const { external, mailer_autoconfirm } = (settings ?? {}) as { external?: Record<string, unknown>; mailer_autoconfirm?: unknown };
+  if (mailer_autoconfirm !== false) return NO_SOCIAL_PROVIDERS;
   return { apple: external?.apple === true, google: external?.google === true };
 }
 
