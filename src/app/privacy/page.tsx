@@ -5,7 +5,6 @@ import { PublicArticleLayout } from "@/components/marketing/PublicArticleLayout"
 import {
   LEGAL_LAST_UPDATED,
   publicPageMeta,
-  supportEmail,
 } from "@/lib/site";
 
 export const metadata: Metadata = publicPageMeta(
@@ -15,8 +14,6 @@ export const metadata: Metadata = publicPageMeta(
 );
 
 export default function PrivacyPolicyPage() {
-  const email = supportEmail();
-
   return (
     <PublicArticleLayout narrow>
       <header className="border-b border-line pb-8">
@@ -73,6 +70,9 @@ export default function PrivacyPolicyPage() {
             </li>
             <li>
               <strong className="text-ink">Content you submit:</strong> text you enter, uploads you attach (if enabled), structured fields we display in the app (e.g. titles, summaries, Qur&apos;an references surfaced in UI).
+            </li>
+            <li>
+              <strong className="text-ink">Messages you send us:</strong> the name, email and message you enter in our contact form. Our website host, Netlify, stores and delivers them, and we use them to reply.
             </li>
             <li>
               <strong className="text-ink">AI-generated reflections:</strong> outputs produced when you invoke AI-assisted features — clearly labelled as assists, not rulings — which we process to deliver the feature you requested and to maintain product safety and quality.
@@ -151,23 +151,11 @@ export default function PrivacyPolicyPage() {
             Contact
           </h2>
           <p>
-            Questions about this policy:{" "}
-            {email ? (
-              <a
-                className="font-semibold text-accent hover:underline"
-                href={`mailto:${email}`}
-              >
-                {email}
-              </a>
-            ) : (
-              <span className="text-muted">
-                use the contact form on{" "}
-                <Link href="/contact" className="font-semibold text-accent hover:underline">
-                  /contact
-                </Link>{" "}
-                once support email is configured.
-              </span>
-            )}
+            Questions about this policy? Use the{" "}
+            <Link href="/contact" className="font-semibold text-accent hover:underline">
+              contact form
+            </Link>
+            .
           </p>
         </section>
 

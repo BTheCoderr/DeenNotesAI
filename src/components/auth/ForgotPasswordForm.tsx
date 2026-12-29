@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 
-import { authLink, FormError, SubmitButton, TextField } from "@/components/auth/fields";
+import { authLink, FormError, SubmitButton, TextField } from "@/components/form-fields";
 import { createClient } from "@/lib/supabase/client";
 
 export function ForgotPasswordForm() {

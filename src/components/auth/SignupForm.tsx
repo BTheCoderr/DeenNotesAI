@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 
-import { authLink, FormError, PasswordField, SubmitButton, TextField } from "@/components/auth/fields";
+import { authLink, FormError, PasswordField, SubmitButton, TextField } from "@/components/form-fields";
 import { authMessage } from "@/lib/auth-messages";
 import { safeAppPath } from "@/lib/safe-app-path";
 import { createClient } from "@/lib/supabase/client";

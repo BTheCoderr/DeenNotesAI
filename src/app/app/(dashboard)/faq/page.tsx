@@ -1,6 +1,5 @@
 import Link from "next/link";
 
-import { betaFeedbackMailto } from "@/lib/constants";
 
 function FaqAccordion() {
   const items = [
@@ -30,7 +29,7 @@ function FaqAccordion() {
     },
     {
       q: "How do I give feedback?",
-      a: "Use Feedback in Settings to email us.",
+      a: "Use Feedback in Settings to message us.",
     },
   ];
 
@@ -72,9 +71,9 @@ export default function FaqPage() {
       <FaqAccordion />
       <p className="text-center text-sm text-muted pb-8">
         Still curious?{" "}
-        <a className="font-semibold text-accent hover:underline" href={betaFeedbackMailto()}>
-          Email feedback
-        </a>
+        <Link className="font-semibold text-accent hover:underline" href="/contact">
+          Send us a message
+        </Link>
       </p>
     </div>
   );

@@ -18,11 +18,6 @@ export const SITE_DESCRIPTION =
 /** Shown on legal pages; update when counsel revises documents. */
 export const LEGAL_LAST_UPDATED = "May 5, 2026";
 
-export function supportEmail(): string | undefined {
-  const e = process.env.NEXT_PUBLIC_BETA_FEEDBACK_EMAIL?.trim();
-  return e || undefined;
-}
-
 /** SEO bundle for public static routes (canonical + OG + Twitter summary). */
 export function publicPageMeta(
   pathname: string,

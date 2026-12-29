@@ -5,7 +5,6 @@ import { PublicArticleLayout } from "@/components/marketing/PublicArticleLayout"
 import {
   LEGAL_LAST_UPDATED,
   publicPageMeta,
-  supportEmail,
 } from "@/lib/site";
 
 export const metadata: Metadata = publicPageMeta(
@@ -15,8 +14,6 @@ export const metadata: Metadata = publicPageMeta(
 );
 
 export default function TermsOfServicePage() {
-  const email = supportEmail();
-
   return (
     <PublicArticleLayout narrow>
       <header className="border-b border-line pb-8">
@@ -154,26 +151,11 @@ export default function TermsOfServicePage() {
             Contact
           </h2>
           <p>
-            {email ? (
-              <>
-                Reach us at{" "}
-                <a
-                  className="font-semibold text-accent hover:underline"
-                  href={`mailto:${email}`}
-                >
-                  {email}
-                </a>
-                .
-              </>
-            ) : (
-              <>
-                Reach us via the form on{" "}
-                <Link href="/contact" className="font-semibold text-accent hover:underline">
-                  /contact
-                </Link>{" "}
-                once support email is configured.
-              </>
-            )}
+            Reach us through the{" "}
+            <Link href="/contact" className="font-semibold text-accent hover:underline">
+              contact form
+            </Link>
+            .
           </p>
         </section>
 

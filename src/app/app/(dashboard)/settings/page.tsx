@@ -2,7 +2,7 @@ import Link from "next/link";
 
 import { InviteFriendRow } from "@/components/settings/InviteFriendRow";
 import { SignOutButton } from "@/components/settings/SignOutButton";
-import { APP_DISCLAIMER, betaFeedbackMailto } from "@/lib/constants";
+import { APP_DISCLAIMER } from "@/lib/constants";
 
 function RowLink({
   href,
@@ -92,13 +92,7 @@ export default function SettingsHubPage() {
           title="About DeenNotes"
           subtitle="What this app is for"
         />
-        <a
-          href={betaFeedbackMailto()}
-          className="flex items-center justify-between gap-4 rounded-2xl border border-line bg-surface px-4 py-3.5 shadow-sm transition hover:border-accent/25"
-        >
-          <span className="font-semibold text-ink">Feedback</span>
-          <span className="text-accent font-semibold text-sm shrink-0">Email</span>
-        </a>
+        <RowLink href="/contact" title="Feedback" subtitle="Send us a message" />
         <InviteFriendRow />
         <RowLink href="/privacy" title="Privacy policy" subtitle="How we handle data" external />
         <RowLink href="/terms" title="Terms of use" subtitle="Using DeenNotes" external />

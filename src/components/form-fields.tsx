@@ -34,6 +34,28 @@ export function TextField({ label, hint, onChange, ...input }: FieldProps) {
   );
 }
 
+type TextAreaProps = Omit<ComponentPropsWithoutRef<"textarea">, "id" | "onChange" | "className"> & {
+  label: string;
+  onChange: (value: string) => void;
+};
+
+export function TextAreaField({ label, onChange, ...input }: TextAreaProps) {
+  const id = useId();
+  return (
+    <div>
+      <label htmlFor={id} className="mb-2 block text-sm font-medium text-ink">
+        {label}
+      </label>
+      <textarea
+        {...input}
+        id={id}
+        onChange={(e) => onChange(e.target.value)}
+        className={`${inputClass} resize-y py-3 leading-relaxed`}
+      />
+    </div>
+  );
+}
+
 export function PasswordField({ label, hint, onChange, ...input }: Omit<FieldProps, "type">) {
   const id = useId();
   const [shown, setShown] = useState(false);

@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <title>DeenNotes contact form</title>
+    <meta name="robots" content="noindex" />
+  </head>
+  <body>
+    <!-- Netlify reads this file at deploy time to register the form. Field names must match ContactForm.tsx. -->
+    <form name="contact" method="POST" data-netlify="true" netlify-honeypot="bot-field" hidden>
+      <input type="hidden" name="form-name" value="contact" />
+      <input type="hidden" name="subject" value="DeenNotes message (%{submissionId})" />
+      <input name="bot-field" />
+      <input type="text" name="name" />
+      <input type="email" name="email" />
+      <textarea name="message"></textarea>
+    </form>
+  </body>
+</html>
