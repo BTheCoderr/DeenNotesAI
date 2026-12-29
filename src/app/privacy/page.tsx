@@ -69,6 +69,9 @@ export default function PrivacyPolicyPage() {
               <strong className="text-ink">Account &amp; session:</strong> identifiers such as email, user id, authentication tokens/cookies necessary to keep you logged in safely.
             </li>
             <li>
+              <strong className="text-ink">News emails:</strong> we email news about DeenNotes only to people who ticked that box, and we store your choice and when you made it with your account. You can turn it off at any time in account settings. We still send emails your account needs, such as confirming your address or resetting your password.
+            </li>
+            <li>
               <strong className="text-ink">Content you submit:</strong> text you enter, uploads you attach (if enabled), structured fields we display in the app (e.g. titles, summaries, Qur&apos;an references surfaced in UI).
             </li>
             <li>

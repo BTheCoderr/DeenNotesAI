@@ -1,7 +1,9 @@
 import Link from "next/link";
 
+import { EmailUpdatesSetting } from "@/components/settings/EmailUpdatesSetting";
 import { SettingsForm } from "@/components/settings/SettingsForm";
 import { APP_DISCLAIMER } from "@/lib/constants";
+import { wantsEmailUpdates } from "@/lib/email-updates";
 import { createClient } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
 
@@ -39,6 +41,7 @@ export default async function AccountSettingsPage() {
         email={user.email ?? ""}
         displayName={profile?.display_name ?? ""}
       />
+      <EmailUpdatesSetting initial={wantsEmailUpdates(user.user_metadata)} />
     </div>
   );
 }
