@@ -1,3 +1,4 @@
+import type { User } from "@supabase/supabase-js";
 import * as Linking from "expo-linking";
 import { useState } from "react";
 import { View } from "react-native";
@@ -10,10 +11,13 @@ import { ErrorNote } from "../../design-system/Status";
 import { Text } from "../../design-system/Text";
 import { accountErrorText, accountFormProblem, alreadyHasAccount } from "../../lib/account/account-form";
 import { emailUpdatesChoice } from "../../lib/account/email-updates";
+import { isNewAccount } from "../../lib/account/social-sign-in";
 import { CANONICAL_SITE_ORIGIN, PASSWORD_RESET_URL } from "../../lib/legal-urls";
 import { getLegalPrivacyUrl, getLegalTermsUrl } from "../../lib/purchases/expo-extra";
 import { usePremium } from "../../hooks/usePremium";
 import { supabase } from "../../lib/supabase";
+import { EmailUpdatesRow } from "./EmailUpdatesRow";
+import { SocialSignIn } from "./SocialSignIn";
 
 type Mode = "signIn" | "create";
 
@@ -27,6 +31,8 @@ export function SignInForm({ onSignedIn, onLater, onMode, startWith = "signIn" }
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [sentTo, setSentTo] = useState<string | null>(null);
+  /** Someone who joined with Apple or Google, and so has not been asked about news yet. */
+  const [newUser, setNewUser] = useState<User | null>(null);
   /** Off until someone turns it on. It never affects whether the account is made. */
   const [news, setNews] = useState(false);
   const creating = mode === "create";
@@ -71,11 +77,18 @@ export function SignInForm({ onSignedIn, onLater, onMode, startWith = "signIn" }
     }
   }
 
+  function signedInWithProvider(user: User) {
+    if (!isNewAccount(user)) return onSignedIn();
+    setNewUser(user);
+    setReady(true);
+  }
+
   if (ready) {
     return (
       <View style={{ gap: 12 }}>
         <Text variant="title">Your account is ready</Text>
         <Text variant="secondary">It includes five free AI reflections, saved to your account. Reading the Quran, basic prayer times and your own notes are always free.</Text>
+        {newUser ? <EmailUpdatesRow user={newUser} /> : null}
         <Button label="Continue" onPress={onSignedIn} />
         {purchasesAvailable && !isPremium ? <Button kind="text" label="See what Plus adds" onPress={() => openPaywall("general")} /> : null}
       </View>
@@ -99,6 +112,7 @@ export function SignInForm({ onSignedIn, onLater, onMode, startWith = "signIn" }
       {supabase ? (
         <>
           <View style={{ height: 6 }} />
+          <SocialSignIn creating={creating} busy={busy} onBusy={setBusy} onError={setError} onSignedIn={signedInWithProvider} />
           <SearchField icon={false} label="Email" placeholder="Email" autoCapitalize="none" autoCorrect={false} keyboardType="email-address" textContentType="username" autoComplete="email" returnKeyType="next" value={email} onChangeText={setEmail} editable={!busy} />
           <SearchField icon={false} label="Password" placeholder="Password" secureTextEntry textContentType={creating ? "newPassword" : "password"} autoComplete={creating ? "new-password" : "current-password"} returnKeyType="go" value={password} onChangeText={setPassword} onSubmitEditing={() => void submit()} editable={!busy} />
           {creating ? <Text variant="small">At least 8 characters.</Text> : null}

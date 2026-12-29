@@ -16,6 +16,9 @@ const anon = trimEnv(
   process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY || process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
 );
 
+/** The public address and key, for the few public answers the client has no call for. */
+export const supabasePublic = url && anon ? { url: url.replace(/\/+$/, ""), key: anon } : null;
+
 /**
  * Supabase client with persisted session for React Native — same anon key + URL as Next.js web app.
  */
