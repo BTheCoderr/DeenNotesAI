@@ -14,6 +14,7 @@ import { Text } from "../../src/design-system/Text";
 import { useMobileSession } from "../../src/hooks/useMobileSession";
 import { usePremium } from "../../src/hooks/usePremium";
 import { clearAllLocalPersistedAppData } from "../../src/lib/account/clear-local-user-state";
+import { usesApple } from "../../src/lib/account/social-sign-in";
 import { copyGuestLibrary, hasGuestLibrary } from "../../src/lib/notes/guest-notes";
 import { logoutRevenueCatIfConfigured } from "../../src/lib/purchases/revenuecat-bootstrap";
 import { supabase } from "../../src/lib/supabase";
@@ -74,6 +75,7 @@ export default function AccountSettingsScreen() {
   async function runDelete() {
     const owner = auth.session?.user.id;
     if (!owner || !supabase || !auth.accessToken || deleteTyping.trim() !== "DELETE") return;
+    const withApple = usesApple(auth.session?.user);
     setDeleting(true);
     try {
       await deleteAccountOnServer(auth.accessToken);
@@ -85,7 +87,10 @@ export default function AccountSettingsScreen() {
       queryClient.clear();
       try { await clearWidgetSnapshot(); } catch { incomplete = true; }
       setDeleteOpen(false);
-      Alert.alert("Account deleted", incomplete ? "The account was removed. Some device cleanup may need a restart." : "Your account and this account’s local data were removed.");
+      Alert.alert("Account deleted", [
+        incomplete ? "The account was removed. Some device cleanup may need a restart." : "Your account and this account’s local data were removed.",
+        withApple ? "To also remove DeenNotes from Sign in with Apple, open iPhone Settings, tap your name, then Sign in with Apple." : "",
+      ].filter(Boolean).join("\n\n"));
       router.replace("/settings/account");
     } catch {
       Alert.alert("Could not delete account", COPY_ACCOUNT_DELETE_UNAVAILABLE);

@@ -15,6 +15,7 @@
         "tinted": "./assets/icon-tinted.png"
       },
       "bundleIdentifier": "io.deennotes.app",
+      "usesAppleSignIn": true,
       "infoPlist": {
         "UIBackgroundModes": [
           "audio"
@@ -38,6 +39,8 @@
       "expo-dev-client",
       "expo-router",
       "expo-font",
+      "expo-apple-authentication",
+      "expo-web-browser",
       [
         "expo-location",
         {
