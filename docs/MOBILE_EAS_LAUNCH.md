@@ -17,7 +17,7 @@ Use this doc for **final QA**, **App Store screenshots**, and **RevenueCat / not
 Background **Quran recitation** with the app backgrounded or the screen locked requires:
 
 - A **native binary** with `UIBackgroundModes` → `audio` (already set in this project) **and**
-- `expo-av` **`staysActiveInBackground: true`** (configured in `QuranPlaybackProvider`).
+- `expo-audio` **`shouldPlayInBackground: true`** (configured in `QuranPlaybackProvider`).
 
 **Expo Go (`executionEnvironment: storeClient`) does not validate this.** Use a **development client** from EAS:
 
@@ -56,7 +56,7 @@ The app includes (non‑exhaustive):
 
 - **RevenueCat** (`react-native-purchases`, `react-native-purchases-ui`) — requires a **compiled** iOS app; Expo Go uses preview/browser-style modes, not real App Store purchases.
 - **`expo-notifications`** — remote push and full behavior are **not** supported in Expo Go as of recent SDKs; use a **development** or **production** EAS build.
-- **Config plugins** (e.g. Sentry, `expo-av`, location) — validate on a **real build**, not Expo Go.
+- **Config plugins** (e.g. Sentry, `expo-audio`, location) — validate on a **real build**, not Expo Go.
 
 **Rule:** Treat **EAS `production`** (or a **device `development` client** from EAS) as the first environment where subscription and notification conclusions count.
 

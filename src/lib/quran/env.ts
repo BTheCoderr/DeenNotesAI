@@ -1,6 +1,6 @@
 /**
  * Quran Foundation runtime env — validates configuration, merges API envelopes,
- * and enables Netlify-safe graceful mock when OAuth secrets are absent.
+ * and keeps demo content opt-in.
  */
 
 import "server-only";
@@ -91,17 +91,9 @@ export function isLiveQuranCredentialsConfigured(): boolean {
   );
 }
 
-/**
- * Netlify deployments without Quran Foundation OAuth may still ship a calm reader UI.
- * Explicit `QURAN_GRACEFUL_MOCK_FALLBACK=false|0|no` hard-stops Quran routes instead.
- *
- * Defaults to **on** whenever live credentials are missing (excluding explicit mock mode).
- */
+/** Missing credentials alone never authorize demo scripture. */
 export function readGracefulMockFallbackEnv(): boolean {
-  const raw = process.env.QURAN_GRACEFUL_MOCK_FALLBACK?.trim().toLowerCase();
-  if (raw === "false" || raw === "0" || raw === "no") return false;
-  if (raw === "true" || raw === "1" || raw === "yes") return true;
-  return true;
+  return /^(true|1|yes)$/i.test(process.env.QURAN_GRACEFUL_MOCK_FALLBACK?.trim() ?? "");
 }
 
 export function isGracefulMockFallbackEffective(): boolean {
@@ -254,12 +246,19 @@ export function snapshotQuranPublicMeta(): QuranPublicApiMeta {
   };
 }
 
+export function sdkDatasetMeta(): QuranPublicApiMeta {
+  return usesOfflineQuranDataset() && !isMockQuranMode()
+    ? { servingMode: "mock_fallback", offlineReflectionDataset: true }
+    : snapshotQuranPublicMeta();
+}
+
 export function safeQuranApiSuccess(
   body: Record<string, unknown>,
   init?: ResponseInit,
+  meta = snapshotQuranPublicMeta(),
 ): NextResponse {
   return NextResponse.json(
-    { ...body, _quran: snapshotQuranPublicMeta() },
+    { ...body, _quran: meta },
     init,
   );
 }

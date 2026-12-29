@@ -1,6 +1,6 @@
-import { useLocalSearchParams, useNavigation, useRouter } from "expo-router";
-import { useEffect, useMemo, useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { useFocusEffect, useLocalSearchParams, useNavigation, useRouter } from "expo-router";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { useChapterVerses } from "../../src/api/hooks/useChapterVerses";
@@ -10,27 +10,24 @@ import { QuranSurahReader } from "../../src/components/quran/QuranSurahReader";
 import { ScreenErrorBoundary } from "../../src/components/ScreenErrorBoundary";
 import { usePremium } from "../../src/hooks/usePremium";
 import { usePremiumFeatureFlags } from "../../src/hooks/usePremiumFeatureFlags";
+import { setActivityFlag } from "../../src/lib/purchases/activity-flags";
 import { readContinueReading } from "../../src/lib/quran-continue-reading";
 import { safeBack } from "../../src/lib/navigation/safe-back";
-import { readCachedChapterVerses } from "../../src/lib/quran-offline-cache";
-import {
-  fontSerifHeading,
-  fontSizes,
-  ink,
-  muted,
-  radii,
-  spacing,
-  stone,
-} from "../../src/theme";
+import { cachedVersesMatchTranslation, readCachedChapterVerses } from "../../src/lib/quran-offline-cache";
+import { DEFAULT_TRANSLATION_ID, readMobileQuranPrefs } from "../../src/lib/mobile-quran-prefs";
+import { Button } from "../../src/design-system/Button";
+import { Text } from "../../src/design-system/Text";
+import { useTheme } from "../../src/theme/ThemeProvider";
+import { resolveAyahRangeForReader } from "../../src/lib/quran-reader-range";
 import type { QuranReadingModeId } from "../../src/types/quran-reading";
 
 const READER_MODE_LABELS: Record<QuranReadingModeId, string> = {
-  singleAyah: "Guided • single ayah",
-  ayahRange: "Guided • ayah range",
-  fullSurah: "Full surah pace",
-  juz: "Juz-guided window",
-  continueReading: "Continuing where you softened your pace",
-  fullQuran: "Whole Qur’an • one surah after another",
+  singleAyah: "One ayah",
+  ayahRange: "A range of ayahs",
+  fullSurah: "",
+  juz: "Reading by juz",
+  continueReading: "",
+  fullQuran: "The whole Quran, one surah after another",
 };
 
 const MODE_IDS = new Set<string>([
@@ -53,15 +50,17 @@ function parseReadingMode(raw: string | string[] | undefined): QuranReadingModeI
 }
 
 function QuranReaderRouteInner() {
-  const { surah: surahRaw, ayahStart: ayahStartRawQ, ayahEnd: ayahEndRawQ, mode: modeRaw } =
+  const { surah: surahRaw, ayahStart: ayahStartRawQ, ayahEnd: ayahEndRawQ, mode: modeRaw, reflect: reflectRaw } =
     useLocalSearchParams<{
       surah: string | string[];
       ayahStart?: string | string[];
       ayahEnd?: string | string[];
       mode?: string | string[];
+      reflect?: string | string[];
     }>();
   const router = useRouter();
   const navigation = useNavigation();
+  const { c, gutter } = useTheme();
   const { openPaywall } = usePremium();
   const { canUseOfflineQuranAudio } = usePremiumFeatureFlags();
   const offlineAudioUnlocked = canUseOfflineQuranAudio;
@@ -94,44 +93,58 @@ function QuranReaderRouteInner() {
     return Number.isFinite(n) ? Math.max(1, Math.trunc(n)) : null;
   }, [ayahEndRawQ]);
 
-  const ayahRange = useMemo(() => {
-    if (readingModeParsed === "singleAyah" && ayahStartQ != null) {
-      return { start: ayahStartQ, end: ayahStartQ };
-    }
-    if (ayahStartQ != null) {
-      if (ayahEndQ != null) return { start: ayahStartQ, end: Math.max(ayahStartQ, ayahEndQ) };
-      return { start: ayahStartQ };
-    }
-    if (ayahEndQ != null) return { start: 1, end: ayahEndQ };
-    return null;
-  }, [ayahStartQ, ayahEndQ, readingModeParsed]);
+  const ayahRange = useMemo(
+    () =>
+      resolveAyahRangeForReader({
+        readingMode: readingModeParsed,
+        ayahStart: ayahStartQ,
+        ayahEnd: ayahEndQ,
+      }),
+    [ayahStartQ, ayahEndQ, readingModeParsed],
+  );
 
   const readingModeLabel = useMemo(() => {
     if (readingModeParsed) return READER_MODE_LABELS[readingModeParsed];
-    if (ayahRange) return "Guided verses";
+    if (ayahRange) return "Selected ayahs";
     return null;
   }, [readingModeParsed, ayahRange]);
 
   const versesQ = useChapterVerses(chapterId);
 
-  const [cachedPayload, setCachedPayload] = useState<ChapterVersesResponse | null>(null);
-  const [resumeAyah, setResumeAyah] = useState<number | null>(null);
+  const [cached, setCached] = useState<{ chapterId: number; payload: ChapterVersesResponse | null } | null>(null);
+  const cachedPayload = cached?.chapterId === chapterId ? cached.payload : null;
+  const [resume, setResume] = useState<{ chapterId: number; ayah: number | null } | null>(null);
+  const resumeAyah = ayahStartQ ?? (resume?.chapterId === chapterId ? resume.ayah : null);
+
+  useEffect(() => {
+    setActivityFlag("reading", true);
+    return () => setActivityFlag("reading", false);
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      if (chapterId == null) return;
+      let cancelled = false;
+      void Promise.all([readCachedChapterVerses(chapterId), readMobileQuranPrefs()]).then(([payload, prefs]) => {
+        if (cancelled) return;
+        const wanted = prefs.translationId ?? DEFAULT_TRANSLATION_ID;
+        setCached({
+          chapterId,
+          payload: cachedVersesMatchTranslation(payload, wanted) ? payload : null,
+        });
+      }).catch(() => {});
+      return () => { cancelled = true; };
+    }, [chapterId]),
+  );
 
   useEffect(() => {
     if (chapterId == null) return;
-    void readCachedChapterVerses(chapterId).then(setCachedPayload);
-  }, [chapterId]);
-
-  useEffect(() => {
-    if (chapterId == null) return;
-    if (ayahStartQ != null) {
-      setResumeAyah(ayahStartQ);
-      return;
-    }
+    if (ayahStartQ != null) return;
+    let cancelled = false;
     void readContinueReading().then((c) => {
-      if (c?.surahId === chapterId) setResumeAyah(c.ayah);
-      else setResumeAyah(null);
+      if (!cancelled) setResume({ chapterId, ayah: c?.surahId === chapterId ? c.ayah : null });
     });
+    return () => { cancelled = true; };
   }, [chapterId, ayahStartQ]);
 
   const effectiveVersesPayload = versesQ.data?.verses?.length
@@ -147,13 +160,11 @@ function QuranReaderRouteInner() {
 
   if (chapterId == null) {
     return (
-      <SafeAreaView style={styles.safe} edges={["bottom", "left", "right"]}>
-        <View style={styles.pad}>
-          <Text style={styles.h1}>Surah</Text>
-          <Text style={styles.body}>Pick a surah from the list.</Text>
-          <Pressable onPress={() => safeBack(router, navigation, "/(tabs)/quran")} style={styles.back}>
-            <Text style={styles.backTxt}>Back</Text>
-          </Pressable>
+      <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }} edges={["bottom", "left", "right"]}>
+        <View style={{ padding: gutter, gap: 12 }}>
+          <Text variant="heading">Surah</Text>
+          <Text variant="secondary">Pick a surah from the list.</Text>
+          <Button kind="quiet" label="Back" onPress={() => safeBack(router, navigation, "/(tabs)/quran")} />
         </View>
       </SafeAreaView>
     );
@@ -161,6 +172,7 @@ function QuranReaderRouteInner() {
 
   return (
     <QuranSurahReader
+      key={`${chapterId}:${ayahStartQ ?? ""}:${ayahEndQ ?? ""}:${readingModeParsed ?? ""}`}
       chapterId={chapterId}
       chapterMeta={chapterMeta ?? null}
       effectivePayload={effectiveVersesPayload}
@@ -168,6 +180,7 @@ function QuranReaderRouteInner() {
       versesHadError={versesQ.isError}
       hadCachedVersesFile={Boolean(cachedPayload?.verses?.length)}
       initialResumeAyah={resumeAyah}
+      openReflection={coerceParam(reflectRaw) === "1"}
       showOfflineRibbon={showOfflineRibbon}
       offlineAudioUnlocked={offlineAudioUnlocked}
       onRequestOfflineAudioPremium={() => openPaywall("offline_quran_audio")}
@@ -185,25 +198,3 @@ export default function QuranReaderRoute() {
     </ScreenErrorBoundary>
   );
 }
-
-const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: stone },
-  pad: { padding: spacing.xl, gap: spacing.md },
-  h1: {
-    fontFamily: fontSerifHeading,
-    fontSize: 26,
-    fontWeight: "600",
-    color: ink,
-  },
-  body: { fontSize: fontSizes.md, color: muted, lineHeight: 22 },
-  back: {
-    alignSelf: "flex-start",
-    marginTop: spacing.lg,
-    paddingVertical: 12,
-    paddingHorizontal: 20,
-    borderRadius: radii.pill,
-    borderWidth: 1,
-    borderColor: "rgba(0,0,0,0.1)",
-  },
-  backTxt: { fontWeight: "700", color: ink },
-});

@@ -1,108 +1,68 @@
-import type { ComponentProps } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
 
-import { Ionicons } from "@expo/vector-icons";
-import { useRouter } from "expo-router";
-import { Pressable, StyleSheet, Text, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { Segmented } from "../../src/design-system/Fields";
+import { Row, Section } from "../../src/design-system/Row";
+import { Skeleton } from "../../src/design-system/Status";
+import { ArabicText, Text } from "../../src/design-system/Text";
+import { useReadingSize } from "../../src/hooks/useReadingSize";
+import { DEFAULT_TRANSLATION_ID, readMobileQuranPrefs, writeMobileQuranPrefs } from "../../src/lib/mobile-quran-prefs";
+import { fetchMobileTranslations } from "../../src/lib/quran/translations";
+import { READING_SIZE_OPTIONS } from "../../src/lib/reading-size-storage";
+import { SettingsPage } from "../../src/screens/mihrab/SettingsPage";
 
-import {
-  cardBg,
-  emerald,
-  fontSerifHeading,
-  fontSizes,
-  ink,
-  muted,
-  radii,
-  spacing,
-  stone,
-} from "../../src/theme";
+export default function QuranTextSettingsScreen() {
+  const { readingSize, setReadingSize } = useReadingSize();
+  const [translationId, setTranslationId] = useState(DEFAULT_TRANSLATION_ID);
+  const [focus, setFocus] = useState(false);
+  const query = useQuery({ queryKey: ["mobile", "quran", "translations"], queryFn: fetchMobileTranslations, staleTime: 86_400_000 });
 
-type Ion = ComponentProps<typeof Ionicons>["name"];
+  useEffect(() => {
+    let alive = true;
+    void readMobileQuranPrefs().then((prefs) => {
+      if (!alive) return;
+      setTranslationId(prefs.translationId ?? DEFAULT_TRANSLATION_ID);
+      setFocus(Boolean(prefs.immersiveReading));
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
 
-function Row({
-  icon,
-  title,
-  subtitle,
-  onPress,
-}: {
-  icon: Ion;
-  title: string;
-  subtitle: string;
-  onPress: () => void;
-}) {
-  return (
-    <Pressable style={styles.row} onPress={onPress}>
-      <Ionicons name={icon} size={22} color={emerald} style={styles.icon} />
-      <View style={{ flex: 1 }}>
-        <Text style={styles.rowTitle}>{title}</Text>
-        <Text style={styles.rowSub}>{subtitle}</Text>
-      </View>
-      <Ionicons name="chevron-forward" size={20} color={muted} />
-    </Pressable>
-  );
-}
-
-/** Hub for Quran-related settings; detailed controls live under `/quran/settings` and Offline Quran. */
-export default function QuranSettingsHubScreen() {
-  const router = useRouter();
+  const translations = (query.data ?? []).filter((row) => row.id && ((row.languageName ?? "").toLowerCase() === "english" || row.id === translationId));
 
   return (
-    <SafeAreaView style={styles.safe} edges={["bottom", "left", "right"]}>
-      <View style={styles.pad}>
-        <Text style={styles.h1}>Reading & translation</Text>
-        <Text style={styles.lead}>
-          Tune translation language, tafsir depth, narration, immersive reading, and careful audio downloads.
-        </Text>
-
-        <View style={styles.card}>
-          <Row
-            icon="book-outline"
-            title="Reading & translation"
-            subtitle="Language, immersion, Ramadan pacing cues"
-            onPress={() => router.push("/quran/settings")}
-          />
-          <View style={styles.sep} />
-          <Row
-            icon="musical-notes-outline"
-            title="Reciter & audio quality"
-            subtitle="Choose narration and caching guardrails"
-            onPress={() => router.push("/quran/settings")}
-          />
-          <View style={styles.sep} />
-          <Row
-            icon="download-outline"
-            title="Offline Quran cache"
-            subtitle="How many surahs stay reverently on-device"
-            onPress={() => router.push("/settings/offline")}
-          />
-        </View>
-      </View>
-    </SafeAreaView>
+    <SettingsPage title="Text and translation">
+      <Section title="Reading size" top={4}>
+        <Segmented label="Reading size" value={readingSize} onChange={setReadingSize} options={READING_SIZE_OPTIONS} />
+        <ArabicText center style={{ marginTop: 18 }}>
+          بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ
+        </ArabicText>
+      </Section>
+      <Row first kind="switch" title="Focus mode" sub="Starts with the Arabic alone, and quieter controls" value={focus} onPress={() => { setFocus(!focus); void writeMobileQuranPrefs({ immersiveReading: !focus }); }} />
+      <Section title="Translation" top={22}>
+        {translations.length ? (
+          translations.map((row, index) => (
+            <Row
+              key={row.id}
+              first={index === 0}
+              kind="choice"
+              title={row.name ?? row.authorName ?? "Translation"}
+              sub={row.authorName && row.authorName !== row.name ? row.authorName : undefined}
+              selected={row.id === translationId}
+              onPress={() => {
+                if (!row.id) return;
+                setTranslationId(row.id);
+                void writeMobileQuranPrefs({ translationId: row.id });
+              }}
+            />
+          ))
+        ) : query.isError ? (
+          <Text variant="secondary">The list needs a connection. Your last choice is still in use.</Text>
+        ) : (
+          <Skeleton height={180} />
+        )}
+      </Section>
+    </SettingsPage>
   );
 }
-
-const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: stone },
-  pad: { padding: spacing.xl, gap: spacing.md },
-  h1: { fontFamily: fontSerifHeading, fontSize: 26, fontWeight: "600", color: ink },
-  lead: { fontSize: fontSizes.md, color: muted, lineHeight: 24 },
-  card: {
-    borderRadius: radii.lg,
-    borderWidth: 1,
-    borderColor: "rgba(0,0,0,0.06)",
-    backgroundColor: cardBg,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-  },
-  row: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingVertical: spacing.md,
-    gap: spacing.md,
-    minHeight: 56,
-  },
-  icon: { width: 28 },
-  rowTitle: { fontSize: fontSizes.md, fontWeight: "700", color: ink },
-  rowSub: { fontSize: fontSizes.sm, color: muted, marginTop: 2, lineHeight: 18 },
-  sep: { height: 1, backgroundColor: "rgba(0,0,0,0.06)", marginLeft: 28 + spacing.md },
-});

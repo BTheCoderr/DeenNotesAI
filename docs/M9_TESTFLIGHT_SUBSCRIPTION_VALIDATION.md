@@ -102,7 +102,7 @@ Capture on **production TestFlight** build with real data where possible:
 
 ## Launch confidence assessment
 
-**Medium–high** for a first subscription ship if: (a) RevenueCat offering resolves in TestFlight, (b) sandbox purchase + restore pass twice on a clean install, (c) App Store metadata and legal URLs are aligned. **Lower** if products or entitlements are still draft-only — block release until ASC + RC dashboards match `deennotes.monthly` / `deennotes.yearly` and entitlement id `premium` (or configured override).
+**Medium–high** for a first subscription ship if: (a) RevenueCat offering resolves in TestFlight, (b) sandbox purchase + restore pass twice on a clean install, (c) App Store metadata and legal URLs are aligned. **Lower** if products or entitlements are still draft-only — block release until ASC + RC dashboards match `deennotes_premium_monthly` / `deennotes_premium_yearly` and entitlement id `premium` (or configured override).
 
 ## Related code
 

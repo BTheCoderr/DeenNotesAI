@@ -1,7 +1,5 @@
 import * as Location from "expo-location";
 
-import { LOCATION_FALLBACK } from "../contracts/prayer-preferences";
-
 import type { MobilePrayerLocationPrefs } from "./mobile-prayer-prefs";
 import {
   readMobilePrayerLocationPrefs,
@@ -11,9 +9,8 @@ import {
 function defaultPrefs(): MobilePrayerLocationPrefs {
   return {
     locationMode: "manual",
-    city: LOCATION_FALLBACK.city,
-    country: LOCATION_FALLBACK.country,
-    region: LOCATION_FALLBACK.region,
+    city: "",
+    country: "",
     method: 2,
     school: 0,
   };

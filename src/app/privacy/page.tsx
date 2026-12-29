@@ -97,7 +97,7 @@ export default function PrivacyPolicyPage() {
             Analytics
           </h2>
           <p>
-            We may use privacy-conscious, aggregated analytics to understand feature usage and performance (for example, page views or funnels) without building individual advertising profiles. If we introduce new analytics vendors, we will update this policy and, where required, provide appropriate choices.
+            We may use privacy-conscious analytics to understand performance without building individual advertising profiles. When optional mobile product analytics is available, sharing is off by default and can be changed in Privacy settings. Opted-in counts cover onboarding steps, general app opens and purchase flows; they omit account identifiers, note content, precise location and religious activity details. Technical network metadata such as IP may be processed by our diagnostics provider (Sentry). Turning sharing off stops future optional reports, not reports already delivered. If we introduce new analytics vendors, we will update this policy and provide appropriate choices.
           </p>
         </section>
 

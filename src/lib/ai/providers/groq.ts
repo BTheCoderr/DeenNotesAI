@@ -11,12 +11,13 @@ export function createGroqProvider(): AiProvider {
   if (!model) {
     throw new Error("GROQ_MODEL is not set");
   }
-  const client = new Groq({ apiKey });
+  const client = new Groq({ apiKey, maxRetries: 0, timeout: 60_000 });
 
   return {
     async complete({ system, user }) {
       const res = await client.chat.completions.create({
         model,
+        max_tokens: 4096,
         temperature: 0.4,
         messages: [
           { role: "system", content: system },

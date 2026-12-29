@@ -11,12 +11,13 @@ export function createOpenAiProvider(): AiProvider {
   if (!model) {
     throw new Error("OPENAI_MODEL is not set");
   }
-  const client = new OpenAI({ apiKey });
+  const client = new OpenAI({ apiKey, maxRetries: 0, timeout: 60_000 });
 
   return {
     async complete({ system, user }) {
       const res = await client.chat.completions.create({
         model,
+        max_completion_tokens: 4096,
         temperature: 0.4,
         messages: [
           { role: "system", content: system },

@@ -1,5 +1,5 @@
 import type { PropsWithChildren } from "react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { AccessibilityInfo, Animated } from "react-native";
 
 import { motion } from "../theme/design-tokens";
@@ -8,7 +8,7 @@ import { motion } from "../theme/design-tokens";
  * Subtle opacity fade on mount. Skips animation when Reduce Motion is enabled.
  */
 export function FadeInView({ children }: PropsWithChildren) {
-  const op = useRef(new Animated.Value(0)).current;
+  const [op] = useState(() => new Animated.Value(0));
   const [ready, setReady] = useState(false);
 
   useEffect(() => {

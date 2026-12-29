@@ -44,13 +44,16 @@ export type PrayerTodayPayload = PrayerTimingsPayload & {
 export type PrayerTimingsError = {
   ok: false;
   error: string;
-  code?: "UPSTREAM" | "INVALID" | "RATE";
+  code?: "UPSTREAM" | "INVALID" | "RATE" | "NO_LOCATION";
 };
 
 export type PrayerTodayResponse = PrayerTodayPayload | PrayerTimingsError;
 
 export type PrayerCalendarDayDto = {
   gregorianReadable: string;
+  gregorianIso?: string;
+  gregorianDay?: number;
+  weekday?: number;
   hijriLabel: string;
   hijriMonthNum?: number;
   hijriDay?: number;
@@ -82,6 +85,11 @@ export type PrayerRamadanOk = {
     gregorianStart?: string;
     gregorianEnd?: string;
   } | null;
+  /** Validated Hijri month days with local prayer timestamps, when the calendar returned them. */
+  days?: PrayerCalendarDayDto[];
+  /** The day before the first fast. Ramadan begins at its Maghrib. */
+  eve?: PrayerCalendarDayDto | null;
+  fetchedAtEpochMs?: number;
   gregorianOverlap: {
     month?: number;
     year?: number;
@@ -112,6 +120,8 @@ export type VerseTranslationDto = {
   resourceId?: number;
   resourceName?: string;
   languageName?: string;
+  /** Footnote markers removed from reading text, kept for later study. */
+  footnotes?: { id: string; marker: string }[];
 };
 
 export type VerseDto = {

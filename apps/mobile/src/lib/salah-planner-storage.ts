@@ -8,8 +8,10 @@ import {
   type SalahSlotId,
 } from "../contracts/salah-planner";
 import { localCalendarDayKey } from "./continuity-storage";
+import { scopedStorageKey } from "./owner-scope";
+import { supabase } from "./supabase";
 
-const KEY = "deennotes.mobile.salahPlanner.v1";
+const BASE = "deennotes.mobile.salahPlanner.v1";
 const MAX_DAYS = 14;
 
 type Store = {
@@ -21,9 +23,28 @@ function newTaskId(): string {
   return `task_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
 }
 
+async function currentOwner(): Promise<string | null> {
+  const result = await supabase?.auth.getSession();
+  return result?.data.session?.user.id ?? null;
+}
+
+async function plannerKey(): Promise<string> {
+  return scopedStorageKey(BASE, await currentOwner());
+}
+
 async function readStore(): Promise<Store> {
   try {
-    const raw = await AsyncStorage.getItem(KEY);
+    const owner = await currentOwner();
+    const key = scopedStorageKey(BASE, owner);
+    let raw = await AsyncStorage.getItem(key);
+    if (!raw && !owner) {
+      const legacy = await AsyncStorage.getItem(BASE);
+      if (legacy) {
+        await AsyncStorage.setItem(key, legacy);
+        await AsyncStorage.removeItem(BASE);
+        raw = legacy;
+      }
+    }
     if (!raw) return { schemaVersion: 1, days: {} };
     const o = JSON.parse(raw) as Partial<Store>;
     if (!o.days || typeof o.days !== "object") return { schemaVersion: 1, days: {} };
@@ -39,7 +60,11 @@ async function writeStore(store: Store): Promise<void> {
   for (const k of keys.slice(0, MAX_DAYS)) {
     days[k] = store.days[k]!;
   }
-  await AsyncStorage.setItem(KEY, JSON.stringify({ schemaVersion: 1, days }));
+  await AsyncStorage.setItem(await plannerKey(), JSON.stringify({ schemaVersion: 1, days }));
+}
+
+export async function clearSalahPlanner(owner: string): Promise<void> {
+  await AsyncStorage.removeItem(scopedStorageKey(BASE, owner));
 }
 
 function normalizeDay(raw: Partial<SalahPlannerDay> | undefined, dateKey: string): SalahPlannerDay {
@@ -114,6 +139,22 @@ export async function removeSalahPlannerTask(
 ): Promise<SalahPlannerDay> {
   const day = await readSalahPlannerDay(dateKey);
   day.slots[slot] = day.slots[slot].filter((t) => t.id !== taskId);
+  await writeSalahPlannerDay(day);
+  return day;
+}
+
+/** Puts a task under another prayer, or back where it was before it was removed. */
+export async function placeSalahPlannerTask(
+  slot: SalahSlotId,
+  task: SalahPlannerTask,
+  index?: number,
+  dateKey = localCalendarDayKey(),
+): Promise<SalahPlannerDay> {
+  const day = await readSalahPlannerDay(dateKey);
+  for (const id of SALAH_SLOT_ORDER) day.slots[id] = day.slots[id].filter((t) => t.id !== task.id);
+  const list = [...day.slots[slot]];
+  list.splice(index ?? list.length, 0, task);
+  day.slots[slot] = list;
   await writeSalahPlannerDay(day);
   return day;
 }

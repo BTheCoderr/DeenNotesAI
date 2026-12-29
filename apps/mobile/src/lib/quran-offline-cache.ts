@@ -1,7 +1,9 @@
+import { validReaderChapter } from "@shared/quran-reader-source";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as FileSystem from "expo-file-system/legacy";
 
 import type { ChapterVersesResponse } from "../api/types";
+import { normalizeChapterVerses, readableTranslationText } from "./quran/normalize-verses";
 
 const INDEX_KEY = "deennotes.mobile.quran.offlineIndex.v1";
 
@@ -59,10 +61,10 @@ export async function cacheChapterVersesResponse(
   payload: ChapterVersesResponse,
   maxChapters: number,
 ): Promise<void> {
-  if (!FileSystem.documentDirectory || !maxChapters) return;
+  if (!validReaderChapter(chapterId, payload.verses) || !FileSystem.documentDirectory || !maxChapters) return;
   await ensureDir();
   const uri = offlineVersesFile(chapterId);
-  await FileSystem.writeAsStringAsync(uri, JSON.stringify(payload), {
+  await FileSystem.writeAsStringAsync(uri, JSON.stringify(normalizeChapterVerses(payload)), {
     encoding: FileSystem.EncodingType.UTF8,
   });
   const row = await readIndex();
@@ -95,11 +97,22 @@ export async function readCachedChapterVerses(
     if (!inf.exists) return null;
     const raw = await FileSystem.readAsStringAsync(uri);
     const o = JSON.parse(raw) as ChapterVersesResponse;
-    if (!o || !Array.isArray(o.verses)) return null;
-    return o;
+    if (!o || !validReaderChapter(chapterId, o.verses)) return null;
+    return normalizeChapterVerses(o);
   } catch {
     return null;
   }
+}
+
+/** Cached verses belong to one translation. A missing resource id is treated as the default English translation. */
+export function cachedVersesMatchTranslation(
+  payload: ChapterVersesResponse | null,
+  translationId: number,
+): boolean {
+  if (!payload?.verses?.length) return false;
+  const resourceId = payload.verses[0]?.translations?.[0]?.resourceId;
+  if (typeof resourceId !== "number") return translationId === 20;
+  return resourceId === translationId;
 }
 
 export function verseGlanceFromCache(
@@ -110,7 +123,7 @@ export function verseGlanceFromCache(
   const v = data.verses.find((x) => x.verseNumber === ayah);
   if (!v) return {};
   const arabic = typeof v.textUthmani === "string" ? v.textUthmani.trim() : "";
-  const trans = v.translations?.[0]?.text?.trim() ?? "";
+  const trans = readableTranslationText(v.translations?.[0]?.text);
   return {
     arabic: arabic || undefined,
     translation: trans || undefined,

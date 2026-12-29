@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { prayerRefreshAt } from "@/shared/prayer-refresh";
+import { useEffect, useMemo, useState } from "react";
 
 import { buildPrayerFetchQuery, type GeoPosition } from "@/features/prayer/build-prayer-fetch-query";
 import { readPrayerPrefs } from "@/lib/browser/prayer-prefs";
@@ -36,45 +37,47 @@ async function fetchGeoCoarse(): Promise<GeoPosition> {
  */
 
 export function TodayPrayerSection() {
-  const [prefs] = useState(() => readPrayerPrefs());
   const [data, setData] = useState<PrayerTodayPayload | null>(null);
 
-  const load = useCallback(async () => {
-    try {
-      let geo: GeoPosition = null;
-      if (prefs.useBrowserLocation) {
-        geo = await fetchGeoCoarse();
-      }
-      const qs = buildPrayerFetchQuery(prefs, geo);
-      const res = await fetch(`/api/prayer/today?${qs}`, { cache: "no-store" });
-      const j = (await res.json()) as PrayerTodayPayload | { ok?: false };
-      if (res.ok && j && typeof j === "object" && "schedule" in j && j.ok) {
-        const payload = j as PrayerTodayPayload;
-        setData(payload);
-        const rem = readPrayerReminderPreferences();
-        scheduleWebPrayerNotificationTimers(rem, payload);
-      } else {
-        setData(null);
-        cancelWebPrayerNotificationTimers();
-      }
-    } catch {
-      setData(null);
-      cancelWebPrayerNotificationTimers();
-    }
-  }, [prefs]);
-
   useEffect(() => {
+    let closed = false;
+    let loading = false;
+    let due = 0;
+    let timer: number | undefined;
+    const controller = new AbortController();
+    const load = async () => {
+      if (closed || loading || document.hidden || Date.now() < due) return;
+      loading = true;
+      const prefs = readPrayerPrefs();
+      let payload: PrayerTodayPayload | null = null;
+      try {
+        const geo = prefs.useBrowserLocation ? await fetchGeoCoarse() : null;
+        if (closed) return;
+        const qs = buildPrayerFetchQuery(prefs, geo);
+        const res = await fetch(`/api/prayer/today?${qs}`, { cache: "no-store", signal: controller.signal });
+        const j = await res.json();
+        if (res.ok && j?.ok && j.schedule) payload = j;
+      } catch { /* show unavailable state and retry with backoff */ }
+      loading = false;
+      if (closed) return;
+      setData(payload);
+      due = prayerRefreshAt(Date.now(), payload?.schedule.nextAtEpochMs);
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => void load(), Math.max(0, due - Date.now()));
+      if (payload) scheduleWebPrayerNotificationTimers(readPrayerReminderPreferences(), payload);
+      else cancelWebPrayerNotificationTimers();
+    };
+    const resume = () => void load();
     void load();
-  }, [load]);
-
-  useEffect(() => {
-    return () => cancelWebPrayerNotificationTimers();
+    document.addEventListener("visibilitychange", resume);
+    return () => {
+      closed = true;
+      controller.abort();
+      window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange", resume);
+      cancelWebPrayerNotificationTimers();
+    };
   }, []);
-
-  useEffect(() => {
-    const id = window.setInterval(() => void load(), 600_000);
-    return () => window.clearInterval(id);
-  }, [load]);
 
   /* Recompute polite line periodically */
 

@@ -1,26 +1,36 @@
-import { Fraunces_600SemiBold, Fraunces_700Bold, useFonts } from "@expo-google-fonts/fraunces";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
-import { View } from "react-native";
+import { Platform, View } from "react-native";
+import { enableLayoutAnimations } from "react-native-reanimated";
+import { GestureHandlerRootView } from "react-native-gesture-handler";
+import { useFonts } from "expo-font";
 
-import { OfflineRibbon } from "../src/components/OfflineRibbon";
-import { AppBackHeaderButton } from "../src/components/stack/AppBackHeaderButton";
-import { ComposeBackHeaderButton } from "../src/components/stack/ComposeBackHeaderButton";
+import { MihrabLaunchGate } from "../src/components/MihrabLaunchGate";
+import { ToastHost } from "../src/components/ToastHost";
+import { OfflineNotice } from "../src/components/OfflineNotice";
 import { MobileMonitoringBootstrap } from "../src/components/MobileMonitoringBootstrap";
 import { PrayerEngineEffects } from "../src/components/PrayerEngineEffects";
 import { ProductLifecycleAnalytics } from "../src/components/ProductLifecycleAnalytics";
 import { WidgetSnapshotEffects } from "../src/components/WidgetSnapshotEffects";
+import { SessionBootstrap } from "../src/components/SessionBootstrap";
 import { NetworkStatusProvider } from "../src/context/NetworkStatusContext";
 import { PremiumProvider } from "../src/context/PremiumContext";
 import { QuranPlaybackProvider } from "../src/context/QuranPlaybackContext";
 import { queryClient } from "../src/lib/queryClient";
 import { useNotificationPresentationHandler } from "../src/lib/notifications/handler";
-import { emerald, stone } from "../src/theme";
+import {
+  MobileAppearanceProvider,
+  useMobileAppearance,
+} from "../src/hooks/useMobileAppearance";
+import { ReadingSizeProvider, useReadingSize } from "../src/hooks/useReadingSize";
+import { ThemeProvider } from "../src/theme/ThemeProvider";
 
-const headerSurface = stone;
+if (Platform.OS === "web") {
+  enableLayoutAnimations(false);
+}
 
 function NotificationBootstrap() {
   useNotificationPresentationHandler();
@@ -29,10 +39,16 @@ function NotificationBootstrap() {
 
 void SplashScreen.preventAutoHideAsync();
 
-export default function RootLayout() {
+function RootLayoutInner() {
+  const appearance = useMobileAppearance();
+  const { readingSize } = useReadingSize();
   const [fontsLoaded, fontError] = useFonts({
-    Fraunces_600SemiBold,
-    Fraunces_700Bold,
+    AmiriQuran: require("../assets/fonts/AmiriQuran-Regular.ttf"),
+    "NewsreaderDisplay-Regular": require("../assets/fonts/NewsreaderDisplay-Regular.ttf"),
+    "NewsreaderDisplay-Medium": require("../assets/fonts/NewsreaderDisplay-Medium.ttf"),
+    "NewsreaderText-Regular": require("../assets/fonts/NewsreaderText-Regular.ttf"),
+    "NewsreaderText-Medium": require("../assets/fonts/NewsreaderText-Medium.ttf"),
+    "NewsreaderText-Italic": require("../assets/fonts/NewsreaderText-Italic.ttf"),
   });
 
   useEffect(() => {
@@ -41,9 +57,9 @@ export default function RootLayout() {
     }
   }, [fontsLoaded, fontError]);
 
-  if (!fontsLoaded && !fontError) return null;
-
   return (
+    <GestureHandlerRootView style={{ flex: 1 }}>
+    <ThemeProvider appearance={appearance} readingSize={readingSize}>
     <QueryClientProvider client={queryClient}>
       <PremiumProvider>
         <ProductLifecycleAnalytics />
@@ -52,11 +68,12 @@ export default function RootLayout() {
         <MobileMonitoringBootstrap />
         <PrayerEngineEffects />
         <WidgetSnapshotEffects />
-        <StatusBar style="dark" />
-        <View style={{ flex: 1 }}>
-          <OfflineRibbon />
+        <SessionBootstrap />
+        <StatusBar style={appearance === "dark" ? "light" : "dark"} />
           <View style={{ flex: 1 }}>
+            <OfflineNotice />
             <QuranPlaybackProvider>
+              <MihrabLaunchGate>
               <Stack screenOptions={{ headerShown: false }}>
                 <Stack.Screen name="internal" options={{ headerShown: false }} />
                 <Stack.Screen name="onboarding" />
@@ -65,6 +82,7 @@ export default function RootLayout() {
                   name="settings"
                   options={{
                     headerShown: false,
+                    presentation: "modal",
                   }}
                 />
                 <Stack.Screen
@@ -76,95 +94,33 @@ export default function RootLayout() {
                     contentStyle: { backgroundColor: "transparent" },
                   }}
                 />
-                <Stack.Screen
-                  name="login"
-                  options={{
-                    headerShown: true,
-                    title: "Sign in",
-                    headerStyle: { backgroundColor: headerSurface },
-                    headerTintColor: emerald,
-                    headerLeft: () => <AppBackHeaderButton fallback="/(tabs)" />,
-                  }}
-                />
-                <Stack.Screen
-                  name="compose/[mode]"
-                  options={{
-                    headerShown: true,
-                    title: "Compose",
-                    headerStyle: { backgroundColor: headerSurface },
-                    headerTintColor: emerald,
-                    headerLeft: () => <ComposeBackHeaderButton fallback="/new-sheet" />,
-                  }}
-                />
-                <Stack.Screen
-                  name="recording/session"
-                  options={{
-                    headerShown: true,
-                    title: "Khutbah",
-                    headerStyle: { backgroundColor: headerSurface },
-                    headerTintColor: emerald,
-                    headerLeft: () => (
-                      <AppBackHeaderButton fallback="/new-sheet" accessibilityLabel="Leave recording" />
-                    ),
-                  }}
-                />
-                <Stack.Screen
-                  name="recordings/index"
-                  options={{
-                    headerShown: true,
-                    title: "Recordings",
-                    headerStyle: { backgroundColor: headerSurface },
-                    headerTintColor: emerald,
-                    headerLeft: () => <AppBackHeaderButton fallback="/(tabs)/reflect" />,
-                  }}
-                />
-                <Stack.Screen
-                  name="recordings/[id]"
-                  options={{
-                    headerShown: true,
-                    title: "Recording",
-                    headerStyle: { backgroundColor: headerSurface },
-                    headerTintColor: emerald,
-                    headerLeft: () => <AppBackHeaderButton fallback="/recordings" />,
-                  }}
-                />
-                <Stack.Screen
-                  name="notes/[id]"
-                  options={{
-                    headerShown: true,
-                    title: "Reflection",
-                    headerStyle: { backgroundColor: headerSurface },
-                    headerTintColor: emerald,
-                    headerLeft: () => <AppBackHeaderButton fallback="/(tabs)/reflect" />,
-                  }}
-                />
                 <Stack.Screen name="quran" options={{ headerShown: false }} />
                 <Stack.Screen
-                  name="salah-planner"
+                  name="plus"
                   options={{
-                    headerShown: true,
-                    title: "Salah Planner",
-                    headerStyle: { backgroundColor: headerSurface },
-                    headerTintColor: emerald,
-                    headerLeft: () => <AppBackHeaderButton fallback="/(tabs)" />,
-                  }}
-                />
-                <Stack.Screen
-                  name="qibla"
-                  options={{
-                    headerShown: true,
-                    title: "Qibla compass",
-                    headerStyle: { backgroundColor: headerSurface },
-                    headerTintColor: emerald,
-                    headerLeft: () => <AppBackHeaderButton fallback="/(tabs)/prayer" />,
+                    headerShown: false,
+                    presentation: "fullScreenModal",
                   }}
                 />
               </Stack>
+              <ToastHost />
+              </MihrabLaunchGate>
             </QuranPlaybackProvider>
           </View>
-        </View>
       </NetworkStatusProvider>
       </PremiumProvider>
     </QueryClientProvider>
+    </ThemeProvider>
+    </GestureHandlerRootView>
+  );
+}
+
+export default function RootLayout() {
+  return (
+    <MobileAppearanceProvider>
+      <ReadingSizeProvider>
+        <RootLayoutInner />
+      </ReadingSizeProvider>
+    </MobileAppearanceProvider>
   );
 }

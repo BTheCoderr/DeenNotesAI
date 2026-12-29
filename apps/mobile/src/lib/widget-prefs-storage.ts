@@ -1,3 +1,4 @@
+import { notifyWidgetChange } from "./widget-change";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
 import {
@@ -32,4 +33,5 @@ export async function writeWidgetPreferences(next: Partial<WidgetPreferencesV1>)
     schemaVersion: 1,
   };
   await AsyncStorage.setItem(KEY, JSON.stringify(merged));
+  notifyWidgetChange();
 }

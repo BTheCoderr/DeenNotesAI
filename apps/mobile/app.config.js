@@ -1,3 +1,4 @@
+/* global __dirname */
 const fs = require("node:fs");
 const path = require("node:path");
 
@@ -13,7 +14,7 @@ const LEGAL_TERMS_URL = "https://deennotesai.netlify.app/terms";
 const LEGAL_PRIVACY_URL = "https://deennotesai.netlify.app/privacy";
 
 const APP_STORE_REVIEW_NOTE_BACKGROUND_AUDIO =
-  "DeenNotes AI uses background audio for Quran recitation playback so users can continue listening while the device is locked or while using other apps.";
+  "DeenNotes AI uses background audio for Quran recitation playback so users can continue listening while the device is locked or while using other apps. Users can also opt into continuing a manually started khutbah recording while the screen is locked or another app is open.";
 
 const mobileDir = __dirname;
 const repoRoot = path.resolve(mobileDir, "..", "..");
@@ -80,11 +81,11 @@ function assertProductionBuildHasStoreClientEnv() {
   const rcKey = process.env.EXPO_PUBLIC_REVENUECAT_IOS_API_KEY?.trim();
 
   const missing = [];
-  if (!supabaseUrl) missing.push("EXPO_PUBLIC_SUPABASE_URL");
+  if (!supabaseUrl || !/^https:\/\/[^/\s]+\/?$/i.test(supabaseUrl)) missing.push("EXPO_PUBLIC_SUPABASE_URL");
   if (!supabaseAnon) {
     missing.push("EXPO_PUBLIC_SUPABASE_ANON_KEY or EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY");
   }
-  if (!rcKey) missing.push("EXPO_PUBLIC_REVENUECAT_IOS_API_KEY (RevenueCat Apple public SDK key, appl_…)");
+  if (!rcKey || !/^appl_[A-Za-z0-9_-]+$/.test(rcKey)) missing.push("EXPO_PUBLIC_REVENUECAT_IOS_API_KEY (RevenueCat Apple public SDK key, appl_…)");
 
   if (missing.length === 0) return;
 

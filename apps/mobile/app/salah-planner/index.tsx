@@ -1,407 +1,235 @@
-import { Ionicons } from "@expo/vector-icons";
-import { useFocusEffect } from "expo-router";
-import { useCallback, useState } from "react";
-import {
-  KeyboardAvoidingView,
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from "react-native";
-import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
+import { useFocusEffect, useNavigation, useRouter } from "expo-router";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { KeyboardAvoidingView, Platform, ScrollView, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { usePrayerToday } from "../../src/api/hooks/usePrayerToday";
 import type { PrayerName } from "../../src/api/types";
+import { setRestPaused, useRestMode } from "../../src/components/RestMode";
 import { ScreenErrorBoundary } from "../../src/components/ScreenErrorBoundary";
-import { CalmPulseBlock } from "../../src/components/skeleton/CalmSkeleton";
 import {
   REFLECTION_PROMPT,
   REFLECTION_PROMPT_LEARNING,
-  REFLECTION_SLOT,
   SALAH_SLOT_ORDER,
   SLOT_DISPLAY,
   type SalahPlannerDay,
+  type SalahPlannerTask,
   type SalahSlotId,
 } from "../../src/contracts/salah-planner";
-import { readLearningMode } from "../../src/lib/learning-mode-storage";
+import { Button } from "../../src/design-system/Button";
+import { HeaderBar } from "../../src/design-system/Chrome";
+import { NoteInput } from "../../src/design-system/Fields";
+import { PlannerAdd, PlannerSection, PlannerTask } from "../../src/design-system/Prayer";
+import { Row, Section } from "../../src/design-system/Row";
+import { Sheet } from "../../src/design-system/Sheet";
+import { ErrorNote, Skeleton } from "../../src/design-system/Status";
+import { Text } from "../../src/design-system/Text";
+import { useAutosave } from "../../src/hooks/useAutosave";
+import { readLearningMode, writeLearningMode } from "../../src/lib/learning-mode-storage";
+import { readMobilePrayerLocationPrefs } from "../../src/lib/mobile-prayer-prefs";
+import { safeBack } from "../../src/lib/navigation/safe-back";
+import { formatPrayerClockLabel } from "../../src/lib/prayer/prayer-display";
 import {
   addSalahPlannerTask,
+  placeSalahPlannerTask,
   readSalahPlannerDay,
   removeSalahPlannerTask,
   toggleSalahPlannerTask,
   updateSalahPlannerReflection,
 } from "../../src/lib/salah-planner-storage";
-import {
-  border,
-  bronze,
-  cardBg,
-  emerald,
-  fontSerifHeading,
-  fontSizes,
-  ink,
-  muted,
-  radii,
-  spacing,
-  stone,
-} from "../../src/theme";
+import { showToast } from "../../src/lib/toast";
+import { markTodayRhythm } from "../../src/lib/today-rhythm-storage";
+import { haptic } from "../../src/theme/haptics";
+import { useTheme } from "../../src/theme/ThemeProvider";
 
-const SLOT_TO_TIMING: Record<SalahSlotId, PrayerName> = {
-  fajr: "Fajr",
-  dhuhr: "Dhuhr",
-  asr: "Asr",
-  maghrib: "Maghrib",
-  isha: "Isha",
-};
+type Picked = { slot: SalahSlotId; task: SalahPlannerTask; index: number };
 
 export default function SalahPlannerScreen() {
   return (
     <ScreenErrorBoundary scope="salah-planner">
-      <SalahPlannerInner />
+      <Planner />
     </ScreenErrorBoundary>
   );
 }
 
-function SalahPlannerInner() {
+function Planner() {
+  const router = useRouter();
+  const navigation = useNavigation();
   const insets = useSafeAreaInsets();
-  const { data: prayerData, isLoading: prayerLoading } = usePrayerToday();
+  const { c, gutter } = useTheme();
+  const rest = useRestMode();
+  const { data } = usePrayerToday();
+  const prayer = data?.ok ? data : null;
   const [day, setDay] = useState<SalahPlannerDay | null>(null);
-  const [learningMode, setLearningMode] = useState(false);
-  const [drafts, setDrafts] = useState<Record<SalahSlotId, string>>({
-    fajr: "",
-    dhuhr: "",
-    asr: "",
-    maghrib: "",
-    isha: "",
-  });
+  const [learning, setLearning] = useState(false);
+  const [hour12, setHour12] = useState<boolean | undefined>();
+  const [picked, setPicked] = useState<Picked | null>(null);
+  const [shown, setShown] = useState<Picked | null>(null);
+  const [failed, setFailed] = useState(false);
+  const queue = useRef(Promise.resolve());
 
-  const reload = useCallback(async () => {
-    const [planner, lm] = await Promise.all([readSalahPlannerDay(), readLearningMode()]);
-    setDay(planner);
-    setLearningMode(lm.enabled);
-  }, []);
+  if (picked && picked !== shown) setShown(picked);
 
   useFocusEffect(
     useCallback(() => {
-      void reload();
-    }, [reload]),
+      let active = true;
+      void Promise.all([readSalahPlannerDay(), readLearningMode(), readMobilePrayerLocationPrefs()]).then(([plan, mode, prefs]) => {
+        if (!active) return;
+        setDay(plan);
+        setLearning(mode.enabled);
+        setHour12(prefs?.timeFormat === "12" ? true : prefs?.timeFormat === "24" ? false : undefined);
+      });
+      return () => {
+        active = false;
+      };
+    }, []),
   );
 
-  const prayerPayload =
-    prayerData && "ok" in prayerData && prayerData.ok ? prayerData : null;
-  const timings = prayerPayload?.timings ?? null;
-  const nextPrayer = prayerPayload?.schedule.nextPrayer ?? null;
-  const currentPrayer = prayerPayload?.schedule.currentPrayer ?? null;
+  useEffect(() => {
+    if (rest.ready && !rest.paused) void markTodayRhythm("salah").catch(() => {});
+  }, [rest.paused, rest.ready]);
 
-  async function onAddTask(slot: SalahSlotId) {
-    const text = drafts[slot];
-    if (!text.trim()) return;
-    const next = await addSalahPlannerTask(slot, text);
-    setDay(next);
-    setDrafts((d) => ({ ...d, [slot]: "" }));
+  /** One change at a time, so two quick taps never overwrite each other. */
+  const run = useCallback((change: () => Promise<SalahPlannerDay>) => {
+    queue.current = queue.current
+      .then(change)
+      .then((next) => {
+        setFailed(false);
+        setDay((prev) => ({ ...next, reflection: prev?.reflection ?? next.reflection }));
+      })
+      .catch(() => setFailed(true));
+  }, []);
+
+  const reflection = useAutosave(
+    useCallback(async (text: string) => {
+      const saving = queue.current.then(() => updateSalahPlannerReflection(text));
+      queue.current = saving.then(
+        () => undefined,
+        () => undefined,
+      );
+      await saving;
+    }, []),
+  );
+
+  function remove({ slot, task, index }: Picked) {
+    setPicked(null);
+    run(() => removeSalahPlannerTask(slot, task.id));
+    showToast("Removed", () => run(() => placeSalahPlannerTask(slot, task, index)));
   }
 
-  async function onToggle(slot: SalahSlotId, taskId: string) {
-    const next = await toggleSalahPlannerTask(slot, taskId);
-    setDay(next);
-  }
-
-  async function onRemove(slot: SalahSlotId, taskId: string) {
-    const next = await removeSalahPlannerTask(slot, taskId);
-    setDay(next);
-  }
-
-  function onReflectionDraft(text: string) {
-    setDay((d) => (d ? { ...d, reflection: text } : d));
-  }
-
-  async function persistReflection() {
-    if (!day) return;
-    await updateSalahPlannerReflection(day.reflection);
-  }
-
-  const reflectionPrompt = learningMode ? REFLECTION_PROMPT_LEARNING : REFLECTION_PROMPT;
+  const tasks = day ? SALAH_SLOT_ORDER.flatMap((slot) => day.slots[slot]) : [];
+  const left = tasks.filter((task) => !task.done).length;
+  const title = !tasks.length ? "Plan around prayer" : left ? "Your day, by prayer" : "All settled";
+  const sub = !tasks.length
+    ? "Tie one small thing to a prayer, so it has a place to happen."
+    : left
+      ? "Move what does not fit. Nothing is counted against you."
+      : "Nothing left on today’s plan.";
 
   return (
-    <SafeAreaView style={styles.safe} edges={["bottom", "left", "right"]}>
-      <KeyboardAvoidingView
-        style={styles.flex}
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
-        keyboardVerticalOffset={88}
-      >
-        <ScrollView
-          contentContainerStyle={[
-            styles.scroll,
-            { paddingBottom: Math.max(insets.bottom, 28) + spacing.xl },
-          ]}
-          keyboardShouldPersistTaps="handled"
-          showsVerticalScrollIndicator={false}
-        >
-          <Text style={styles.lead}>
-            {learningMode
-              ? "Shape your day around the five daily prayers — one small step at a time."
-              : "Organise today's intentions around the five daily prayers."}
-          </Text>
-
-          {prayerLoading ? (
-            <View style={styles.loadingBox} accessibilityRole="progressbar">
-              <CalmPulseBlock height={72} />
-              <Text style={styles.loadingHint}>Loading prayer windows…</Text>
+    <View style={{ flex: 1, backgroundColor: c.bg }}>
+      <HeaderBar title="Salah planner" onBack={() => safeBack(router, navigation, "/(tabs)/prayer")} />
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+        <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: gutter, paddingBottom: insets.bottom + 40 }}>
+          {!day || !rest.ready ? (
+            <View accessible accessibilityRole="progressbar" accessibilityLabel="Opening your plan" style={{ gap: 18, paddingTop: 8 }}>
+              <Skeleton height={36} width="75%" />
+              <Skeleton height={90} />
+              <Skeleton height={90} />
             </View>
-          ) : null}
-
-          {!prayerLoading && !prayerPayload ? (
-            <View style={styles.banner}>
-              <Text style={styles.bannerTxt}>
-                Prayer times are offline — you can still plan tasks. Times appear when connected.
+          ) : rest.paused ? (
+            <View style={{ alignItems: "center", paddingVertical: 40 }}>
+              <Text variant="title" center>
+                Paused for now
               </Text>
+              <Text variant="secondary" center style={{ marginTop: 10, marginBottom: 20 }}>
+                Your plan is kept exactly as it was.
+              </Text>
+              <Button kind="quiet" label="Turn off rest mode" disabled={rest.busy} onPress={() => setRestPaused(false)} style={{ alignSelf: "stretch" }} />
             </View>
-          ) : null}
-
-          {!day ? (
-            <Text style={styles.loadingHint}>Gathering today&apos;s plan…</Text>
           ) : (
-            SALAH_SLOT_ORDER.map((slot) => {
-              const timingName = SLOT_TO_TIMING[slot];
-              const timeLabel = timings?.[timingName] ?? "—";
-              const active =
-                timingName === nextPrayer || timingName === currentPrayer;
-              const tasks = day.slots[slot];
-              const showReflection = slot === REFLECTION_SLOT;
-
-              return (
-                <View
-                  key={slot}
-                  style={[styles.slotCard, active && styles.slotCardActive]}
-                >
-                  <View style={styles.slotHeader}>
-                    <Text style={styles.slotName}>{SLOT_DISPLAY[slot]}</Text>
-                    <Text style={styles.slotTime}>{timeLabel}</Text>
-                  </View>
-
-                  {tasks.map((task) => (
-                    <View key={task.id} style={styles.taskRow}>
-                      <Pressable
-                        onPress={() => void onToggle(slot, task.id)}
-                        style={styles.checkBtn}
-                        accessibilityRole="checkbox"
-                        accessibilityState={{ checked: task.done }}
-                        accessibilityLabel={task.text}
-                      >
-                        <Ionicons
-                          name={task.done ? "checkmark-circle" : "ellipse-outline"}
-                          size={24}
-                          color={task.done ? emerald : muted}
-                        />
-                      </Pressable>
-                      <Text
-                        style={[styles.taskText, task.done && styles.taskTextDone]}
-                        numberOfLines={3}
-                      >
-                        {task.text}
-                      </Text>
-                      <Pressable
-                        onPress={() => void onRemove(slot, task.id)}
-                        hitSlop={8}
-                        accessibilityRole="button"
-                        accessibilityLabel={`Remove ${task.text}`}
-                      >
-                        <Ionicons name="close" size={20} color={muted} />
-                      </Pressable>
-                    </View>
-                  ))}
-
-                  <View style={styles.addRow}>
-                    <TextInput
-                      style={styles.addInput}
-                      value={drafts[slot]}
-                      onChangeText={(v) => setDrafts((d) => ({ ...d, [slot]: v }))}
-                      placeholder={
-                        learningMode ? "A small step for this window…" : "Add a task…"
-                      }
-                      placeholderTextColor={muted}
-                      returnKeyType="done"
-                      onSubmitEditing={() => void onAddTask(slot)}
-                    />
-                    <Pressable
-                      style={styles.addBtn}
-                      onPress={() => void onAddTask(slot)}
-                      accessibilityRole="button"
-                      accessibilityLabel={`Add task for ${SLOT_DISPLAY[slot]}`}
-                    >
-                      <Ionicons name="add" size={22} color="#fff" />
-                    </Pressable>
-                  </View>
-
-                  {showReflection ? (
-                    <View style={styles.reflectionBlock}>
-                      <Text style={styles.reflectionKicker}>Reflection</Text>
-                      <Text style={styles.reflectionPrompt}>{reflectionPrompt}</Text>
-                      <TextInput
-                        style={styles.reflectionInput}
-                        value={day.reflection}
-                        onChangeText={onReflectionDraft}
-                        onBlur={() => void persistReflection()}
-                        placeholder={
-                          learningMode
-                            ? "A thought to return to…"
-                            : "Write what you want to return to…"
-                        }
-                        placeholderTextColor={muted}
-                        multiline
-                        textAlignVertical="top"
+            <>
+              <Text variant="title">{title}</Text>
+              <Text variant="secondary" style={{ marginTop: 8, marginBottom: 6 }}>
+                {sub}
+              </Text>
+              {failed ? <ErrorNote>That change did not save. Please try again.</ErrorNote> : null}
+              {SALAH_SLOT_ORDER.map((slot) => {
+                const name = SLOT_DISPLAY[slot] as PrayerName;
+                return (
+                  <PlannerSection
+                    key={slot}
+                    prayer={name}
+                    time={prayer ? formatPrayerClockLabel(prayer.timings[name], prayer.timingsIso?.[name], prayer.timezone, hour12) : undefined}
+                  >
+                    {day.slots[slot].map((task, index) => (
+                      <PlannerTask
+                        key={task.id}
+                        text={task.text}
+                        done={task.done}
+                        onToggle={() => {
+                          haptic(task.done ? "selection" : "success");
+                          run(() => toggleSalahPlannerTask(slot, task.id));
+                        }}
+                        onMore={() => setPicked({ slot, task, index })}
                       />
-                    </View>
-                  ) : null}
-                </View>
-              );
-            })
+                    ))}
+                    <PlannerAdd prayer={name} onAdd={(text) => run(() => addSalahPlannerTask(slot, text))} />
+                  </PlannerSection>
+                );
+              })}
+              <Section title={learning ? REFLECTION_PROMPT_LEARNING : REFLECTION_PROMPT}>
+                <NoteInput
+                  label={learning ? REFLECTION_PROMPT_LEARNING : REFLECTION_PROMPT}
+                  placeholder="A line for yourself"
+                  value={day.reflection}
+                  minHeight={96}
+                  scrollEnabled={false}
+                  onChangeText={(text) => {
+                    setDay((prev) => (prev ? { ...prev, reflection: text } : prev));
+                    reflection.change(text);
+                  }}
+                  onBlur={() => void reflection.flush()}
+                />
+                <Row
+                  first
+                  kind="switch"
+                  title="Learning mode"
+                  sub="Gentler wording if salah is new to you"
+                  value={learning}
+                  onPress={() => {
+                    setLearning(!learning);
+                    void writeLearningMode({ enabled: !learning });
+                  }}
+                />
+              </Section>
+            </>
           )}
-
-          <View style={styles.footerNote}>
-            <Text style={styles.footerTitle}>First step toward a salah-centered day</Text>
-            <Text style={styles.footerBody}>
-              This planner stays on your device for now. Future modules — habits, sleep, fitness —
-              can anchor here without changing how you pray.
-            </Text>
-          </View>
         </ScrollView>
       </KeyboardAvoidingView>
-    </SafeAreaView>
+      <Sheet open={picked !== null} title="Move it after" onClose={() => setPicked(null)}>
+        {shown ? (
+          <>
+            <Text variant="secondary" style={{ marginBottom: 6 }}>
+              {shown.task.text}
+            </Text>
+            {SALAH_SLOT_ORDER.map((slot, index) => (
+              <Row
+                key={slot}
+                first={index === 0}
+                kind="choice"
+                title={SLOT_DISPLAY[slot]}
+                selected={slot === shown.slot}
+                onPress={() => {
+                  if (slot !== shown.slot) run(() => placeSalahPlannerTask(slot, shown.task));
+                  setPicked(null);
+                }}
+              />
+            ))}
+            <Button kind="destructive" icon="bin" label="Remove" onPress={() => remove(shown)} style={{ marginTop: 12 }} />
+          </>
+        ) : null}
+      </Sheet>
+    </View>
   );
 }
-
-const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: stone },
-  flex: { flex: 1 },
-  scroll: { paddingHorizontal: spacing.xl, gap: spacing.md, paddingTop: spacing.sm },
-  lead: {
-    fontSize: fontSizes.sm,
-    color: muted,
-    lineHeight: 22,
-    marginBottom: spacing.xs,
-  },
-  loadingBox: { gap: spacing.sm, paddingVertical: spacing.md },
-  loadingHint: { fontSize: fontSizes.sm, color: muted, textAlign: "center" },
-  banner: {
-    backgroundColor: "rgba(184,134,11,0.1)",
-    borderRadius: radii.md,
-    borderWidth: 1,
-    borderColor: "rgba(184,134,11,0.3)",
-    padding: spacing.md,
-  },
-  bannerTxt: { fontSize: fontSizes.sm, color: ink, lineHeight: 20 },
-  slotCard: {
-    backgroundColor: cardBg,
-    borderRadius: radii.lg,
-    borderWidth: 1,
-    borderColor: border,
-    padding: spacing.md,
-    gap: spacing.sm,
-  },
-  slotCardActive: {
-    borderColor: emerald,
-    backgroundColor: "rgba(18,122,99,0.04)",
-  },
-  slotHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginBottom: spacing.xs,
-  },
-  slotName: {
-    fontFamily: fontSerifHeading,
-    fontSize: fontSizes.lg,
-    color: ink,
-    fontWeight: "600",
-  },
-  slotTime: {
-    fontSize: fontSizes.md,
-    color: bronze,
-    fontVariant: ["tabular-nums"],
-    fontWeight: "700",
-  },
-  taskRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.sm,
-    paddingVertical: 4,
-  },
-  checkBtn: { padding: 2 },
-  taskText: { flex: 1, fontSize: fontSizes.md, color: ink, lineHeight: 22 },
-  taskTextDone: { color: muted, textDecorationLine: "line-through" },
-  addRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.sm,
-    marginTop: spacing.xs,
-  },
-  addInput: {
-    flex: 1,
-    borderWidth: 1,
-    borderColor: border,
-    borderRadius: radii.md,
-    paddingHorizontal: spacing.md,
-    paddingVertical: Platform.OS === "ios" ? 12 : 10,
-    fontSize: fontSizes.md,
-    color: ink,
-    backgroundColor: stone,
-    minHeight: 44,
-  },
-  addBtn: {
-    width: 44,
-    height: 44,
-    borderRadius: radii.md,
-    backgroundColor: emerald,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  reflectionBlock: {
-    marginTop: spacing.sm,
-    paddingTop: spacing.md,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: border,
-    gap: spacing.sm,
-  },
-  reflectionKicker: {
-    fontSize: fontSizes.xs,
-    fontWeight: "800",
-    color: bronze,
-    textTransform: "uppercase",
-    letterSpacing: 1,
-  },
-  reflectionPrompt: {
-    fontSize: fontSizes.md,
-    color: ink,
-    lineHeight: 24,
-    fontStyle: "italic",
-  },
-  reflectionInput: {
-    borderWidth: 1,
-    borderColor: border,
-    borderRadius: radii.md,
-    padding: spacing.md,
-    fontSize: fontSizes.md,
-    color: ink,
-    backgroundColor: stone,
-    minHeight: 88,
-    lineHeight: 22,
-  },
-  footerNote: {
-    marginTop: spacing.md,
-    padding: spacing.lg,
-    borderRadius: radii.lg,
-    borderWidth: 1,
-    borderColor: border,
-    backgroundColor: "rgba(18,122,99,0.05)",
-    gap: spacing.xs,
-  },
-  footerTitle: {
-    fontFamily: fontSerifHeading,
-    fontSize: fontSizes.md,
-    color: ink,
-  },
-  footerBody: { fontSize: fontSizes.sm, color: muted, lineHeight: 20 },
-});

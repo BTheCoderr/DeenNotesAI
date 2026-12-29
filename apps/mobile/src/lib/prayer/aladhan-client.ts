@@ -6,7 +6,15 @@ import type {
   PrayerTodayPayload,
 } from "../../api/types";
 
+import { resolvePrayerTimeZone } from "./city-timezone";
+import { formatHijriLabel } from "./hijri-label";
+import { parseAladhanGregorianDate, parseIsoDate, toIsoDate, weekdayForYmd } from "./calendar-month";
 import { formatCityCountryLabel } from "./location-label";
+import { friendlyPrayerLocationLabel } from "./friendly-location";
+import {
+  gregorianDateSegmentDdMmYyyy,
+  tomorrowGregorianSegmentDdMmYyyy,
+} from "./prayer-location-date";
 import { coerceCalculationMethod, CALCULATION_METHOD_OPTIONS } from "./prayer-methods";
 import { computePrayerSchedule } from "./timing-compute";
 
@@ -87,17 +95,29 @@ export function splitTimingsIso(raw: Record<string, string>): {
   return { timings: base, timingsIso: iso };
 }
 
-function padGregorianUtc(d: Date) {
-  const day = String(d.getUTCDate()).padStart(2, "0");
-  const mo = String(d.getUTCMonth() + 1).padStart(2, "0");
-  const yr = String(d.getUTCFullYear());
-  return `${day}-${mo}-${yr}`;
-}
-
-function tomorrowDdMmYyyyUtc(): string {
-  const d = new Date();
-  d.setUTCDate(d.getUTCDate() + 1);
-  return padGregorianUtc(d);
+function prayerCalendarSegments(opts: {
+  timeZone?: string;
+  city?: string;
+  country?: string;
+  latitude?: number;
+  longitude?: number;
+  preferDevice?: boolean;
+  at?: Date;
+}) {
+  const tz = resolvePrayerTimeZone({
+    storedTimeZone: opts.timeZone,
+    city: opts.city,
+    country: opts.country,
+    latitude: opts.latitude,
+    longitude: opts.longitude,
+    preferDevice: opts.preferDevice,
+  });
+  const at = opts.at ?? new Date();
+  return {
+    tz,
+    today: gregorianDateSegmentDdMmYyyy(tz, at),
+    tomorrow: tomorrowGregorianSegmentDdMmYyyy(tz, at),
+  };
 }
 
 function hijriPieces(day: AladhanDay) {
@@ -121,7 +141,7 @@ function hijriPieces(day: AladhanDay) {
         : undefined;
   const yr = typeof h.year === "string" ? h.year : "";
   return {
-    hijriLabel: [h.date, moName, yr].filter(Boolean).join(" "),
+    hijriLabel: formatHijriLabel(h.date, moName, yr),
     hijriMonthName: moName || undefined,
     hijriDay: h.date.split("-")[0],
     hijriMonthNum: Number.isFinite(moNum) ? moNum : undefined,
@@ -167,8 +187,12 @@ function singleDay(day: unknown): AladhanDay | null {
 export function mapDayToDto(day: AladhanDay): PrayerCalendarDayDto {
   const { timings, timingsIso } = splitTimingsIso(day.timings);
   const hj = hijriPieces(day);
+  const gregorian = parseAladhanGregorianDate(day.date?.gregorian?.date);
   return {
     gregorianReadable: day.date?.readable ?? "—",
+    gregorianIso: gregorian ? toIsoDate(gregorian.year, gregorian.month, gregorian.day) : undefined,
+    gregorianDay: gregorian?.day,
+    weekday: gregorian ? weekdayForYmd(gregorian.year, gregorian.month, gregorian.day) : undefined,
     hijriLabel: hj.hijriLabel,
     hijriMonthNum: hj.hijriMonthNum,
     hijriDay: hj.hijriDay ? Number(hj.hijriDay) : undefined,
@@ -195,7 +219,12 @@ function buildTimingsPayload(
       : undefined;
   return {
     locationLabel,
-    gregorianDateReadable: day.date?.readable ?? padGregorianUtc(new Date()),
+    gregorianDateReadable:
+      day.date?.readable ??
+      gregorianDateSegmentDdMmYyyy(
+        safeTz(day) ?? resolvePrayerTimeZone({}),
+        new Date(),
+      ),
     hijriLabel: hj.hijriLabel,
     hijriMonthName: hj.hijriMonthName,
     hijriDay: hj.hijriDay,
@@ -214,12 +243,33 @@ function safeTz(day: AladhanDay): string | undefined {
   return t ? t : undefined;
 }
 
+async function fetchTimingsByCityDay(
+  segment: string,
+  q: URLSearchParams,
+): Promise<AladhanDay | null> {
+  const url = new URL(`https://api.aladhan.com/v1/timingsByCity/${segment}`);
+  url.search = q.toString();
+  const j = await fetchJson(url);
+  return singleDay(j?.data);
+}
+
+async function fetchTimingsByCoordsDay(
+  segment: string,
+  q: URLSearchParams,
+): Promise<AladhanDay | null> {
+  const url = new URL(`https://api.aladhan.com/v1/timings/${segment}`);
+  url.search = q.toString();
+  const j = await fetchJson(url);
+  return singleDay(j?.data);
+}
+
 export async function fetchTodayByCity(opts: {
   city: string;
   country: string;
   method: number;
   school: 0 | 1;
   adjustment?: number;
+  timeZone?: string;
 }): Promise<PrayerTodayPayload | null> {
   const q = aladhanQueryBase(opts.method, opts.school);
   q.set("city", opts.city.trim());
@@ -227,19 +277,32 @@ export async function fetchTodayByCity(opts: {
   if (opts.adjustment != null && opts.adjustment !== 0 && Number.isFinite(opts.adjustment)) {
     q.set("adjustment", String(Math.trunc(opts.adjustment)));
   }
-  const segment = padGregorianUtc(new Date());
-  const url = new URL(`https://api.aladhan.com/v1/timingsByCity/${segment}`);
-  url.search = q.toString();
-  const j = await fetchJson(url);
-  const day = singleDay(j?.data);
+  const cal = prayerCalendarSegments({
+    timeZone: opts.timeZone,
+    city: opts.city,
+    country: opts.country,
+  });
+  let segment = cal.today;
+  let day = await fetchTimingsByCityDay(segment, q);
   if (!day) return null;
+  const apiTz = safeTz(day);
+  if (apiTz && apiTz !== cal.tz) {
+    const seg2 = gregorianDateSegmentDdMmYyyy(apiTz);
+    if (seg2 !== segment) {
+      segment = seg2;
+      day = (await fetchTimingsByCityDay(segment, q)) ?? day;
+    }
+  }
 
   const loc = formatCityCountryLabel(opts.city, opts.country);
   const payload = buildTimingsPayload(day, loc, coerceCalculationMethod(opts.method), opts.school);
 
   let tomorrowFajrIso: string | null = null;
   const qTom = new URLSearchParams(q);
-  const urlTom = new URL(`https://api.aladhan.com/v1/timingsByCity/${tomorrowDdMmYyyyUtc()}`);
+  const tomorrowSeg = apiTz
+    ? tomorrowGregorianSegmentDdMmYyyy(apiTz)
+    : cal.tomorrow;
+  const urlTom = new URL(`https://api.aladhan.com/v1/timingsByCity/${tomorrowSeg}`);
   urlTom.search = qTom.toString();
   const jTom = await fetchJson(urlTom);
   const tomorrow = singleDay(jTom?.data);
@@ -274,9 +337,15 @@ export async function fetchTodayByCoords(opts: {
   method: number;
   school: 0 | 1;
   adjustment?: number;
+  timeZone?: string;
 }): Promise<PrayerTodayPayload | null> {
   const method = coerceCalculationMethod(opts.method);
-  const segment = padGregorianUtc(new Date());
+  const cal = prayerCalendarSegments({
+    timeZone: opts.timeZone,
+    latitude: opts.latitude,
+    longitude: opts.longitude,
+    preferDevice: true,
+  });
   const q = aladhanQueryBase(method, opts.school);
   q.set("latitude", String(opts.latitude));
   q.set("longitude", String(opts.longitude));
@@ -284,21 +353,29 @@ export async function fetchTodayByCoords(opts: {
     q.set("adjustment", String(Math.trunc(opts.adjustment)));
   }
 
-  const url = new URL(`https://api.aladhan.com/v1/timings/${segment}`);
-  url.search = q.toString();
-
-  const j = await fetchJson(url);
-  const day = singleDay(j?.data);
+  let segment = cal.today;
+  let day = await fetchTimingsByCoordsDay(segment, q);
   if (!day) return null;
+  const apiTz = safeTz(day);
+  if (apiTz && apiTz !== cal.tz) {
+    const seg2 = gregorianDateSegmentDdMmYyyy(apiTz);
+    if (seg2 !== segment) {
+      segment = seg2;
+      day = (await fetchTimingsByCoordsDay(segment, q)) ?? day;
+    }
+  }
 
   const payload = buildTimingsPayload(
     day,
-    "Approximate area (from your device)",
+    friendlyPrayerLocationLabel({ fallback: "Your selected location" }),
     method,
     opts.school,
   );
 
-  const urlTom = new URL(`https://api.aladhan.com/v1/timings/${tomorrowDdMmYyyyUtc()}`);
+  const tomorrowSeg = apiTz
+    ? tomorrowGregorianSegmentDdMmYyyy(apiTz)
+    : cal.tomorrow;
+  const urlTom = new URL(`https://api.aladhan.com/v1/timings/${tomorrowSeg}`);
   urlTom.search = q.toString();
   const jTom = await fetchJson(urlTom);
   const tomorrow = singleDay(jTom?.data);
@@ -385,7 +462,7 @@ export async function fetchGregorianCalendarByCoords(opts: {
   const first = singleDay(j.data[0]);
   return {
     ok: true,
-    locationLabel: "Approximate area (from coordinates)",
+    locationLabel: friendlyPrayerLocationLabel({ fallback: "Your selected location" }),
     year: opts.year,
     month: opts.month,
     timezone: first ? safeTz(first) : undefined,
@@ -453,7 +530,7 @@ export async function fetchHijriCalendarByCoords(opts: {
   if (!Array.isArray(j?.data)) return null;
   return {
     ok: true,
-    locationLabel: "Approximate area (from coordinates)",
+    locationLabel: friendlyPrayerLocationLabel({ fallback: "Your selected location" }),
     hijriYear: opts.hijriYear,
     hijriMonth: opts.hijriMonth,
     days: j!.data!.map((d) => mapDayToDto(d as AladhanDay)),
@@ -467,11 +544,43 @@ type RamadanWindowBase = {
   adjustment?: number;
 };
 
+type RamadanWindowOpts = RamadanWindowBase &
+  ({ city: string; country: string } | { latitude: number; longitude: number });
+
+async function fetchDayBefore(
+  day: PrayerCalendarDayDto | undefined,
+  opts: RamadanWindowOpts,
+): Promise<PrayerCalendarDayDto | null> {
+  const ymd = parseIsoDate(day?.gregorianIso ?? "");
+  if (!ymd) return null;
+  const segment = gregorianDateSegmentDdMmYyyy(
+    "UTC",
+    new Date(Date.UTC(ymd.year, ymd.month - 1, ymd.day - 1, 12)),
+  );
+  const q = aladhanQueryBase(opts.method, opts.school);
+  if (opts.adjustment != null && Number.isFinite(opts.adjustment)) {
+    q.set("adjustment", String(opts.adjustment));
+  }
+  let raw: AladhanDay | null;
+  if ("latitude" in opts) {
+    q.set("latitude", String(opts.latitude));
+    q.set("longitude", String(opts.longitude));
+    raw = await fetchTimingsByCoordsDay(segment, q);
+  } else {
+    q.set("city", opts.city.trim());
+    q.set("country", opts.country.trim());
+    raw = await fetchTimingsByCityDay(segment, q);
+  }
+  return raw ? mapDayToDto(raw) : null;
+}
+
 export async function fetchRamadanGregorianWindow(
-  opts: RamadanWindowBase & ({ city: string; country: string } | { latitude: number; longitude: number }),
+  opts: RamadanWindowOpts,
 ): Promise<{
   calendar: PrayerCalendarPayload | null;
   hijriRamadan: PrayerHijriCalendarPayload | null;
+  /** The day before the first fast. Ramadan begins at its Maghrib. */
+  eve: PrayerCalendarDayDto | null;
 }> {
   const adj = opts.adjustment;
   const hijriRamadan =
@@ -495,14 +604,12 @@ export async function fetchRamadanGregorianWindow(
           adjustment: adj,
         });
   if (!hijriRamadan?.days.length) {
-    return { calendar: null, hijriRamadan };
+    return { calendar: null, hijriRamadan, eve: null };
   }
-  const mid = hijriRamadan.days[Math.floor(hijriRamadan.days.length / 2)];
-  const gReadable = mid.gregorianReadable;
-  const g = new Date(gReadable);
-  const year = Number.isFinite(g.getTime()) ? g.getFullYear() : new Date().getFullYear();
-  const month =
-    Number.isFinite(g.getTime()) ? g.getMonth() + 1 : new Date().getMonth() + 1;
+  const mid = parseIsoDate(hijriRamadan.days[Math.floor(hijriRamadan.days.length / 2)].gregorianIso ?? "");
+  const eve = await fetchDayBefore(hijriRamadan.days.find((d) => d.hijriDay === 1), opts).catch(() => null);
+  if (!mid) return { calendar: null, hijriRamadan, eve };
+  const { year, month } = mid;
   const calendar =
     "latitude" in opts
       ? await fetchGregorianCalendarByCoords({
@@ -523,5 +630,5 @@ export async function fetchRamadanGregorianWindow(
           school: opts.school,
           adjustment: adj,
         });
-  return { calendar, hijriRamadan };
+  return { calendar, hijriRamadan, eve };
 }

@@ -102,7 +102,7 @@ export const NAVIGATION_AUDIT_ROWS: readonly AuditRowDef[] = [
     shouldHaveBackOrClose: true,
     escape: "header_back",
     fallbackOrNote: deep("/(tabs)/quran"),
-    href: "/quran/settings",
+    href: "/settings/quran",
   },
   {
     route: "quran/[surah]",

@@ -5,6 +5,9 @@
 export type PremiumFeatureFlags = {
   /** True when Plus is active, or IAP unavailable (dev / simulator). */
   hasPlusEntitlement: boolean;
+  /** Plus includes AI beyond the free tier, still subject to the shared daily cap — never “unlimited”. */
+  canUsePlusAiGenerations: boolean;
+  /** @deprecated Use {@link canUsePlusAiGenerations}. */
   canUseUnlimitedAI: boolean;
   canSaveRecordings: boolean;
   canUseAdvancedPrayerReminders: boolean;
@@ -26,6 +29,7 @@ export function derivePremiumFeatureFlags(input: {
 
   return {
     hasPlusEntitlement,
+    canUsePlusAiGenerations: hasPlusEntitlement,
     canUseUnlimitedAI: hasPlusEntitlement,
     canSaveRecordings: hasPlusEntitlement,
     canUseAdvancedPrayerReminders: hasPlusEntitlement,

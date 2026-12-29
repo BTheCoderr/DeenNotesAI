@@ -1,4 +1,6 @@
+import { readerSource, validReaderChapter, validDirectory } from "@shared/quran-reader-source";
 import { apiUrl } from "../lib/apiBase";
+import { normalizeChapterVerses } from "../lib/quran/normalize-verses";
 
 import {
   splitQuranApiJson,
@@ -24,17 +26,20 @@ export async function fetchChapters(): Promise<{
         : "Could not load surahs.";
     throw new Error(err);
   }
-  if (!Array.isArray(data.chapters)) {
+  if (!readerSource(meta) || !validDirectory(data.chapters)) {
     throw new Error("Unexpected chapters response");
   }
   return { chapters: data.chapters, meta };
 }
 
-export async function fetchChapterVerses(chapterId: number): Promise<ChapterVersesResponse> {
-  const url = apiUrl(`/api/quran/chapters/${chapterId}/verses`);
+export async function fetchChapterVerses(
+  chapterId: number,
+  translationId = 20,
+): Promise<ChapterVersesResponse> {
+  const url = apiUrl(`/api/quran/chapters/${chapterId}/verses?translations=${translationId}`);
   const res = await fetch(url);
   const raw: unknown = await res.json();
-  const { data } = splitQuranApiJson<ChapterVersesResponse>(raw);
+  const { data, meta } = splitQuranApiJson<ChapterVersesResponse>(raw);
   if (!res.ok) {
     const err =
       raw && typeof raw === "object" && "error" in raw
@@ -42,10 +47,10 @@ export async function fetchChapterVerses(chapterId: number): Promise<ChapterVers
         : "Could not load verses.";
     throw new Error(err);
   }
-  if (!Array.isArray(data.verses)) {
+  if (!readerSource(meta) || !validReaderChapter(chapterId, data.verses)) {
     throw new Error("Unexpected verses response");
   }
-  return data;
+  return normalizeChapterVerses(data);
 }
 
 export async function fetchVerseAudio(
@@ -59,7 +64,7 @@ export async function fetchVerseAudio(
   u.searchParams.set("reciter", reciterId);
   const res = await fetch(u.toString());
   const raw: unknown = await res.json();
-  const { data } = splitQuranApiJson<VerseAudioApiResponse>(raw);
+  const { data, meta } = splitQuranApiJson<VerseAudioApiResponse>(raw);
   if (!res.ok) {
     const err =
       raw && typeof raw === "object" && "error" in raw
@@ -68,6 +73,7 @@ export async function fetchVerseAudio(
     throw new Error(err);
   }
   if (
+    !readerSource(meta) || data.verseKey !== surah + ":" + ayah ||
     typeof data.audioUrl !== "string" ||
     !data.audioUrl.length ||
     typeof data.reciterId !== "string"
@@ -80,7 +86,7 @@ export async function fetchVerseAudio(
 export async function fetchRecitations(): Promise<RecitationResourceDto[]> {
   const res = await fetch(apiUrl("/api/quran/recitations"));
   const raw: unknown = await res.json();
-  const { data } = splitQuranApiJson<RecitationsListResponse>(raw);
+  const { data, meta } = splitQuranApiJson<RecitationsListResponse>(raw);
   if (!res.ok) {
     const err =
       raw && typeof raw === "object" && "error" in raw
@@ -88,8 +94,10 @@ export async function fetchRecitations(): Promise<RecitationResourceDto[]> {
         : "Could not load reciters.";
     throw new Error(err);
   }
-  if (!Array.isArray(data.recitations)) throw new Error("Unexpected recitations");
+  if (!readerSource(meta) || !Array.isArray(data.recitations)) throw new Error("Unexpected recitations");
   return data.recitations;
 }
 
 export const FALLBACK_MOBILE_RECITER_ID = "7";
+/** As Quran.com lists reciter 7, for when its list has not loaded yet. */
+export const FALLBACK_MOBILE_RECITER_NAME = "Mishari Rashid al-`Afasy";

@@ -1,53 +1,42 @@
-import { useNavigation } from "@react-navigation/native";
+import { canCraft, createSubmissionGuard } from "@shared/reflection-submit";
+import { useNavigation } from "expo-router/react-navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import {
-  ActivityIndicator,
-  KeyboardAvoidingView,
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { useEffect, useRef, useState } from "react";
+import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { postGenerateNote, type GenerateNoteBody } from "../../src/api/generateNote";
+import { GenerationError, postGenerateNote, type GenerateNoteBody } from "../../src/api/generateNote";
 import { deenNotesListQueryKey } from "../../src/api/hooks/useDeenNotes";
 import { KhutbahPlayer } from "../../src/components/KhutbahPlayer";
+import { AiConsentSheet } from "../../src/components/mihrab/AiConsentSheet";
 import { ScreenErrorBoundary } from "../../src/components/ScreenErrorBoundary";
 import type { KhutbahRecordingMeta } from "../../src/contracts/khutbah-recording";
 import { NOTE_MODE_CONTRACTS } from "../../src/contracts/note-modes";
 import type { NoteModeId } from "../../src/contracts/note-modes";
 import { DEENNOTES_SAFETY_DISCLAIMER } from "../../src/contracts/safety-copy";
 import { COPY_REFLECTION_SAVING_UNAVAILABLE } from "../../src/contracts/review-user-copy";
+import { Button } from "../../src/design-system/Button";
+import { HeaderBar } from "../../src/design-system/Chrome";
+import { NoteInput } from "../../src/design-system/Fields";
+import { ErrorNote, StateMessage } from "../../src/design-system/Status";
+import { Text } from "../../src/design-system/Text";
 import { logFirstReflectionSavedOnce } from "../../src/lib/analytics/first-reflection-once";
 import { useMobileSession } from "../../src/hooks/useMobileSession";
 import { usePremium } from "../../src/hooks/usePremium";
-import { composeKhutbahReflectionRawInput } from "../../src/lib/khutbah-compose";
 import {
   getKhutbahRecording,
   linkKhutbahRecordingToReflection,
 } from "../../src/lib/khutbah-recordings-storage";
 import { generateNotePayloadForMode } from "../../src/lib/note-mode-submit";
+import { grantAiReflectionConsent, hasAiReflectionConsent } from "../../src/lib/ai-consent";
+import { readComposeDraft, writeComposeDraft } from "../../src/lib/compose-draft-storage";
+import { safeBack } from "../../src/lib/navigation/safe-back";
+import { setActivityFlag } from "../../src/lib/purchases/activity-flags";
+import { ayahReference } from "../../src/lib/quran/surah-names";
 import { captureAppIssue } from "../../src/lib/sentry/mobile";
 import { supabase } from "../../src/lib/supabase";
-import {
-  border,
-  bronze,
-  cardBg,
-  emerald,
-  fontSerifHeading,
-  fontSizes,
-  ink,
-  muted,
-  radii,
-  spacing,
-  stone,
-} from "../../src/theme";
+import { useTheme } from "../../src/theme/ThemeProvider";
 
 const IDS = new Set(NOTE_MODE_CONTRACTS.map((m) => m.id));
 
@@ -62,7 +51,9 @@ function ComposeModeScreen() {
   const navigation = useNavigation();
   const qc = useQueryClient();
   const session = useMobileSession();
-  const { assertAiGenerationAllowed, recordSuccessfulAiGeneration } = usePremium();
+  const { openPaywall, purchasesAvailable } = usePremium();
+  const { c, gutter } = useTheme();
+  const insets = useSafeAreaInsets();
 
   const rawMode = Array.isArray(params.mode) ? params.mode[0] : params.mode;
   const recordingParamRaw = Array.isArray(params.recordingId)
@@ -82,69 +73,93 @@ function ComposeModeScreen() {
   const meta = id ? NOTE_MODE_CONTRACTS.find((m) => m.id === id) : undefined;
   const blocked = Boolean(meta?.comingSoon);
 
-  const [draft, setDraft] = useState("");
+  const [draft, setDraft] = useState(() => {
+    if (id !== "quran_reflection") return "";
+    const s = Number(seedSurahRaw);
+    const a = Number(seedAyahRaw);
+    if (!Number.isFinite(s) || s < 1 || !Number.isFinite(a) || a < 1) return "";
+    return `${ayahReference(Math.trunc(s), Math.trunc(a))}\n\n`;
+  });
+  const submitOnce = useRef(createSubmissionGuard()).current;
+  const [savedId, setSavedId] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  const [khLoading, setKhLoading] = useState(false);
-  const [khMeta, setKhMeta] = useState<KhutbahRecordingMeta | null>(null);
-  const quranDraftSeededRef = useRef(false);
+  const khNeeded = id === "record_khutbah" && Boolean(recordingIdResolved);
+  const khKey = `${id ?? ""}:${recordingIdResolved ?? ""}:${session.ready ? "1" : "0"}:${session.session?.user.id ?? ""}`;
+  const [khState, setKhState] = useState<{ key: string; meta: KhutbahRecordingMeta | null }>({ key: "", meta: null });
+  const khMeta = khNeeded && session.ready && khState.key === khKey ? khState.meta : null;
+  const khLoading = khNeeded && (!session.ready || khState.key !== khKey);
+  const [aiConsentOpen, setAiConsentOpen] = useState(false);
+  const pendingCraftRetry = useRef(false);
 
   useEffect(() => {
-    if (id !== "record_khutbah") {
-      setKhMeta(null);
-      setKhLoading(false);
-      return;
-    }
-    if (!recordingIdResolved) {
-      setKhMeta(null);
-      setKhLoading(false);
-      return;
-    }
-    setKhLoading(true);
+    if (!khNeeded || !recordingIdResolved || !session.ready) return;
     let cancelled = false;
-    void getKhutbahRecording(recordingIdResolved).then((m) => {
+    void getKhutbahRecording(recordingIdResolved, session.session?.user.id ?? null).then((m) => {
       if (cancelled) return;
-      setKhMeta(m);
-      setKhLoading(false);
-    });
+      setKhState({ key: khKey, meta: m });
+    }).catch(() => { if (!cancelled) setKhState({ key: khKey, meta: null }); });
     return () => {
       cancelled = true;
     };
-  }, [id, recordingIdResolved]);
+  }, [khNeeded, khKey, recordingIdResolved, session.ready, session.session?.user.id]);
 
   useEffect(() => {
-    if (id !== "quran_reflection" || quranDraftSeededRef.current) return;
-    const s = Number(seedSurahRaw);
-    const a = Number(seedAyahRaw);
-    if (!Number.isFinite(s) || s < 1 || !Number.isFinite(a) || a < 1) return;
-    setDraft(`Reflection — Surah ${Math.trunc(s)}, Ayah ${Math.trunc(a)}\n\n`);
-    quranDraftSeededRef.current = true;
-  }, [id, seedAyahRaw, seedSurahRaw]);
+    setActivityFlag("composing", true);
+    return () => setActivityFlag("composing", false);
+  }, []);
 
-  useLayoutEffect(() => {
-    navigation.setOptions({ title: meta?.label ?? "Compose" });
-  }, [navigation, meta?.label]);
+  useEffect(() => {
+    if (!id) return;
+    void readComposeDraft(session.session?.user.id ?? null, id).then((saved) => {
+      if (saved) setDraft((current) => current || saved);
+    });
+  }, [id, session.session?.user.id]);
 
-  async function onSubmit(retryAttempt: boolean) {
+  useEffect(() => {
+    if (!id) return;
+    const handle = setTimeout(() => {
+      void writeComposeDraft(session.session?.user.id ?? null, id, draft);
+    }, 400);
+    return () => clearTimeout(handle);
+  }, [draft, id, session.session?.user.id]);
+
+  function onSubmit(retryAttempt: boolean) {
+    return submitOnce(async () => {
+      if (!canSubmitDraft) return;
+      await submitReflection(retryAttempt);
+    });
+  }
+
+  async function requestCraft(retryAttempt: boolean) {
+    if (!(await hasAiReflectionConsent())) {
+      pendingCraftRetry.current = retryAttempt;
+      setAiConsentOpen(true);
+      return;
+    }
+    void onSubmit(retryAttempt);
+  }
+
+  async function submitReflection(retryAttempt: boolean) {
     if (!retryAttempt) setErr(null);
     if (!id || !meta || blocked) return;
 
     let body: GenerateNoteBody | null = null;
     if (id === "record_khutbah") {
       if (!recordingIdResolved || !khMeta) {
-        setErr("That recording could not be found on this device. Record again first.");
+        setErr("That recording is not on this phone.");
         return;
       }
       body = generateNotePayloadForMode(
         id,
-        composeKhutbahReflectionRawInput(draft, khMeta),
+        draft.trim(),
       );
     } else {
       body = generateNotePayloadForMode(id, draft.trim());
     }
 
     if (!body) {
-      setErr("This capture mode is not wired to drafting yet.");
+      setErr("This page is not available yet.");
       return;
     }
 
@@ -154,191 +169,148 @@ function ComposeModeScreen() {
       return;
     }
     if (!token) {
-      setErr("Sign in on this device so your reflection saves to your account.");
+      setErr("Sign in so the reflection can be saved to your account.");
       return;
     }
-    const allowed = await assertAiGenerationAllowed();
-    if (!allowed) return;
     setSubmitting(true);
+    let saved = false;
     try {
-      const { noteId } = await postGenerateNote(token, body);
+      const current = await supabase.auth.getSession();
+      if (current.error || current.data.session?.user.id !== session.session?.user.id) {
+        setErr("Your account changed. Reopen this screen before sending.");
+        return;
+      }
+      const { noteId, freeUsed } = await postGenerateNote(token, body);
+      saved = true;
+      setSavedId(noteId);
       if (id === "record_khutbah" && recordingIdResolved) {
         try {
-          await linkKhutbahRecordingToReflection(recordingIdResolved, noteId);
+          await linkKhutbahRecordingToReflection(recordingIdResolved, noteId, session.session?.user.id ?? null);
         } catch {
-          /* local metadata only; reflection still succeeded */
+          setErr("Your reflection was saved, but the recording link could not be saved.");
         }
       }
-      await qc.invalidateQueries({ queryKey: deenNotesListQueryKey });
-      await recordSuccessfulAiGeneration(id);
-      void logFirstReflectionSavedOnce();
-      router.replace(`/notes/${noteId}`);
+      await writeComposeDraft(session.session?.user.id ?? null, id ?? "note", "");
+      await Promise.allSettled([
+        qc.invalidateQueries({ queryKey: deenNotesListQueryKey }),
+        logFirstReflectionSavedOnce(),
+      ]);
+      router.replace(freeUsed ? `/notes/${noteId}?freeUsed=${freeUsed}` : `/notes/${noteId}`);
     } catch (e) {
+      if (saved) {
+        setErr("Your reflection was saved. Open Reflect to find it.");
+        return;
+      }
+      if (e instanceof GenerationError) {
+        setErr(e.message);
+        if (e.code === "AI_BUDGET" || e.code === "AI_BUSY" || e.code === "AI_UNAVAILABLE") {
+          setErr("AI is resting for now. Your words are still here, and you can keep them as a note.");
+          return;
+        }
+        if (e.code === "AI_QUOTA" && purchasesAvailable) openPaywall("compose_ai_quota");
+        return;
+      }
       captureAppIssue(
         "reflection_generate",
         e,
         id ? { noteType: id, hasRecording: Boolean(recordingIdResolved) } : undefined,
       );
-      setErr(
-        __DEV__ && e instanceof Error
-          ? e.message
-          : "We could not craft that reflection. Check connection and sign-in, then try again.",
-      );
+      setErr("That did not go through. Your words are still here. Check your connection and try again.");
     } finally {
       setSubmitting(false);
     }
   }
 
   const canSubmitDraft =
-    id === "record_khutbah" ? Boolean(khMeta) : Boolean(draft.trim());
+    canCraft(draft, id === "record_khutbah", Boolean(khMeta));
 
   if (!session.ready) {
-    return (
-      <SafeAreaView style={[styles.safe, styles.center]} edges={["bottom", "left", "right"]}>
-        <ActivityIndicator size="large" color={emerald} />
-      </SafeAreaView>
-    );
+    return <View style={{ flex: 1, backgroundColor: c.bg }} />;
+  }
+
+  const isKhutbah = id === "record_khutbah";
+  const writing = valid && !blocked && Boolean(supabase) && Boolean(session.accessToken) && !savedId && !submitting && (!isKhutbah || Boolean(khMeta));
+
+  /** The free way out of this page: same words, kept on the phone, nothing sent. */
+  async function keepAsNote() {
+    const owner = session.session?.user.id ?? null;
+    if (draft.trim() && !(await readComposeDraft(owner, "plain_note"))) await writeComposeDraft(owner, "plain_note", draft).catch(() => {});
+    router.push("/compose/plain_note");
   }
 
   return (
-    <SafeAreaView style={styles.safe} edges={["bottom", "left", "right"]}>
-      <KeyboardAvoidingView
-        style={{ flex: 1 }}
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
-        keyboardVerticalOffset={88}
-      >
+    <View style={{ flex: 1, backgroundColor: c.bg }}>
+      <HeaderBar title={isKhutbah ? "Khutbah notes" : "Shape with AI"} onBack={() => safeBack(router, navigation, "/(tabs)/reflect")} />
+      <AiConsentSheet
+        open={aiConsentOpen}
+        onDecline={() => setAiConsentOpen(false)}
+        onAccept={() => {
+          setAiConsentOpen(false);
+          void grantAiReflectionConsent().then(() => onSubmit(pendingCraftRetry.current));
+        }}
+      />
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
         <ScrollView
           keyboardShouldPersistTaps="handled"
-          contentContainerStyle={styles.scroll}
+          contentContainerStyle={{ flexGrow: 1, paddingHorizontal: gutter, paddingTop: 10, paddingBottom: 16, gap: 14 }}
           showsVerticalScrollIndicator={false}
         >
-          <Text style={styles.h1}>{meta?.label ?? "Reflection"}</Text>
-
-          {!valid ? (
-            <Text style={styles.body}>Unknown capture mode. Go back and pick again.</Text>
-          ) : blocked ? (
-            <>
-              <Text style={styles.body}>
-                This mode is marked coming soon in the shared note contract. Nothing is wrong on your
-                side — we&apos;ll open full capture with device-safe flows in a later drop.
-              </Text>
-              <Text style={styles.body}>
-                You can use Paste Notes, Quran Reflection, or Personal Reminder today from the new
-                reflection sheet.
-              </Text>
-            </>
+          {!valid || blocked ? (
+            <StateMessage title="This page is not available" body="You can still write a note. It stays on this phone." action="Write a note" onAction={() => router.replace("/compose/plain_note")} />
           ) : !supabase ? (
-            <>
-              <Text style={styles.body}>{COPY_REFLECTION_SAVING_UNAVAILABLE}</Text>
-              <Text style={styles.body}>
-                You can continue drafting reflections locally elsewhere in the app; saving to your account will work
-                when this feature is enabled again for your build.
-              </Text>
-            </>
+            <StateMessage title="AI is not available right now" body="Your words are still here. You can keep them as a note on this phone." action="Keep as a note" onAction={() => void keepAsNote()} />
           ) : !session.accessToken ? (
             <>
-              <Text style={styles.body}>
-                Sign in to craft and save reflections to your DeenNotes account — the same library as
-                the web app.
+              {draft.trim() ? <Text variant="note">{draft.trim()}</Text> : null}
+              <Text variant="secondary">
+                AI reflections are saved to an account, so this part needs one. It is free and includes five AI reflections. Your words stay here while you set it up. Notes never need an account.
               </Text>
-              <Pressable style={styles.primary} onPress={() => router.push("/login")}>
-                <Text style={styles.primaryTxt}>Sign in</Text>
-              </Pressable>
-              <Text style={styles.disclaimer}>{DEENNOTES_SAFETY_DISCLAIMER}</Text>
+              <Button label="Create a free account" onPress={() => router.push("/login?mode=create")} />
+              <Button kind="quiet" label="Sign in" onPress={() => router.push("/login")} />
+              <Button kind="text" label="Keep as a note instead" onPress={() => void keepAsNote()} />
             </>
-          ) : id === "record_khutbah" && !recordingIdResolved ? (
+          ) : isKhutbah && khLoading ? (
+            <ActivityIndicator color={c.fill} accessibilityLabel="Opening your recording" style={{ paddingVertical: 40 }} />
+          ) : isKhutbah && !khMeta ? (
+            <StateMessage title="That recording is not on this phone" body="Choose another from your recordings, then write what stayed with you." action="Open recordings" onAction={() => router.replace("/recordings")} />
+          ) : savedId && !submitting ? (
             <>
-              <Text style={styles.body}>
-                Record the khutbah or reminder here on your phone first — audio stays offline until you
-                choose to generate a reflection.
-              </Text>
-              <Pressable style={styles.primary} onPress={() => router.push("/recording/session")}>
-                <Text style={styles.primaryTxt}>Open recorder</Text>
-              </Pressable>
-              <Pressable style={styles.secondary} onPress={() => router.push("/recordings")}>
-                <Text style={styles.secondaryTxt}>Browse saved recordings</Text>
-              </Pressable>
-            </>
-          ) : id === "record_khutbah" && khLoading ? (
-            <View style={[styles.loadingWrap, { alignItems: "center" }]}>
-              <ActivityIndicator size="large" color={emerald} />
-              <Text style={styles.loadingTxt}>Opening your recording…</Text>
-            </View>
-          ) : id === "record_khutbah" && recordingIdResolved && !khMeta ? (
-            <>
-              <Text style={styles.body}>
-                That recording file is missing (it may have been deleted from this device). Capture again
-                or pick another recording from your library.
-              </Text>
-              <Pressable style={styles.primary} onPress={() => router.push("/recording/session")}>
-                <Text style={styles.primaryTxt}>Record again</Text>
-              </Pressable>
-              <Pressable style={styles.secondary} onPress={() => router.push("/recordings")}>
-                <Text style={styles.secondaryTxt}>Open recordings</Text>
-              </Pressable>
+              {err ? <Text variant="secondary">{err}</Text> : null}
+              <Button label="Open your reflection" onPress={() => router.replace(`/notes/${savedId}`)} />
             </>
           ) : submitting ? (
-            <View style={styles.loadingWrap}>
-              <ActivityIndicator size="large" color={emerald} />
-              <Text style={styles.loadingTxt}>Crafting your reflection…</Text>
-              <Text style={styles.noteSmall}>Keeping your notes private-first and aligned</Text>
-              <Text style={styles.disclaimer}>{DEENNOTES_SAFETY_DISCLAIMER}</Text>
+            <View accessibilityLiveRegion="polite" style={{ gap: 14, alignItems: "center", paddingVertical: 48 }}>
+              <ActivityIndicator color={c.fill} />
+              <Text variant="heading" center>Working on it</Text>
+              <Text variant="secondary" center>Your own words are kept.</Text>
             </View>
           ) : (
             <>
-              <Text style={styles.bodyMuted}>
-                {id === "record_khutbah"
-                  ? "Add what you remembered, or what struck your heart. You can replay the capture below — it never leaves this phone as raw audio unless you erase it locally."
-                  : "Type or paste freely. Edit before saving — drafts stay on-device until they are sent."}
-              </Text>
-              {id === "record_khutbah" && khMeta ? (
-                <>
-                  <Text style={styles.attachLabel}>Recorded during this khutbah</Text>
-                  <KhutbahPlayer
-                    uri={khMeta.fileUri}
-                    durationMillis={khMeta.durationMillis}
-                    caption="No transcription yet — playback is stored only on this device."
-                  />
-                </>
-              ) : null}
-              <TextInput
-                style={styles.area}
-                multiline
-                textAlignVertical="top"
-                placeholder={
-                  id === "record_khutbah"
-                    ? "Optional — themes, evidences you want revisiting…"
-                    : "Write what you captured or what struck your heart..."
-                }
-                placeholderTextColor={muted}
+              {isKhutbah && khMeta ? <KhutbahPlayer uri={khMeta.fileUri} durationMillis={khMeta.durationMillis} /> : null}
+              <NoteInput
+                label="Your words"
+                minHeight={200}
+                scrollEnabled={false}
+                placeholder={isKhutbah ? "What would you like to remember?" : "What stayed with you?"}
                 value={draft}
                 onChangeText={setDraft}
-                editable={!submitting}
-                accessibilityLabel="Reflection text"
               />
-              {err ? <Text style={styles.err}>{err}</Text> : null}
-              <Pressable
-                style={[styles.primary, submitting && styles.primaryMuted]}
-                onPress={() => void onSubmit(false)}
-                disabled={submitting || !canSubmitDraft}
-                accessibilityRole="button"
-              >
-                <Text style={styles.primaryTxt}>Craft reflection</Text>
-              </Pressable>
-              {err ? (
-                <Pressable style={styles.secondary} onPress={() => void onSubmit(true)}>
-                  <Text style={styles.secondaryTxt}>Try again</Text>
-                </Pressable>
-              ) : null}
-              <Text style={styles.disclaimer}>{DEENNOTES_SAFETY_DISCLAIMER}</Text>
-              <Text style={styles.noteSmall}>
-                Type: <Text style={styles.noteMono}>{meta?.noteType ?? "—"}</Text>
+              <Text variant="small" style={{ marginHorizontal: 2 }}>
+                {isKhutbah ? "Only what you write here goes to AI. The recording stays on this phone." : "What you write here goes to AI when you ask. The result is saved to your account."}
               </Text>
+              {err ? <ErrorNote>{err}</ErrorNote> : null}
+              <Text variant="small" style={{ marginHorizontal: 2 }}>{DEENNOTES_SAFETY_DISCLAIMER}</Text>
             </>
           )}
         </ScrollView>
+        {writing ? (
+          <View style={{ paddingHorizontal: gutter, paddingTop: 8, paddingBottom: Math.max(insets.bottom, 14) }}>
+            <Button label={err ? "Try again" : "Shape this"} disabled={!canSubmitDraft} onPress={() => void requestCraft(Boolean(err))} />
+            <Button kind="text" label="Keep as a note instead" onPress={() => void keepAsNote()} />
+          </View>
+        ) : null}
       </KeyboardAvoidingView>
-    </SafeAreaView>
+    </View>
   );
 }
 
@@ -349,59 +321,3 @@ export default function ComposeModeScreenExported() {
     </ScreenErrorBoundary>
   );
 }
-
-const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: stone },
-  center: { justifyContent: "center", alignItems: "center" },
-  scroll: { padding: spacing.xl, paddingBottom: spacing.xxl, gap: spacing.md },
-  h1: {
-    fontFamily: fontSerifHeading,
-    fontSize: fontSizes.xl,
-    fontWeight: "600",
-    color: ink,
-  },
-  body: { fontSize: fontSizes.md, color: muted, lineHeight: 22 },
-  bodyMuted: { fontSize: fontSizes.sm, color: muted, lineHeight: 20 },
-  attachLabel: {
-    fontSize: fontSizes.sm,
-    fontWeight: "800",
-    color: bronze,
-    marginTop: spacing.xs,
-  },
-  area: {
-    minHeight: 200,
-    borderWidth: 1,
-    borderColor: border,
-    borderRadius: radii.md,
-    padding: spacing.md,
-    fontSize: fontSizes.md,
-    color: ink,
-    backgroundColor: cardBg,
-    lineHeight: 22,
-  },
-  err: { fontSize: fontSizes.sm, color: "#b45309", lineHeight: 20 },
-  primary: {
-    alignSelf: "flex-start",
-    backgroundColor: emerald,
-    paddingHorizontal: spacing.xl,
-    paddingVertical: spacing.md,
-    borderRadius: radii.pill,
-    minHeight: 48,
-    justifyContent: "center",
-  },
-  primaryMuted: { opacity: 0.85 },
-  primaryTxt: { color: "#fff", fontWeight: "800", fontSize: fontSizes.md },
-  secondary: {
-    alignSelf: "flex-start",
-    paddingVertical: spacing.sm,
-    paddingHorizontal: spacing.sm,
-    minHeight: 44,
-    justifyContent: "center",
-  },
-  secondaryTxt: { color: emerald, fontWeight: "800", fontSize: fontSizes.sm },
-  disclaimer: { fontSize: 12, color: muted, lineHeight: 18, marginTop: spacing.sm },
-  noteSmall: { fontSize: 12, color: muted },
-  noteMono: { fontFamily: Platform.OS === "ios" ? "Menlo" : "monospace", color: ink },
-  loadingWrap: { gap: spacing.md, alignItems: "flex-start", paddingVertical: spacing.lg },
-  loadingTxt: { fontSize: fontSizes.lg, fontWeight: "700", color: ink },
-});

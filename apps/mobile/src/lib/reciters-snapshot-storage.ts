@@ -2,7 +2,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 
 import type { RecitationResourceDto } from "../api/types";
 
-const KEY = "deennotes.mobile.quran.recitersSnapshot.v1";
+const KEY = "deennotes.mobile.quran.recitersSnapshot.v2";
 
 export type RecitersSnapshotV1 = {
   schemaVersion: 1;

@@ -1,3 +1,4 @@
+import Constants, { ExecutionEnvironment } from "expo-constants";
 import { Platform } from "react-native";
 
 import type { CustomerInfo, PurchasesPackage } from "react-native-purchases";
@@ -9,8 +10,20 @@ import { COPY_SUBSCRIPTIONS_UNAVAILABLE } from "../../contracts/review-user-copy
 
 let configured = false;
 
+/**
+ * False only inside Expo Go with an App Store key: there is no native store there, and RevenueCat
+ * rejects the key. Test Store (`test_`) and web (`rcb_`) keys still work. Dev and App Store builds
+ * never report `storeClient`.
+ */
+function keyWorksInThisApp(apiKey: string): boolean {
+  if (Constants.executionEnvironment !== ExecutionEnvironment.StoreClient) return true;
+  return apiKey.startsWith("test_") || apiKey.startsWith("rcb_");
+}
+
 export function isRevenueCatAvailable(): boolean {
-  return Platform.OS === "ios" && Boolean(getRevenueCatIosApiKey());
+  if (Platform.OS !== "ios") return false;
+  const apiKey = getRevenueCatIosApiKey();
+  return Boolean(apiKey) && keyWorksInThisApp(apiKey);
 }
 
 /** Best-effort; safe no-op when key absent or Android (iOS storefront primary). */

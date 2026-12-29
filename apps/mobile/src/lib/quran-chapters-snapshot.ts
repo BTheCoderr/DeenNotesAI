@@ -1,3 +1,4 @@
+import { readerSource, validDirectory } from "@shared/quran-reader-source";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
 import type { Chapter, QuranPublicApiMeta } from "../api/types";
@@ -21,7 +22,7 @@ export async function readChaptersSnapshot(): Promise<SnapshotV1 | null> {
     const raw = await AsyncStorage.getItem(KEY);
     if (!raw) return null;
     const o = JSON.parse(raw) as Partial<SnapshotV1>;
-    if (o.schemaVersion !== 1 || !Array.isArray(o.chapters)) return null;
+    if (o.schemaVersion !== 1 || !readerSource(o.meta) || !validDirectory(o.chapters)) return null;
     return {
       schemaVersion: 1,
       updatedAt: typeof o.updatedAt === "number" ? o.updatedAt : 0,
@@ -37,6 +38,7 @@ export async function readChaptersSnapshot(): Promise<SnapshotV1 | null> {
 }
 
 export async function writeChaptersSnapshot(payload: ChaptersPayload): Promise<void> {
+  if (!readerSource(payload.meta) || !validDirectory(payload.chapters)) return;
   const row: SnapshotV1 = {
     schemaVersion: 1,
     updatedAt: Date.now(),

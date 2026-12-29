@@ -1,385 +1,286 @@
-import { useRouter } from "expo-router";
-import * as Linking from "expo-linking";
-import { useEffect, useState } from "react";
-import {
-  LayoutAnimation,
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  UIManager,
-  View,
-} from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
-
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import * as Linking from "expo-linking";
+import { useRouter } from "expo-router";
+import { StatusBar } from "expo-status-bar";
+import { useEffect, useRef, useState } from "react";
+import { KeyboardAvoidingView, Platform, ScrollView, View, useWindowDimensions } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { DeenNotesAppIconMark } from "../src/components/brand/DeenNotesAppIconMark";
-import {
-  ONBOARDING_INTENTIONS,
-  ONBOARDING_STEPS,
-  type OnboardingAnswersContract,
-  type OnboardingIntentionId,
-} from "../src/contracts/onboarding";
-import { REFLECTION_LANGUAGE_OPTIONS } from "../src/contracts/quran-preferences";
-import type { ReflectionLanguageCode } from "../src/contracts/quran-preferences";
-import { DEENNOTES_SAFETY_DISCLAIMER } from "../src/contracts/safety-copy";
-import {
-  border,
-  bronze,
-  cardBg,
-  emerald,
-  fontSerifHeading,
-  fontSizes,
-  ink,
-  muted,
-  radii,
-  spacing,
-  stone,
-} from "../src/theme";
-
-import { writeMobileQuranPrefs } from "../src/lib/mobile-quran-prefs";
+import { usePrayerToday } from "../src/api/hooks/usePrayerToday";
+import type { PrayerName } from "../src/api/types";
+import { CityPicker } from "../src/components/prayer/CityPicker";
+import type { OnboardingAnswersContract } from "../src/contracts/onboarding";
+import { Button, IconButton } from "../src/design-system/Button";
+import { ProgressDots } from "../src/design-system/Chrome";
+import { GhostMark, LaunchMark } from "../src/design-system/Mark";
+import { Row } from "../src/design-system/Row";
+import { ErrorNote } from "../src/design-system/Status";
+import { Text } from "../src/design-system/Text";
+import { Wordmark } from "../src/design-system/Wordmark";
+import { REMINDERS_BLOCKED, type ReminderPrayer } from "../src/hooks/usePrayerReminders";
+import { useMobileSession } from "../src/hooks/useMobileSession";
+import { supabase } from "../src/lib/supabase";
+import { hasAnalyticsConsent } from "../src/lib/analytics/analytics-consent";
 import { logProductEvent } from "../src/lib/analytics/mobile-product-events";
+import { isPrayerLocationConfigured } from "../src/contracts/prayer-location";
+import { readMobilePrayerLocationPrefs } from "../src/lib/mobile-prayer-prefs";
+import { readMobileQuranPrefs, writeMobileQuranPrefs } from "../src/lib/mobile-quran-prefs";
+import { requestNotificationPermissions, syncNotificationPermissionRecord } from "../src/lib/notifications";
+import { bumpPrayerNotificationSchedule } from "../src/lib/notifications/prayer-schedule-signal";
+import { formatPrayerClock } from "../src/lib/prayer/prayer-display";
+import { readMobileReminderPrefs, writeMobileReminderPrefs } from "../src/lib/prayer-reminder-storage";
 import { getLegalPrivacyUrl, getLegalTermsUrl } from "../src/lib/purchases/expo-extra";
-import { setPaywallTriggerAfterOnboarding } from "../src/lib/purchases/premium-storage";
+import { STARTER_TRANSLATIONS } from "../src/lib/quran/starter-translations";
+import { haptic } from "../src/theme/haptics";
+import { fixed } from "../src/theme/tokens";
+import { useTheme } from "../src/theme/ThemeProvider";
+
 const DONE_KEY = "deennotes.mobile.onboarding.v1";
 const ANSWERS_KEY = "deennotes.mobile.onboarding.answers.v1";
+const REMINDERS: { id: ReminderPrayer; name: PrayerName }[] = [
+  { id: "fajr", name: "Fajr" },
+  { id: "dhuhr", name: "Dhuhr" },
+  { id: "asr", name: "Asr" },
+  { id: "maghrib", name: "Maghrib" },
+  { id: "isha", name: "Isha" },
+];
 
+const ACCOUNT_POINTS = [
+  ["Five AI reflections included", "Turn a few words of yours into a reflection to keep"],
+  ["Saved for you", "Open your AI reflections on the web too"],
+  ["Private notes stay private", "They are kept on this phone, not in the account"],
+] as const;
+
+/** Begin, city, translation, reminders, then an optional account. Every one can be left for later. */
 export default function OnboardingScreen() {
   const router = useRouter();
-  const [stepIndex, setStepIndex] = useState(0);
-  const [intentions, setIntentions] = useState<Set<OnboardingIntentionId>>(new Set());
-  const [quranLang, setQuranLang] = useState<ReflectionLanguageCode>("en");
-  const [reflectionLang, setReflectionLang] = useState<ReflectionLanguageCode>("en");
+  const { c, gutter } = useTheme();
+  const insets = useSafeAreaInsets();
+  const { data } = usePrayerToday();
+  const prayer = data?.ok ? data : null;
+  const auth = useMobileSession();
+  const [step, setStep] = useState(0);
+  const [place, setPlace] = useState<string | null>(null);
+  const [translationId, setTranslationId] = useState(20);
+  const [reminders, setReminders] = useState<ReadonlySet<ReminderPrayer>>(new Set());
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [analyticsAllowed, setAnalyticsAllowed] = useState(false);
+  const seen = useRef(new Set<number>());
+  const finishing = useRef(false);
 
   useEffect(() => {
-    if (Platform.OS === "android" && UIManager.setLayoutAnimationEnabledExperimental) {
-      UIManager.setLayoutAnimationEnabledExperimental(true);
-    }
+    void hasAnalyticsConsent().then(setAnalyticsAllowed);
+    void readMobilePrayerLocationPrefs().then((prefs) => {
+      if (isPrayerLocationConfigured(prefs)) {
+        setPlace(prefs?.locationMode === "device" ? "your location" : (prefs?.city.trim() || null));
+      }
+    });
+    void readMobileQuranPrefs().then((prefs) => setTranslationId(prefs.translationId ?? 20));
   }, []);
 
-  function go(delta: number) {
-    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
-    setStepIndex((i) => Math.max(0, Math.min(ONBOARDING_STEPS.length - 1, i + delta)));
-  }
-  const step = ONBOARDING_STEPS[stepIndex];
+  useEffect(() => {
+    if (!analyticsAllowed || seen.current.has(step)) return;
+    seen.current.add(step);
+    logProductEvent("onboarding_step_view", { step: step + 1 });
+  }, [analyticsAllowed, step]);
 
-  function toggleIntention(id: OnboardingIntentionId) {
-    setIntentions((prev) => {
-      const n = new Set(prev);
-      if (n.has(id)) n.delete(id);
-      else n.add(id);
-      return n;
-    });
+  function go(next: number) {
+    setError("");
+    setStep(next);
   }
 
   async function finish() {
-    const answers: OnboardingAnswersContract = {
-      journeyGoals: [...intentions],
-      preferredQuranEncTranslationKey: quranLang,
-      reflectionLanguage: reflectionLang,
-      completedAt: new Date().toISOString(),
-    };
-    await AsyncStorage.setItem(DONE_KEY, "1");
-    await setPaywallTriggerAfterOnboarding();
-    await AsyncStorage.setItem(ANSWERS_KEY, JSON.stringify(answers));
-    await writeMobileQuranPrefs({
-      language: reflectionLang,
-      translationKey: quranLang,
-    });
-    logProductEvent("onboarding_completed", { steps: ONBOARDING_STEPS.length });
-    router.replace("/(tabs)");
+    if (finishing.current) return;
+    finishing.current = true;
+    setBusy(true);
+    setError("");
+    try {
+      if (reminders.size) {
+        const granted = await requestNotificationPermissions().catch(() => false);
+        await syncNotificationPermissionRecord().catch(() => null);
+        if (!granted) {
+          setReminders(new Set());
+          setError(REMINDERS_BLOCKED);
+          return;
+        }
+        const prev = await readMobileReminderPrefs();
+        const prayers = { ...prev.prayers };
+        for (const row of REMINDERS) prayers[row.id] = reminders.has(row.id);
+        await writeMobileReminderPrefs({ ...prev, prayers });
+        bumpPrayerNotificationSchedule();
+      }
+      const picked = STARTER_TRANSLATIONS.find((row) => row.id === translationId);
+      const answers: OnboardingAnswersContract = {
+        journeyGoals: [],
+        preferredQuranEncTranslationKey: picked?.code ?? null,
+        reflectionLanguage: picked?.code ?? "en",
+        completedAt: new Date().toISOString(),
+      };
+      await AsyncStorage.setItem(ANSWERS_KEY, JSON.stringify(answers));
+      await AsyncStorage.setItem(DONE_KEY, "1");
+      logProductEvent(place ? "onboarding_completed" : "onboarding_skipped");
+      haptic("success");
+      // Setup is saved by now, so leaving the account page in any way still opens Today next time.
+      if (supabase && auth.ready && !auth.session) setStep(4);
+      else router.replace("/(tabs)");
+    } catch {
+      setError("Your setup did not save. Please try again.");
+    } finally {
+      finishing.current = false;
+      setBusy(false);
+    }
   }
 
+  if (step === 0) return <Launch onBegin={() => go(1)} onAccount={() => router.push("/login")} />;
+
+  const count = reminders.size;
   return (
-    <SafeAreaView style={styles.safe} edges={["top", "bottom", "left", "right"]}>
-      <ScrollView contentContainerStyle={styles.scroll}>
-        <DeenNotesAppIconMark size={40} style={{ alignSelf: "flex-start", marginBottom: spacing.md }} />
-        <Text style={styles.dots}>
-          {stepIndex + 1} / {ONBOARDING_STEPS.length}
-        </Text>
-        <Text style={styles.stepFoot}>
-          {stepIndex === 0
-            ? "Tap Back to open Today — we'll save gentle defaults; you can change them in Settings anytime."
-            : "You can go Back anytime — nothing here is scored or required."}
-        </Text>
-        <Text style={styles.title}>{step.title}</Text>
-        <Text style={styles.prompt}>{step.emotionalPrompt}</Text>
-        <Text style={styles.body}>{step.description}</Text>
+    <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ flex: 1, backgroundColor: c.bg }}>
+      <View style={{ paddingTop: insets.top, paddingHorizontal: 10, minHeight: insets.top + 52, flexDirection: "row", alignItems: "center" }}>
+        <IconButton icon="back" label="Back" onPress={() => go(step - 1)} />
+        <View style={{ flex: 1, alignItems: "center" }}>
+          <ProgressDots step={step} of={4} />
+        </View>
+        <View style={{ width: 44 }} />
+      </View>
 
-        {step.id === "intentions" ? (
-          <View style={styles.chips}>
-            {ONBOARDING_INTENTIONS.map((opt) => {
-              const on = intentions.has(opt.id);
-              return (
-                <Pressable
-                  key={opt.id}
-                  onPress={() => toggleIntention(opt.id)}
-                  style={[styles.chip, on && styles.chipOn]}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: on }}
-                >
-                  <Text style={[styles.chipTxt, on && styles.chipTxtOn]}>{opt.label}</Text>
-                </Pressable>
-              );
-            })}
-            <Text style={styles.chipHint}>Tap what resonates — skipping all is fine.</Text>
-          </View>
-        ) : null}
-
-        {step.id === "quran_language" ? (
-          <View style={styles.card}>
-            <Text style={styles.muted}>Stored locally as a gentle default beside Arabic.</Text>
-            <View style={styles.langChips}>
-              {REFLECTION_LANGUAGE_OPTIONS.map((opt) => {
-                const on = quranLang === opt.code;
-                return (
-                  <Pressable
-                    key={opt.code}
-                    onPress={() => setQuranLang(opt.code)}
-                    style={[styles.chip, on && styles.chipOn]}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected: on }}
-                  >
-                    <Text style={[styles.chipTxt, on && styles.chipTxtOn]}>{opt.label}</Text>
-                  </Pressable>
-                );
-              })}
-            </View>
-          </View>
-        ) : null}
-
-        {step.id === "reflection_language" ? (
-          <View style={styles.card}>
-            <Text style={styles.muted}>Separate from Qur&apos;an Arabic.</Text>
-            <View style={styles.langChips}>
-              {REFLECTION_LANGUAGE_OPTIONS.map((opt) => {
-                const on = reflectionLang === opt.code;
-                return (
-                  <Pressable
-                    key={`r-${opt.code}`}
-                    onPress={() => setReflectionLang(opt.code)}
-                    style={[styles.chip, on && styles.chipOn]}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected: on }}
-                  >
-                    <Text style={[styles.chipTxt, on && styles.chipTxtOn]}>{opt.label}</Text>
-                  </Pressable>
-                );
-              })}
-            </View>
-          </View>
-        ) : null}
-
-        {step.id === "completion" ? (
+      <ScrollView key={step} style={{ flex: 1 }} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: gutter, paddingBottom: 24 }}>
+        {step === 1 ? (
           <>
-            <View style={styles.successCard}>
-              <Text style={styles.successTitle}>You&apos;re landing on Today first</Text>
-              <Text style={styles.successBody}>
-                Prayer rhythm shows at the top — Qur&apos;an and reflection stay one tap away when you want them.
-              </Text>
-            </View>
-            <View style={styles.disclaimer}>
-              <Text style={styles.disclaimerTxt}>{DEENNOTES_SAFETY_DISCLAIMER}</Text>
-            </View>
+            <Text variant="title">Where do you pray?</Text>
+            <Text variant="secondary" style={{ marginTop: 10, marginBottom: 18 }}>
+              Prayer times and the Qibla depend on it. You can change it whenever you travel.
+            </Text>
+            <CityPicker onChosen={(chosen) => setPlace(chosen.label)} />
+          </>
+        ) : step === 2 ? (
+          <>
+            <Text variant="title">Read in your language</Text>
+            <Text variant="secondary" style={{ marginTop: 10, marginBottom: 14 }}>
+              The Arabic is always there. Choose the translation beneath it.
+            </Text>
+            {STARTER_TRANSLATIONS.map((row, index) => (
+              <Row
+                key={row.id}
+                first={index === 0}
+                kind="choice"
+                title={row.language}
+                sub={row.name}
+                selected={translationId === row.id}
+                onPress={() => {
+                  setTranslationId(row.id);
+                  haptic("selection");
+                  void writeMobileQuranPrefs({ translationId: row.id, translationKey: row.code, ...(row.code ? { language: row.code } : {}) }).catch(() =>
+                    setError("That choice did not save. Please try again."),
+                  );
+                }}
+              />
+            ))}
+          </>
+        ) : step === 4 ? (
+          <>
+            <Text variant="title">Would you like an account?</Text>
+            <Text variant="secondary" style={{ marginTop: 10, marginBottom: 14 }}>
+              It is free, and you can do it later. The Quran, prayer times and your own notes work without one.
+            </Text>
+            {ACCOUNT_POINTS.map(([title, sub]) => (
+              <View key={title} accessible style={{ paddingVertical: 12, borderTopWidth: 1, borderTopColor: c.line }}>
+                <Text variant="rowTitle">{title}</Text>
+                <Text variant="secondary" style={{ marginTop: 2 }}>{sub}</Text>
+              </View>
+            ))}
           </>
         ) : (
-          <View style={{ marginBottom: spacing.md }} />
+          <>
+            <Text variant="title">Would a reminder help?</Text>
+            <Text variant="secondary" style={{ marginTop: 10, marginBottom: 14 }}>
+              All of them start off. iPhone asks for permission only if you turn one on.
+            </Text>
+            {REMINDERS.map((row, index) => {
+              const iso = prayer?.timingsIso?.[row.name];
+              const at = iso ? Date.parse(iso) : NaN;
+              const clock = Number.isFinite(at) ? formatPrayerClock(at, prayer?.timezone) : null;
+              return (
+                <Row
+                  key={row.id}
+                  first={index === 0}
+                  kind="switch"
+                  title={row.name}
+                  sub={clock ? `${clock.time}${clock.period ? ` ${clock.period}` : ""} today` : undefined}
+                  value={reminders.has(row.id)}
+                  onPress={() => {
+                    haptic("selection");
+                    setError("");
+                    setReminders((prev) => {
+                      const next = new Set(prev);
+                      if (!next.delete(row.id)) next.add(row.id);
+                      return next;
+                    });
+                  }}
+                />
+              );
+            })}
+            {!place ? (
+              <Text variant="secondary" style={{ marginTop: 14 }}>
+                Reminders start once you choose a city.
+              </Text>
+            ) : null}
+          </>
         )}
-
-        <View style={styles.actions}>
-          {stepIndex > 0 ? (
-            <Pressable
-              onPress={() => go(-1)}
-              style={styles.secondary}
-              accessibilityRole="button"
-              accessibilityLabel="Previous onboarding step"
-            >
-              <Text style={styles.secondaryTxt}>Back</Text>
-            </Pressable>
-          ) : (
-            <Pressable
-              onPress={() => void finish()}
-              style={styles.secondary}
-              accessibilityRole="button"
-              accessibilityLabel="Leave onboarding and open Today with defaults"
-              accessibilityHint="Saves sensible language defaults and opens the Today tab."
-            >
-              <Text style={styles.secondaryTxt}>Back</Text>
-            </Pressable>
-          )}
-          {stepIndex < ONBOARDING_STEPS.length - 1 ? (
-            <Pressable onPress={() => go(1)} style={styles.primary} accessibilityRole="button">
-              <Text style={styles.primaryTxt}>Continue</Text>
-            </Pressable>
-          ) : (
-            <Pressable
-              onPress={() => void finish()}
-              style={styles.primary}
-              accessibilityRole="button"
-              accessibilityLabel="Finish onboarding"
-            >
-              <Text style={styles.primaryTxt}>Go to Today</Text>
-            </Pressable>
-          )}
-        </View>
-
-        <View style={styles.legalSticky}>
-          <Text style={styles.legalMuted} accessibilityRole="text">
-            {"DeenNotes — "}
-            <Text
-              accessibilityRole="link"
-              style={styles.legalLink}
-              onPress={() => void Linking.openURL(getLegalTermsUrl()).catch(() => {})}
-            >
-              Terms
-            </Text>
-            <Text style={styles.legalMuted}> · </Text>
-            <Text
-              accessibilityRole="link"
-              style={styles.legalLink}
-              onPress={() => void Linking.openURL(getLegalPrivacyUrl()).catch(() => {})}
-            >
-              Privacy
-            </Text>
-          </Text>
-        </View>
+        {error ? <ErrorNote>{error}</ErrorNote> : null}
       </ScrollView>
-    </SafeAreaView>
+
+      <View style={{ paddingHorizontal: gutter, paddingTop: 10, paddingBottom: Math.max(insets.bottom, 14) }}>
+        {step === 1 ? (
+          <>
+            <Button label={place ? `Continue with ${place}` : "Choose a city"} disabled={!place} onPress={() => go(2)} />
+            {place ? null : <Button kind="text" label="Not now" onPress={() => go(2)} />}
+          </>
+        ) : step === 2 ? (
+          <Button label="Continue" onPress={() => go(3)} />
+        ) : step === 4 ? (
+          <>
+            <Button label="Create a free account" onPress={() => { router.replace("/(tabs)"); router.push("/login?mode=create"); }} />
+            <Button kind="text" label="Not now" onPress={() => router.replace("/(tabs)")} />
+          </>
+        ) : (
+          <Button
+            label={count ? `Turn on ${count} ${count > 1 ? "reminders" : "reminder"}` : "Continue without reminders"}
+            busy={busy}
+            onPress={() => void finish()}
+          />
+        )}
+      </View>
+    </KeyboardAvoidingView>
   );
 }
 
-const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: stone },
-  scroll: { padding: spacing.xl, paddingBottom: 40 },
-  dots: {
-    fontSize: fontSizes.xs,
-    fontWeight: "800",
-    color: bronze,
-    letterSpacing: 2,
-    marginBottom: spacing.xs,
-  },
-  stepFoot: {
-    fontSize: fontSizes.sm,
-    color: muted,
-    lineHeight: 20,
-    marginBottom: spacing.sm,
-  },
-  title: {
-    fontFamily: fontSerifHeading,
-    fontSize: 28,
-    fontWeight: "600",
-    color: ink,
-    marginBottom: spacing.sm,
-  },
-  prompt: {
-    fontSize: fontSizes.md,
-    color: emerald,
-    fontStyle: "italic",
-    marginBottom: spacing.md,
-    lineHeight: 22,
-  },
-  body: { fontSize: fontSizes.md, color: muted, lineHeight: 22, marginBottom: spacing.lg },
-  chips: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm, marginBottom: spacing.lg },
-  chipHint: {
-    width: "100%",
-    fontSize: fontSizes.sm,
-    color: muted,
-    lineHeight: 20,
-    marginTop: -spacing.xs,
-  },
-  langChips: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm, marginTop: spacing.sm },
-  chip: {
-    paddingVertical: spacing.sm,
-    paddingHorizontal: spacing.md,
-    borderRadius: radii.pill,
-    borderWidth: 1,
-    borderColor: border,
-    backgroundColor: cardBg,
-    minHeight: 48,
-    justifyContent: "center",
-  },
-  chipOn: {
-    borderColor: emerald,
-    backgroundColor: "rgba(18,122,99,0.1)",
-  },
-  chipTxt: { fontSize: fontSizes.md, color: ink, fontWeight: "600" },
-  chipTxtOn: { color: emerald },
-  card: {
-    padding: spacing.md,
-    borderRadius: radii.md,
-    borderWidth: 1,
-    borderColor: border,
-    backgroundColor: cardBg,
-    marginBottom: spacing.lg,
-    gap: spacing.sm,
-  },
-  muted: { fontSize: fontSizes.sm, color: muted, lineHeight: 20 },
-  successCard: {
-    padding: spacing.lg,
-    borderRadius: radii.lg,
-    borderWidth: 1,
-    borderColor: "rgba(18,122,99,0.25)",
-    backgroundColor: "rgba(18,122,99,0.08)",
-    marginBottom: spacing.md,
-    gap: spacing.sm,
-  },
-  successTitle: {
-    fontFamily: fontSerifHeading,
-    fontSize: fontSizes.lg,
-    fontWeight: "600",
-    color: ink,
-  },
-  successBody: { fontSize: fontSizes.sm, color: muted, lineHeight: 22 },
-  disclaimer: { marginVertical: spacing.lg },
-  disclaimerTxt: { fontSize: fontSizes.xs, color: muted, lineHeight: 18 },
-  actions: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    gap: spacing.md,
-    marginTop: spacing.lg,
-  },
-  primary: {
-    flex: 1,
-    backgroundColor: emerald,
-    paddingVertical: spacing.md,
-    borderRadius: radii.pill,
-    alignItems: "center",
-    minHeight: 52,
-    justifyContent: "center",
-  },
-  primaryTxt: { color: "#fff", fontWeight: "800", fontSize: fontSizes.md },
-  secondary: {
-    flex: 1,
-    paddingVertical: spacing.md,
-    borderRadius: radii.pill,
-    borderWidth: 1,
-    borderColor: border,
-    alignItems: "center",
-    minHeight: 52,
-    justifyContent: "center",
-  },
-  secondaryTxt: { color: ink, fontWeight: "700", fontSize: fontSizes.md },
-  legalSticky: {
-    marginTop: spacing.xl,
-    paddingTop: spacing.md,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: border,
-    alignItems: "center",
-  },
-  legalMuted: {
-    fontSize: fontSizes.xs,
-    color: muted,
-    fontWeight: "600",
-    textAlign: "center",
-    lineHeight: 18,
-  },
-  legalLink: {
-    fontSize: fontSizes.xs,
-    color: emerald,
-    fontWeight: "800",
-    textDecorationLine: "underline",
-  },
-});
+function Launch({ onBegin, onAccount }: { onBegin: () => void; onAccount: () => void }) {
+  const insets = useSafeAreaInsets();
+  const { width, height } = useWindowDimensions();
+  const open = (url: string) => void Linking.openURL(url).catch(() => {});
+  return (
+    <View style={{ flex: 1, backgroundColor: fixed.launchBg, paddingHorizontal: 28, paddingBottom: Math.max(insets.bottom, 14) + 10, overflow: "hidden" }}>
+      <StatusBar style="light" />
+      <View style={{ position: "absolute", top: -0.06 * height, left: -0.425 * width }}>
+        <GhostMark width={width * 1.85} opacity={0.075} />
+      </View>
+      <View style={{ flex: 1, alignItems: "center", justifyContent: "center", gap: 34 }}>
+        <LaunchMark height={190} />
+        <Wordmark />
+      </View>
+      <Button kind="onEmerald" label="Begin" onPress={onBegin} />
+      <Button kind="textOnEmerald" label="I already have an account" onPress={onAccount} />
+      <Text variant="small" center style={{ color: fixed.launchShade }}>
+        <Text variant="small" accessibilityRole="link" style={{ color: fixed.launchShade, textDecorationLine: "underline" }} onPress={() => open(getLegalTermsUrl())}>
+          Terms
+        </Text>
+        {"  ·  "}
+        <Text variant="small" accessibilityRole="link" style={{ color: fixed.launchShade, textDecorationLine: "underline" }} onPress={() => open(getLegalPrivacyUrl())}>
+          Privacy
+        </Text>
+      </Text>
+    </View>
+  );
+}

@@ -4,13 +4,13 @@
  */
 
 export const COPY_ACCOUNT_SYNC_UNAVAILABLE =
-  "Account sync is temporarily unavailable in this build.";
+  "Account sync is temporarily unavailable. Your notes stay on this device.";
 
 export const COPY_REFLECTION_SAVING_UNAVAILABLE =
-  "Reflection saving is temporarily unavailable in this build.";
+  "Reflection saving is temporarily unavailable. Try again in a moment.";
 
 export const COPY_SUBSCRIPTIONS_UNAVAILABLE =
-  "Subscriptions are temporarily unavailable in this build.";
+  "Purchases are not available in this build. You can still review DeenNotes Plus.";
 
 export const COPY_SUBSCRIPTIONS_CATALOG_RETRY =
   "We couldn't load subscription options right now. Check your connection and tap Try again.";

@@ -9,23 +9,23 @@ export type MobileSessionState =
 
 export function useMobileSession(): MobileSessionState {
   const [session, setSession] = useState<Session | null>(null);
-  const [ready, setReady] = useState(false);
+  const [ready, setReady] = useState(() => !supabase);
 
   useEffect(() => {
-    if (!supabase) {
-      setSession(null);
-      setReady(true);
-      return;
-    }
+    if (!supabase) return;
 
     let cancelled = false;
+    let receivedEvent = false;
     void supabase.auth.getSession().then(({ data }) => {
-      if (cancelled) return;
+      if (cancelled || receivedEvent) return;
       setSession(data.session ?? null);
       setReady(true);
     });
 
     const { data } = supabase.auth.onAuthStateChange((_evt, next) => {
+      if (cancelled) return;
+      receivedEvent = true;
+      setReady(true);
       setSession(next ?? null);
     });
 

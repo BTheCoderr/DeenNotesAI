@@ -3,19 +3,17 @@
     "name": "DeenNotes AI",
     "slug": "deennotes",
     "scheme": "deennotes",
-    "version": "1.0.4",
+    "version": "1.1.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "light",
-    "newArchEnabled": true,
-    "splash": {
-      "image": "./assets/icon.png",
-      "resizeMode": "contain",
-      "backgroundColor": "#F6F4F0"
-    },
+    "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": true,
-      "icon": "./assets/icon.png",
+      "icon": {
+        "light": "./assets/icon.png",
+        "dark": "./assets/icon-dark.png",
+        "tinted": "./assets/icon-tinted.png"
+      },
       "bundleIdentifier": "io.deennotes.app",
       "infoPlist": {
         "UIBackgroundModes": [
@@ -28,9 +26,9 @@
       "package": "io.deennotes.app",
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#0a1f18"
+        "monochromeImage": "./assets/adaptive-monochrome.png",
+        "backgroundColor": "#0B4634"
       },
-      "edgeToEdgeEnabled": true,
       "predictiveBackGestureEnabled": false
     },
     "web": {
@@ -60,12 +58,27 @@
         }
       ],
       [
-        "expo-av",
+        "expo-splash-screen",
         {
-          "microphonePermission": "DeenNotes needs microphone access to record khutbah and reminders on this device only. Audio stays local unless you attach it to a reflection."
+          "backgroundColor": "#0B4634",
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 160
         }
       ],
-      "@sentry/react-native"
+      [
+        "expo-audio",
+        {
+          "enableBackgroundPlayback": false,
+          "microphonePermission": "DeenNotes needs microphone access to record khutbah and reminders on this device only. Audio stays on this device. AI reflections use your written notes."
+        }
+      ],
+      "@sentry/react-native",
+      [
+        "expo-widgets",
+        {
+          "groupIdentifier": "group.io.deennotes.app"
+        }
+      ]
     ],
     "extra": {
       "revenueCatIosApiKey": "",

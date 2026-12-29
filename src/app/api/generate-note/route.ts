@@ -1,3 +1,4 @@
+import { reserveGeneration } from "@/lib/ai/generation-budget";
 import { type NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 
@@ -20,6 +21,8 @@ const bodySchema = z.object({
   noteType: z.enum(noteTypes),
   rawInput: z
     .string()
+    .trim()
+    .max(24000, "Please shorten your notes to 24,000 characters.")
     .min(1, "Paste your notes so DeenNotes can reflect them back."),
 });
 
@@ -53,13 +56,11 @@ export async function POST(request: NextRequest) {
     Boolean(request.headers.get("authorization")?.replace(/^Bearer\s+/i, "").trim()) ||
     false;
 
-  let supabase;
   let user;
   let hasAuthCookies = false;
 
   try {
     const ctx = await getSupabaseAndUserForApi(request);
-    supabase = ctx.supabase;
     user = ctx.user;
     hasAuthCookies = ctx.hasAuthCookies;
   } catch {
@@ -84,17 +85,37 @@ export async function POST(request: NextRequest) {
       parsed.error.flatten().fieldErrors.noteType?.[0] ??
       parsed.error.flatten().fieldErrors.rawInput?.[0] ??
       "Invalid request";
-    return NextResponse.json({ error: msg }, { status: 400, headers: cors });
+    return NextResponse.json({ code: "AI_INPUT", error: msg }, { status: 400, headers: cors });
   }
 
   const { noteType, rawInput } = parsed.data;
   const noteTypeLabel = NOTE_TYPE_LABELS[noteType];
 
+  let reservation;
+  try {
+    reservation = await reserveGeneration(user.id);
+  } catch {
+    reservation = null;
+  }
+  if (!reservation) return NextResponse.json(
+    { code: "AI_UNAVAILABLE", error: "AI access could not be verified. Your draft is still here. Please try later." },
+    { status: 503, headers: cors });
+  if (!reservation.finish) {
+    const quota = reservation.denied === "quota";
+    const busy = reservation.denied === "busy";
+    return NextResponse.json({
+      code: quota ? "AI_QUOTA" : busy ? "AI_BUSY" : "AI_BUDGET",
+      error: quota ? "Your five free AI reflections are used. Open DeenNotes Plus to continue or restore purchases."
+        : busy ? "Another reflection is in progress. Check your library before retrying."
+        : "AI has reached its daily capacity. Please try after midnight UTC.",
+    }, { status: quota ? 403 : 429, headers: cors });
+  }
   let ai;
   try {
     ai = await generateNoteFromRaw({ noteTypeLabel, rawInput });
-  } catch (e) {
-    console.error(e);
+  } catch {
+    await reservation.finish(null).catch(() => {});
+    console.error("Reflection generation failed");
     return NextResponse.json(
       { error: "We couldn't generate your note. Try again in a moment." },
       { status: 502, headers: cors },
@@ -103,10 +124,8 @@ export async function POST(request: NextRequest) {
 
   const disclaimer = [APP_DISCLAIMER, ai.safety_note].filter(Boolean).join("\n\n");
 
-  const { data, error } = await supabase
-    .from("deen_notes")
-    .insert({
-      user_id: user.id,
+  try {
+    const freeUsed = await reservation.finish({
       note_type: noteType,
       title: ai.title,
       raw_input: rawInput,
@@ -121,17 +140,12 @@ export async function POST(request: NextRequest) {
       disclaimer,
       quran_refs:
         ai.quran_refs && ai.quran_refs.length ? ai.quran_refs : null,
-    })
-    .select("id")
-    .single();
-
-  if (error || !data) {
-    console.error(error);
+    });
+    return NextResponse.json({ noteId: reservation.ticket, freeUsed }, { headers: cors });
+  } catch {
+    await reservation.finish(null).catch(() => {});
     return NextResponse.json(
-      { error: "Your note was generated but could not be saved." },
-      { status: 500, headers: cors },
-    );
+      { code: "SAVE_UNCONFIRMED", error: "Could not confirm the save. Check your library before trying again." },
+      { status: 503, headers: cors });
   }
-
-  return NextResponse.json({ noteId: data.id }, { headers: cors });
 }

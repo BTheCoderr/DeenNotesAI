@@ -1,3 +1,4 @@
+import { CHAPTER_VERSE_COUNTS } from "@shared/chapter-verse-counts";
 import type { Chapter } from "../api/types";
 
 function hashSeed(s: string): number {
@@ -16,19 +17,12 @@ export function stableLocalDaySeed(d = new Date()): string {
 }
 
 /** Deterministic surah/ayah for a calendar day from chapter verse counts (no duplicate API logic). */
-export function pickDailyAyahRef(daySeed: string, chapters: Chapter[]): { surahId: number; ayah: number } {
-  if (!chapters.length) {
-    const h = hashSeed(daySeed);
-    return { surahId: 1 + (h % 114), ayah: 1 + (h % 7) };
+export function pickDailyAyahRef(daySeed: string, _chapters: Chapter[]): { surahId: number; ayah: number } {
+  // Use the same canonical distribution before and after the network request.
+  let offset = hashSeed(daySeed) % CHAPTER_VERSE_COUNTS.reduce((sum, n) => sum + n, 0);
+  for (const [index, count] of CHAPTER_VERSE_COUNTS.entries()) {
+    if (offset < count) return { surahId: index + 1, ayah: offset + 1 };
+    offset -= count;
   }
-  const total = chapters.reduce((s, c) => s + Math.max(0, Math.trunc(c.versesCount)), 0);
-  if (total <= 0) return { surahId: 1, ayah: 1 };
-  let target = (hashSeed(daySeed) % total) + 1;
-  for (const c of chapters) {
-    const n = Math.max(0, Math.trunc(c.versesCount));
-    if (n <= 0) continue;
-    if (target <= n) return { surahId: c.id, ayah: target };
-    target -= n;
-  }
-  return { surahId: chapters[0].id, ayah: 1 };
+  return { surahId: 1, ayah: 1 };
 }

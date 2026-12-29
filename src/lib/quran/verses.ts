@@ -4,7 +4,7 @@ import type { ApiParams, ChapterId, Verse, VerseKey } from "@quranjs/api";
 
 import { logQuranSdkError, withQuranSdk } from "./client";
 import { parseDefaultTafsirIds, usesOfflineQuranDataset } from "./config";
-import { maxVerseForChapter } from "./chapter-verse-counts";
+import { checkedVerseKey, maxVerseForChapter } from "./chapter-verse-counts";
 import {
   mockVerse,
   mockVersesForChapter,
@@ -78,16 +78,7 @@ export function parseVerseKey(
   chapter: number,
   ayah: number,
 ): `${number}:${number}` | null {
-  if (
-    chapter < 1 ||
-    chapter > 114 ||
-    ayah < 1 ||
-    !Number.isFinite(chapter) ||
-    !Number.isFinite(ayah)
-  ) {
-    return null;
-  }
-  return `${chapter}:${ayah}` as `${number}:${number}`;
+  return checkedVerseKey(chapter, ayah);
 }
 
 export type QuranVerseFetchOptions = {

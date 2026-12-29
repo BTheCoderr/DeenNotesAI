@@ -59,7 +59,7 @@ eas build --platform android --profile production
 | Light mode default | `userInterfaceStyle: "light"` |
 | Background audio | `UIBackgroundModes`: `audio` |
 | Location | Prayer locality (`expo-location` plugin string) |
-| Microphone | Khutbah capture (`expo-av` plugin string) |
+| Microphone | Khutbah capture (`expo-audio` plugin string) |
 | Notifications | Local salah reminders (`expo-notifications`) |
 
 ---
@@ -185,4 +185,4 @@ cd .. && npm run lint && npm run build
 | Regenerate raster icons (`npm run mobile:icons`) before `eas build` | Home-screen + OTA update placeholder uses `apps/mobile/assets/icon.png` |
 | `EXPO_UPDATES_URL` | If using OTA |
 
-**Backlog (non-blocking beta):** system dark palette; richer lock-screen Quran metadata (`expo-av` limits).
+**Backlog (non-blocking beta):** system dark palette; richer lock-screen Quran metadata (`expo-audio` supports it; not wired up yet).

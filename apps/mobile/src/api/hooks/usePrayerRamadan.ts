@@ -17,6 +17,9 @@ export function usePrayerRamadan(opts?: Opts) {
     queryFn: async () => {
       const stored = await readMobilePrayerLocationPrefs();
       const q = prayerTodayQueryFromPrefs(stored);
+      if (!q) {
+        throw new Error("Choose a city or enable location for Ramadan times.");
+      }
       return fetchPrayerRamadan(
         typeof hijriYear === "number" ? { ...q, hijriYear } : q,
       );

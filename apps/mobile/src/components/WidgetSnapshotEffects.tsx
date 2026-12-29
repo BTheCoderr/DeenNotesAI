@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState } from "react";
+import { subscribeWidgetChange } from "../lib/widget-change";
+import { useEffect, useState } from "react";
 import { AppState } from "react-native";
 
 import { useChapters } from "../api/hooks/useChapters";
-import { useDeenNotesList } from "../api/hooks/useDeenNotes";
 import { usePrayerToday } from "../api/hooks/usePrayerToday";
 import { useMobileSession } from "../hooks/useMobileSession";
 import { readContinuityPreferences } from "../lib/continuity-prefs-storage";
@@ -11,11 +11,12 @@ import { readContinueReading } from "../lib/quran-continue-reading";
 import { readWidgetPreferences } from "../lib/widget-prefs-storage";
 import {
   buildWidgetSnapshotV1,
+  clearWidgetSnapshot,
   hydrateWidgetSnapshotVerses,
   persistWidgetSnapshot,
 } from "../lib/widget-snapshot";
 
-const THROTTLE_MS = 6_000;
+
 
 /**
  * Mirrors prayer / Quran / reflections into serialized JSON locally.
@@ -25,37 +26,44 @@ export function WidgetSnapshotEffects() {
   const { data: prayer } = usePrayerToday();
   const { data: chData } = useChapters();
   const auth = useMobileSession();
-  const notes = useDeenNotesList(Boolean(auth.accessToken));
+  const owner = auth.session?.user.id;
 
   const [tick, setTick] = useState(0);
-  const lastPersist = useRef(0);
+  useEffect(() => {
+    void clearWidgetSnapshot().catch(() => {});
+  }, [owner]);
 
   useEffect(() => {
-    const id = setInterval(() => setTick((t) => t + 1), 20_000);
-    return () => clearInterval(id);
-  }, []);
-
-  useEffect(() => {
-    const sub = AppState.addEventListener("change", (s) => {
-      if (s === "active") {
-        void recordContinuityVisit().finally(() => setTick((x) => x + 1));
-      }
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let alive = true;
+    const refresh = () => {
+      if (alive && AppState.currentState !== "background") setTick(t => t + 1);
+    };
+    // Countdown strings have minute precision. Keep the preview fresh only
+    // while foregrounded, and immediately on changes to its local inputs.
+    const schedule = () => {
+      clearTimeout(timer);
+      if (!alive || AppState.currentState === "background") return;
+      timer = setTimeout(() => { refresh(); schedule(); }, 60_000 - Date.now() % 60_000);
+    };
+    const visit = () => { void recordContinuityVisit().then(refresh, refresh); };
+    const unsub = subscribeWidgetChange(refresh);
+    const sub = AppState.addEventListener("change", state => {
+      if (state === "active") { visit(); schedule(); }
+      else clearTimeout(timer);
     });
-    return () => sub.remove();
+    visit();
+    schedule();
+    return () => { alive = false; clearTimeout(timer); unsub(); sub.remove(); };
   }, []);
 
   useEffect(() => {
-    void recordContinuityVisit();
-  }, []);
-
-  useEffect(() => {
+    if (!auth.ready) return;
     let cancelled = false;
 
     async function run() {
       const nowMs = Date.now();
-      const last = lastPersist.current;
-      if (nowMs - last < THROTTLE_MS && tick !== 0) return;
-      lastPersist.current = nowMs;
+
 
       const [wprefs, cprefs, cont, visitToday] = await Promise.all([
         readWidgetPreferences(),
@@ -64,14 +72,14 @@ export function WidgetSnapshotEffects() {
         returnedToday(),
       ]);
 
-      const recent = notes.data?.[0];
+
 
       const snap = buildWidgetSnapshotV1({
         nowMs,
         prayer,
         chapters: chData?.chapters,
         continueReading: cont,
-        recentNote: recent ?? null,
+        recentNote: null,
         widgetPrefs: wprefs,
         continuityPrefs: cprefs,
         visitedTodayResolved: visitToday,
@@ -81,11 +89,12 @@ export function WidgetSnapshotEffects() {
       await persistWidgetSnapshot(hydrated);
     }
 
-    void run();
+    const timer = setTimeout(() => { void run().catch(() => {}); }, 250);
     return () => {
+      clearTimeout(timer);
       cancelled = true;
     };
-  }, [prayer, chData?.chapters, notes.data, tick]);
+  }, [prayer, chData?.chapters, auth.ready, owner, tick]);
 
   return null;
 }
