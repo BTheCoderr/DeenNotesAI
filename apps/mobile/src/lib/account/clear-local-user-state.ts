@@ -9,6 +9,7 @@ import { REST_KEY } from "../rest-mode-store";
 import { scopedStorageKey } from "../owner-scope";
 import { clearContinueReading } from "../quran-continue-reading";
 import { clearReflectionLibrary } from "../reflection-library";
+import { RECAP_KEY } from "../recap/recap-storage";
 import { clearSalahPlanner } from "../salah-planner-storage";
 
 const OWNER_SCOPED_BASES = [
@@ -22,6 +23,7 @@ const OWNER_SCOPED_BASES = [
   REST_KEY,
   LIBRARY_META_KEY,
   JOURNEYS_KEY,
+  RECAP_KEY,
 ] as const;
 
 /** Not kept by account, but they say what someone read or did on this phone, so they go when an account is deleted. */

@@ -36,7 +36,7 @@ export default function NewSheetScreen() {
 
   const close = () => safeBack(router, navigation, "/(tabs)");
   const go = (href: Href) => router.replace(href);
-  const lead = (icon: "book" | "pen" | "mic" | "scroll") => <Icon name={icon} color={c.goldText} />;
+  const lead = (icon: "book" | "pen" | "mark" | "mic" | "scroll") => <Icon name={icon} color={c.goldText} />;
 
   return (
     <View style={{ flex: 1, justifyContent: "flex-end" }} accessibilityViewIsModal>
@@ -61,6 +61,7 @@ export default function NewSheetScreen() {
             }
           />
           <Row title="A note" sub="Type or paste anything" leading={lead("pen")} onPress={() => go("/compose/plain_note")} />
+          <Row title="Something you are grateful for" sub="One small question, any day of the year" leading={lead("mark")} onPress={() => go("/gratitude")} />
           <Row title="A khutbah" sub={recordingLocked ? "Part of Plus. Record it, and mark moments" : "Record it, and mark moments as you listen"} leading={lead("mic")} onPress={() => go("/recordings")} />
           <Row title="A reflection with AI" sub={isPremium ? "Shaped from a few words of yours" : "Shaped from a few words of yours. Five are free with an account"} leading={lead("scroll")} onPress={() => go("/compose/paste_notes")} />
         </ScrollView>

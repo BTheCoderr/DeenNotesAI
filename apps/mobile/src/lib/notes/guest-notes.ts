@@ -7,6 +7,7 @@ import { editJourneys, readJourneys } from "../journeys/storage";
 import { mergeGuestMeta } from "../library/meta";
 import { editLibrary, readLibraryMeta } from "../library/meta-storage";
 import { movePendingToAccount, readPending } from "../khutbah-pending";
+import { RECAP_KEY } from "../recap/recap-storage";
 import { REFLECTION_LIBRARY_KEY } from "../reflection-library";
 import { scopedStorageKey } from "../owner-scope";
 
@@ -71,8 +72,8 @@ export async function copyGuestLibrary(owner: string): Promise<GuestCopy> {
   if (guest.folders.length || Object.keys(guest.items).length) {
     await editLibrary(owner, (mine) => mergeGuestMeta(mine, guest)).catch(() => {});
   }
-  // How Today is arranged comes along too, unless this account already has its own.
-  for (const base of ["deennotes.mobile.today-dashboard.v1"]) {
+  // How Today is arranged, and the weekly recap, come along too, unless this account already has its own.
+  for (const base of ["deennotes.mobile.today-dashboard.v1", RECAP_KEY]) {
     const raw = await AsyncStorage.getItem(scopedStorageKey(base, null)).catch(() => null);
     const mine = scopedStorageKey(base, owner);
     if (raw && !(await AsyncStorage.getItem(mine).catch(() => raw))) await AsyncStorage.setItem(mine, raw).catch(() => {});

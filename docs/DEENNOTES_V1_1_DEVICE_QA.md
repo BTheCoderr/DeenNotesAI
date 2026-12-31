@@ -90,6 +90,15 @@ Send each link to yourself in Messages. Closed: swipe the app away first. Open: 
 - [ ] On a new install, open a link first: after setup, that journey opens.
 - [ ] Join, keep a day, close the app, come back: the place is kept. Invite a friend: the link opens.
 
+## 7b. Added in the last round
+
+- [ ] Quran, Bookmarks: change the order, close the app and come back. The order is kept. Swipe one away and use the bin on another, then Undo each.
+- [ ] Ramadan: share the countdown as a picture and as text. The card says the day it was counted.
+- [ ] A recording with notes: share a takeaway, change the words on the card, share it. The recording's own notes have not changed.
+- [ ] Al-Baqarah 2:282: share it as a picture. The whole ayah and its translation are on it and can be read.
+- [ ] Gratitude journal, from the plus button and from Reflections: keep a line, close the app, come back. It is there, and the April journey has not started.
+- [ ] Your week: reading is off at first. Turn it on, read in two surahs, come back: both are there. Turn it off: they are gone.
+
 ## 8. Reading it another way
 
 - [ ] VoiceOver through Today, the reader, a recording and Plus. Every button says what it does.

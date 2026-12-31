@@ -15,7 +15,7 @@ export type ContinueReadingState = {
 
 const BASE = "deennotes.mobile.quran.continue.v1";
 
-async function currentOwner(): Promise<string | null> {
+export async function currentOwner(): Promise<string | null> {
   const result = await supabase?.auth.getSession();
   return result?.data.session?.user.id ?? null;
 }

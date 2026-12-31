@@ -26,6 +26,8 @@ export type JourneyContent = {
   /** Said once, before joining. */
   about: string;
   days: readonly JourneyDay[];
+  /** Something like it that is open all year, shown while the journey has not begun. */
+  meanwhile?: { title: string; sub: string; href: Href };
   /** One tag for every note. Without it, each note gets its own theme. */
   tag?: string;
   /** Parts of the app someone needs beside the days. They use what is already saved there. */
@@ -161,6 +163,7 @@ export const CONTENT: Record<string, JourneyContent> = {
     unit: "Day",
     about: `Thirty small prompts. A line or two is enough for any of them. ${PACE}`,
     tag: "Gratitude",
+    meanwhile: { title: "Gratitude journal", sub: "Open all year, apart from this journey", href: "/gratitude" },
     days: [
       { theme: "Something from this morning", verse: "14:7", question: "What was good about this morning?" },
       { theme: "Someone who taught you", question: "Who taught you something you still use?" },

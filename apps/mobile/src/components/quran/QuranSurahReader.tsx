@@ -40,6 +40,7 @@ import { showToast } from "../../lib/toast";
 import { cacheVerseAudioIfNeeded, prefetchAyahWindow } from "../../lib/quran/audio-cache";
 import type { QuranPreferenceContract } from "../../contracts/quran-preferences";
 import { nextLook, placeStep } from "../../lib/quran/place-step";
+import { noteReading } from "../../lib/recap/recap-storage";
 import { markTodayRhythm } from "../../lib/today-rhythm-storage";
 import { writeContinueReading } from "../../lib/quran-continue-reading";
 import { readMobileQuranPrefs, writeMobileQuranPrefs } from "../../lib/mobile-quran-prefs";
@@ -391,6 +392,7 @@ export function QuranSurahReader({
       void writeContinueReading({ surahId: chapterId, ayah });
       void recordReadingPosition(chapterId, ayah, estimateJuz(chapterId, ayah));
       void markTodayRhythm("quran");
+      void noteReading(chapterId, ayah);
     },
     [chapterId],
   );

@@ -7,7 +7,7 @@ describe("Today", () => {
     const saved = { version: 1, order: ["greeting", "quickNote", "prayer"], hidden: ["dailyAyah"], focus: null };
     const shown = visibleTodaySections(normalizeTodayDashboard(saved));
     expect(shown.slice(0, 3)).toEqual(["greeting", "quickNote", "prayer"]);
-    for (const id of ["friday", "revisit", "journey"] as const) expect(shown).not.toContain(id);
+    for (const id of ["friday", "revisit", "journey", "gratitude"] as const) expect(shown).not.toContain(id);
   });
   it("puts what was chosen near the top and changes nothing when nothing was", () => {
     const base = normalizeTodayDashboard(null);

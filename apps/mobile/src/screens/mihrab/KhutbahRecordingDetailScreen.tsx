@@ -5,6 +5,7 @@ import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, TextInput
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { KhutbahPlayer, type KhutbahPlayerHandle } from "../../components/KhutbahPlayer";
+import { ShareSheet } from "../../components/share/ShareSheet";
 import { NoteOrganizer } from "../../components/library/OrganizeNote";
 import type { KhutbahRecordingMeta } from "../../contracts/khutbah-recording";
 import { Button, IconButton } from "../../design-system/Button";
@@ -94,6 +95,7 @@ function Playback({ meta, owner }: { meta: KhutbahRecordingMeta; owner: string |
   const [note, setNote] = useState(meta.note ?? "");
   const [markers, setMarkers] = useState(meta.markersMs ?? []);
   const [names, setNames] = useState<Record<string, string>>(meta.markerNotes ?? {});
+  const [sharing, setSharing] = useState(false);
   const [segment, setSegment] = useState<"markers" | "notes">("markers");
   const latest = useRef({ markers, names });
   const player = useRef<KhutbahPlayerHandle>(null);
@@ -209,6 +211,7 @@ function Playback({ meta, owner }: { meta: KhutbahRecordingMeta; owner: string |
             <Text variant="small" style={{ marginTop: 8 }}>
               Saved as you type, on this phone
             </Text>
+            {note.trim() ? <Button kind="text" icon="share" label="Share a takeaway" onPress={() => setSharing(true)} style={{ marginTop: 6 }} /> : null}
           </>
         )}
       </View>
@@ -227,6 +230,7 @@ function Playback({ meta, owner }: { meta: KhutbahRecordingMeta; owner: string |
           </Text>
         </Pressable>
       )}
+      {sharing ? <ShareSheet title="Share a takeaway" words={note} wordsLabel={new Date(meta.createdAt).getDay() === 5 ? "Friday takeaway" : "My takeaway"} onClose={() => setSharing(false)} /> : null}
     </>
   );
 }

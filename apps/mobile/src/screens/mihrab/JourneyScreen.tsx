@@ -139,6 +139,7 @@ function Welcome({ journey, owner, telling }: { journey: Journey; owner: string 
               <Button kind="text" label="Open Settings" onPress={() => void Linking.openSettings()} />
             </>
           ) : null}
+          {journey.meanwhile ? <Row title={journey.meanwhile.title} sub={journey.meanwhile.sub} onPress={() => router.push(journey.meanwhile!.href)} /> : null}
         </>
       ) : (
         <>

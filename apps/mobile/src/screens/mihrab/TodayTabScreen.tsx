@@ -330,10 +330,15 @@ export function TodayTabScreen({ prayer, prayerLoading, noLocation, now, reading
         return <Row first title="Look back at something you kept" sub="Opens one of your earlier notes" onPress={() => void lookBack()} />;
       case "weeklyRecap":
         return (
-          <Section title="This week" top={0}>
-            <Text variant="secondary">{weekCount ? `${weekCount} ${weekCount === 1 ? "note" : "notes"} kept this week.` : "Nothing kept this week, and that is fine."}</Text>
-          </Section>
+          <Row
+            first
+            title="Your week"
+            sub={weekCount ? `${weekCount} ${weekCount === 1 ? "note" : "notes"} kept` : "A quiet look back, whenever you like"}
+            onPress={() => router.push("/weekly-recap")}
+          />
         );
+      case "gratitude":
+        return <Row first title="Gratitude journal" sub="One small question, any day of the year" onPress={() => router.push("/gratitude")} />;
     }
   }
 

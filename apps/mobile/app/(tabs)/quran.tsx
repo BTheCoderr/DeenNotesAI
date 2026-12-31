@@ -9,6 +9,7 @@ import {
   type ContinueReadingState,
 } from "../../src/lib/quran-continue-reading";
 import { readQuranReadingProgressV1 } from "../../src/lib/quran-reading-progress";
+import type { QuranBookmarkV1 } from "../../src/types/quran-reading";
 import { QuranLibraryScreen } from "../../src/screens/mihrab/QuranLibraryScreen";
 
 export default function QuranTab() {
@@ -24,16 +25,14 @@ function QuranTabInner() {
   const playback = useQuranPlayback();
   const playbackReserve = playback.hasActiveMiniStrip ? 168 : 0;
   const [cont, setCont] = useState<ContinueReadingState | null>(null);
-  const [bookmarks, setBookmarks] = useState<{ surahId: number; ayah: number }[]>([]);
+  const [bookmarks, setBookmarks] = useState<QuranBookmarkV1[]>([]);
 
   const chapters = useMemo(() => data?.chapters ?? [], [data?.chapters]);
 
   const reload = useCallback(() => {
     void readContinueReading().then(setCont);
     void readQuranReadingProgressV1().then((p) => {
-      setBookmarks(
-        (p.bookmarks ?? []).map((b) => ({ surahId: b.surahId, ayah: b.ayah })),
-      );
+      setBookmarks(p.bookmarks ?? []);
     });
   }, []);
 
@@ -48,6 +47,7 @@ function QuranTabInner() {
       chapters={chapters}
       continueReading={cont}
       bookmarks={bookmarks}
+      onBookmarksChanged={reload}
       loading={isLoading}
       listBottomPad={Math.max(120, 120 + playbackReserve)}
     />

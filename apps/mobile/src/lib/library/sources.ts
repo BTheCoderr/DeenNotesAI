@@ -99,26 +99,31 @@ async function duas(owner: string | null): Promise<NoteEntry[]> {
   });
 }
 
+export const bookmarkId = (row: Pick<QuranBookmarkV1, "surahId" | "ayah">) => `mark-${row.surahId}-${row.ayah}`;
+
+/** Takes a bookmark away. Resolves to a function that puts it back exactly as it was. */
+export async function removeBookmark(row: QuranBookmarkV1): Promise<() => Promise<void>> {
+  await removeQuranBookmarkForAyah(row.surahId, row.ayah);
+  return async () => {
+    const rest = ((await getQuranReadingProgress()).bookmarks ?? []).filter((mark) => mark.surahId !== row.surahId || mark.ayah !== row.ayah);
+    await mergeReadingProgress({ bookmarks: [row, ...rest] });
+  };
+}
+
 /** Bookmarks belong to this phone, as they always have, not to one account. */
 async function bookmarks(): Promise<NoteEntry[]> {
   return ((await getQuranReadingProgress()).bookmarks ?? []).flatMap((row: QuranBookmarkV1) => {
     const key = checkedVerseKey(row.surahId, row.ayah);
     if (!key) return [];
     return {
-      id: `mark-${row.surahId}-${row.ayah}`,
+      id: bookmarkId(row),
       kind: "bookmark" as const,
       heading: ayahReference(row.surahId, row.ayah),
       body: row.note?.trim() || "Bookmarked ayah",
       at: row.createdAt,
       href: verseRoute(key),
       verses: [key],
-      remove: async () => {
-        await removeQuranBookmarkForAyah(row.surahId, row.ayah);
-        return async () => {
-          const rest = ((await getQuranReadingProgress()).bookmarks ?? []).filter((mark) => mark.surahId !== row.surahId || mark.ayah !== row.ayah);
-          await mergeReadingProgress({ bookmarks: [row, ...rest] });
-        };
-      },
+      remove: () => removeBookmark(row),
     };
   });
 }

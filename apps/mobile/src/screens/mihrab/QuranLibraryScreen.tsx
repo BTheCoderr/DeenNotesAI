@@ -5,9 +5,11 @@ import { FlatList, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import type { Chapter } from "../../api/types";
+import { IconButton } from "../../design-system/Button";
 import { Segmented, SearchField } from "../../design-system/Fields";
 import { AppScreenHeader } from "../../components/navigation/AppScreenHeader";
 import { SETTINGS_PROFILE_ROUTE } from "../../contracts/nav";
+import { SwipeRow } from "../../design-system/Lists";
 import { Row } from "../../design-system/Row";
 import { RibbonTick, StateMessage } from "../../design-system/Status";
 import { ayahReference } from "../../lib/quran/surah-names";
@@ -17,16 +19,22 @@ import { getJuzFirstAyah } from "../../lib/quran/juz-meta";
 import { useQuranPlayback } from "../../context/QuranPlaybackContext";
 import { Icon } from "../../design-system/Icon";
 import type { ContinueReadingState } from "../../lib/quran-continue-reading";
+import { showToast } from "../../lib/toast";
+import { sortBookmarks, type BookmarkOrder } from "../../lib/quran/bookmark-order";
+import { useMobileSession } from "../../hooks/useMobileSession";
+import { removeWithArrangement } from "../../lib/library/meta-storage";
+import { bookmarkId, removeBookmark } from "../../lib/library/sources";
+import type { QuranBookmarkV1 } from "../../types/quran-reading";
 import { readStoredSegment, writeStoredSegment } from "../../lib/tab-segment-storage";
 
 type LibSegment = "surah" | "juz" | "marks";
 
-type BookmarkRow = { surahId: number; ayah: number };
-
 type Props = {
   chapters: Chapter[];
   continueReading: ContinueReadingState | null;
-  bookmarks: BookmarkRow[];
+  bookmarks: QuranBookmarkV1[];
+  /** Called after a bookmark is removed or put back. */
+  onBookmarksChanged: () => void;
   loading: boolean;
   listBottomPad: number;
 };
@@ -43,6 +51,7 @@ export function QuranLibraryScreen({
   chapters,
   continueReading,
   bookmarks,
+  onBookmarksChanged,
   loading,
   listBottomPad,
 }: Props) {
@@ -61,6 +70,24 @@ export function QuranLibraryScreen({
     }, [reloadLastRecitation]),
   );
   const heardChapter = heard && !current ? chapters.find((row) => row.id === heard.surahId) : undefined;
+
+  const owner = useMobileSession().session?.user.id ?? null;
+  const [markOrder, setMarkOrder] = useState<BookmarkOrder>("newest");
+  useEffect(() => {
+    void readStoredSegment("quran-bookmarks", ["newest", "quran"] as const, "newest").then(setMarkOrder);
+  }, []);
+  const marks = useMemo(() => sortBookmarks(bookmarks, markOrder), [bookmarks, markOrder]);
+
+  async function removeMark(row: QuranBookmarkV1) {
+    try {
+      // Its folder and topics go with it, and Undo brings all of it back.
+      const undo = await removeWithArrangement(owner, bookmarkId(row), () => removeBookmark(row));
+      onBookmarksChanged();
+      showToast("Bookmark removed", () => void undo().then(onBookmarksChanged).catch(() => showToast("It could not be put back.")));
+    } catch {
+      showToast("That was not removed. Please try again.");
+    }
+  }
 
   const ayahJump = matchAyahQuery(query);
   const filteredSurahs = useMemo(() => {
@@ -223,7 +250,22 @@ export function QuranLibraryScreen({
 
       {segment === "marks" && !ayahJump ? (
         <FlatList
-          data={bookmarks}
+          data={marks}
+          ListHeaderComponent={
+            bookmarks.length > 1 ? (
+              <View style={{ paddingTop: 12, paddingBottom: 6 }}>
+                <Segmented<BookmarkOrder>
+                  label="Order of bookmarks"
+                  value={markOrder}
+                  onChange={(next) => {
+                    setMarkOrder(next);
+                    void writeStoredSegment("quran-bookmarks", next).catch(() => {});
+                  }}
+                  options={[{ id: "newest", label: "Newest" }, { id: "quran", label: "Quran order" }]}
+                />
+              </View>
+            ) : undefined
+          }
           keyExtractor={(item) => `${item.surahId}:${item.ayah}`}
           contentContainerStyle={{ paddingHorizontal: gutter, paddingBottom: listBottomPad }}
           ListFooterComponent={
@@ -232,19 +274,26 @@ export function QuranLibraryScreen({
           ListEmptyComponent={
             <StateMessage title="No bookmarks yet" body="Tap any ayah while reading, then Bookmark." />
           }
-          renderItem={({ item, index }) => (
-            <Row
-              first={index === 0}
-              title={ayahReference(item.surahId, item.ayah)}
-              sub={chapters.find((row) => row.id === item.surahId)?.translatedName ?? undefined}
-              leading={<RibbonTick done />}
-              onPress={() =>
-                router.push(
-                  `/quran/${item.surahId}?ayahStart=${item.ayah}&mode=continueReading`,
-                )
-              }
-            />
-          )}
+          renderItem={({ item, index }) => {
+            const reference = ayahReference(item.surahId, item.ayah);
+            return (
+              <SwipeRow label={reference} onDelete={() => void removeMark(item)}>
+                <View style={{ flexDirection: "row", alignItems: "center" }}>
+                  <View style={{ flex: 1 }}>
+                    <Row
+                      first={index === 0}
+                      title={reference}
+                      sub={chapters.find((row) => row.id === item.surahId)?.translatedName ?? undefined}
+                      leading={<RibbonTick done />}
+                      trailing={null}
+                      onPress={() => router.push(`/quran/${item.surahId}?ayahStart=${item.ayah}&mode=continueReading`)}
+                    />
+                  </View>
+                  <IconButton icon="bin" iconSize={20} color={c.muted} label={`Remove bookmark ${reference}`} onPress={() => void removeMark(item)} />
+                </View>
+              </SwipeRow>
+            );
+          }}
         />
       ) : null}
     </SafeAreaView>

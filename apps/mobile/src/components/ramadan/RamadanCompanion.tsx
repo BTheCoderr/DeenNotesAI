@@ -26,6 +26,7 @@ import {
   resolveRamadanSeason,
   type RamadanSeason,
 } from "../../lib/ramadan/season-engine";
+import { ramadanCountdownFact } from "../../lib/ramadan/share-countdown";
 import { readReflectionLibrary } from "../../lib/reflection-library";
 import { formatPrayerClock, formatPrayerClockLabel } from "../../lib/prayer/prayer-display";
 import { useTheme } from "../../theme/ThemeProvider";
@@ -138,6 +139,7 @@ function Companion({ owner, today, query }: Props & { owner: string | null }) {
 
   const countdown = season.countdown;
   const clock = countdown ? formatPrayerClock(countdown.targetMs, today?.timezone) : null;
+  const countdownCard = ramadanCountdownFact(season, now, today?.timezone);
   const during = season.season === "during" || season.season === "lastTen";
   const after = season.season === "eid" || season.season === "post";
 
@@ -177,6 +179,7 @@ function Companion({ owner, today, query }: Props & { owner: string | null }) {
           <Text variant="small" center>
             {season.moonSightingNote}
           </Text>
+          {countdownCard ? <Button kind="text" icon="share" label="Share the countdown" onPress={() => setSharing({ title: "Share the countdown", fact: countdownCard })} /> : null}
         </View>
       </FadeInView>
 

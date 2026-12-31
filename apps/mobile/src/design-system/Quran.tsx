@@ -2,6 +2,7 @@ import { memo } from "react";
 import { Pressable, View } from "react-native";
 import Animated, { Easing, FadeInUp } from "react-native-reanimated";
 import Svg, { Path } from "react-native-svg";
+import { arabicSize, translationSize, type ShareFact } from "../lib/share/share-text";
 import { useTheme } from "../theme/ThemeProvider";
 import { duration, ease, fixed, radius, size } from "../theme/tokens";
 import { IconButton, PlayButton } from "./Button";
@@ -115,27 +116,37 @@ export function AyahQuote({ ayah, large }: { ayah: AyahContent; large?: boolean 
 type ShareCardProps = {
   ayah?: { key: string; arabic: string; translation: string; source: string };
   reference?: string;
+  fact?: ShareFact;
   /** The person's own writing, always set apart from the Quran and named as theirs. */
   words?: string;
   wordsLabel?: string;
 };
 
+/** The picture is the same for everyone, whatever the reading size on this phone. */
+const cardWords = (size: number) => ({ color: fixed.cardInk, fontSize: size, lineHeight: Math.round(size * 1.45) });
+
 /** Grows with what is on it, so nothing is ever cut off. */
-export function ShareCard({ ayah, reference, words, wordsLabel }: ShareCardProps) {
+export function ShareCard({ ayah, reference, fact, words, wordsLabel }: ShareCardProps) {
   return (
     <View style={{ backgroundColor: fixed.cardBg, borderRadius: radius.card, paddingVertical: 26, paddingHorizontal: 22, overflow: "hidden", alignItems: "center" }}>
       <View style={{ position: "absolute", right: -70, top: -60 }}><GhostMark width={280} opacity={0.08} /></View>
       {ayah ? (
         <>
-          <ArabicText center scaled={false} size={29} style={{ color: fixed.cardInk }}>{ayah.arabic}</ArabicText>
-          <TranslationText center size={19} maxFontSizeMultiplier={1} style={{ color: fixed.cardInk }}>{ayah.translation}</TranslationText>
+          <ArabicText center scaled={false} size={arabicSize(ayah.arabic)} maxFontSizeMultiplier={1} style={{ color: fixed.cardInk }}>{ayah.arabic}</ArabicText>
+          <TranslationText center maxFontSizeMultiplier={1} style={cardWords(translationSize(ayah.translation))}>{ayah.translation}</TranslationText>
           <Text variant="small" center maxFontSizeMultiplier={1} style={{ color: fixed.cardMuted, marginTop: 12, marginBottom: 20 }}>{`${reference ?? ayah.key}, ${ayah.source}`}</Text>
         </>
       ) : null}
+      {fact ? (
+        <>
+          <Text variant="heading" center maxFontSizeMultiplier={1} style={{ color: fixed.cardInk }}>{fact.title}</Text>
+          <Text variant="small" center maxFontSizeMultiplier={1} style={{ color: fixed.cardMuted, marginTop: 10, marginBottom: 20 }}>{fact.note}</Text>
+        </>
+      ) : null}
       {words ? (
-        <View style={{ alignSelf: "stretch", marginBottom: 20, ...(ayah ? { borderTopWidth: 1, borderTopColor: fixed.launchGold, paddingTop: 16 } : {}) }}>
+        <View style={{ alignSelf: "stretch", marginBottom: 20, ...(ayah || fact ? { borderTopWidth: 1, borderTopColor: fixed.launchGold, paddingTop: 16 } : {}) }}>
           <Text variant="small" center maxFontSizeMultiplier={1} style={{ color: fixed.launchGold, marginBottom: 6 }}>{wordsLabel}</Text>
-          <TranslationText center size={19} maxFontSizeMultiplier={1} style={{ color: fixed.cardInk }}>{words}</TranslationText>
+          <TranslationText center maxFontSizeMultiplier={1} style={/[\u0600-\u06ff]/.test(words) ? { ...cardWords(19), lineHeight: 38 } : cardWords(19)}>{words}</TranslationText>
         </View>
       ) : null}
       <View style={{ flexDirection: "row", alignItems: "center", gap: 9 }}>

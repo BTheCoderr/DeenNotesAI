@@ -14,6 +14,7 @@ export const TODAY_SECTION_IDS = [
   "weeklyRecap",
   "friday",
   "revisit",
+  "gratitude",
 ] as const;
 
 export type TodaySectionId = (typeof TODAY_SECTION_IDS)[number];
@@ -37,9 +38,10 @@ const DEFAULT_HIDDEN: TodaySectionId[] = [
   "weeklyRecap",
   "friday",
   "revisit",
+  "gratitude",
 ];
 
-const NEW_SECTIONS: TodaySectionId[] = ["journey", "friday", "revisit"];
+const NEW_SECTIONS: TodaySectionId[] = ["journey", "friday", "revisit", "gratitude"];
 
 export const DEFAULT_TODAY_DASHBOARD: TodayDashboardPrefs = {
   version: 1,
@@ -64,6 +66,7 @@ export const TODAY_SECTION_LABELS: Record<TodaySectionId, string> = {
   weeklyRecap: "Weekly recap",
   friday: "Friday shortcuts",
   revisit: "Look back at a note",
+  gratitude: "Gratitude journal",
 };
 
 function isSection(value: unknown): value is TodaySectionId {

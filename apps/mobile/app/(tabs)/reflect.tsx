@@ -129,6 +129,8 @@ function ReflectScreenInner() {
   const footer = (
     <View style={{ paddingHorizontal: gutter, borderTopWidth: shown.length ? 1 : 0, borderTopColor: c.line }}>
       <Row first title="Guided journeys" sub="One ayah and one reflection at a time" leading={<Icon name="mark" color={c.goldText} />} onPress={() => router.push("/events")} />
+      <Row title="Gratitude journal" sub="One small question, any day of the year" leading={<Icon name="pen" color={c.goldText} />} onPress={() => router.push("/gratitude")} />
+      <Row title="Your week" sub="Where you read and what you kept" leading={<Icon name="book" color={c.goldText} />} onPress={() => router.push("/weekly-recap")} />
       <Row title="Khutbah Studio" sub="Record, mark and listen back" leading={<Icon name="mic" color={c.goldText} />} onPress={() => router.push("/recordings")} />
       {signedIn ? (
         <Row title="Shape a reflection with AI" sub="Start with a few words of yours" leading={<Icon name="scroll" color={c.goldText} />} onPress={() => router.push("/compose/paste_notes")} />
