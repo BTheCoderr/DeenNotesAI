@@ -4,6 +4,7 @@ export const TODAY_SECTION_IDS = [
   "dailyAyah",
   "continueReading",
   "forToday",
+  "journey",
   "unfinishedReflection",
   "quickNote",
   "recentReflections",
@@ -11,6 +12,8 @@ export const TODAY_SECTION_IDS = [
   "ramadan",
   "intentions",
   "weeklyRecap",
+  "friday",
+  "revisit",
 ] as const;
 
 export type TodaySectionId = (typeof TODAY_SECTION_IDS)[number];
@@ -32,7 +35,11 @@ const DEFAULT_HIDDEN: TodaySectionId[] = [
   "ramadan",
   "intentions",
   "weeklyRecap",
+  "friday",
+  "revisit",
 ];
+
+const NEW_SECTIONS: TodaySectionId[] = ["journey", "friday", "revisit"];
 
 export const DEFAULT_TODAY_DASHBOARD: TodayDashboardPrefs = {
   version: 1,
@@ -47,6 +54,7 @@ export const TODAY_SECTION_LABELS: Record<TodaySectionId, string> = {
   dailyAyah: "Daily ayah",
   continueReading: "Where you stopped",
   forToday: "For today",
+  journey: "Guided journey",
   unfinishedReflection: "Unfinished reflection",
   quickNote: "Quick note",
   recentReflections: "Recent reflections",
@@ -54,6 +62,8 @@ export const TODAY_SECTION_LABELS: Record<TodaySectionId, string> = {
   ramadan: "Ramadan",
   intentions: "Intentions",
   weeklyRecap: "Weekly recap",
+  friday: "Friday shortcuts",
+  revisit: "Look back at a note",
 };
 
 function isSection(value: unknown): value is TodaySectionId {
@@ -77,7 +87,9 @@ export function normalizeTodayDashboard(input: unknown): TodayDashboardPrefs {
   for (const id of TODAY_SECTION_IDS) {
     if (!seen.has(id)) order.push(id);
   }
-  const hidden = Array.isArray(row.hidden) ? row.hidden.filter(isSection) : [...DEFAULT_HIDDEN];
+  // A section added in a later version stays off until someone turns it on.
+  const added = Array.isArray(row.order) ? NEW_SECTIONS.filter((id) => !seen.has(id)) : [];
+  const hidden = Array.isArray(row.hidden) ? [...row.hidden.filter(isSection), ...added] : [...DEFAULT_HIDDEN];
   const focus = row.focus === "quran" || row.focus === "salah" || row.focus === "reflection" ? row.focus : null;
   return { version: 1, order, hidden: [...new Set(hidden)], focus };
 }
@@ -110,4 +122,23 @@ export function visibleTodaySections(prefs: TodayDashboardPrefs): TodaySectionId
     (list, id) => (list.includes(id) ? list : [...list, id]),
     visible.includes("greeting") ? ["greeting"] : [],
   );
+}
+
+/** What someone may say brings them here. Never guessed from what they do. */
+export const TODAY_INTERESTS: { id: string; label: string; sub: string; sections: TodaySectionId[] }[] = [
+  { id: "prayer", label: "Prayer", sub: "The next prayer and your salah plan", sections: ["prayer", "salahPlanner"] },
+  { id: "quran", label: "Quran", sub: "The place where you stopped", sections: ["continueReading"] },
+  { id: "journaling", label: "Journaling", sub: "A quick note, and a way back to old ones", sections: ["quickNote", "unfinishedReflection", "revisit"] },
+  { id: "jummah", label: "Jummah", sub: "Shortcuts that appear on Fridays", sections: ["friday"] },
+  { id: "ramadan", label: "Ramadan", sub: "Countdown and preparation", sections: ["ramadan"] },
+  { id: "learning", label: "Learning", sub: "An ayah for the day", sections: ["dailyAyah"] },
+];
+
+/** Puts what was chosen near the top. Everything else stays as it is, in the same order. */
+export function arrangeForInterests(prefs: TodayDashboardPrefs, chosen: readonly string[]): TodayDashboardPrefs {
+  const wanted = TODAY_INTERESTS.filter((row) => chosen.includes(row.id)).flatMap((row) => row.sections);
+  if (!wanted.length) return prefs;
+  const first: TodaySectionId[] = ["greeting", "prayer"];
+  const top = [...first, ...wanted.filter((id) => !first.includes(id))];
+  return { ...prefs, order: [...top, ...prefs.order.filter((id) => !top.includes(id))], hidden: prefs.hidden.filter((id) => !wanted.includes(id)) };
 }

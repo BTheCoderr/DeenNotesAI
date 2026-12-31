@@ -5,6 +5,7 @@ import { AppState } from "react-native";
 
 import { prayerTodayQueryKey, usePrayerToday } from "../api/hooks/usePrayerToday";
 import { readMobilePrayerLocationPrefs } from "../lib/mobile-prayer-prefs";
+import { followTravel } from "../lib/prayer-location";
 import { readMobileReminderPrefs } from "../lib/prayer-reminder-storage";
 import { prayerDataMarkSynced, prayerDataShouldInvalidate } from "../lib/prayer-stale";
 import { getNotificationPermissionStatus } from "../lib/notifications/permissions";
@@ -16,6 +17,22 @@ import { rescheduleLocalPrayerNotifications } from "../lib/notifications/prayer-
 function usePrayerPrefsTick(): number {
   const [v, rerender] = useReducer((x) => x + 1, 0);
   useEffect(() => subscribePrayerNotificationSchedule(rerender), []);
+  // Notifications may have been allowed again in Settings while the app was away.
+  useEffect(() => {
+    let last: string | null = null;
+    const look = () =>
+      void getNotificationPermissionStatus()
+        .then((status) => {
+          if (last !== null && last !== status) rerender();
+          last = status;
+        })
+        .catch(() => {});
+    look();
+    const sub = AppState.addEventListener("change", (state) => {
+      if (state === "active") look();
+    });
+    return () => sub.remove();
+  }, []);
   return v;
 }
 
@@ -38,6 +55,7 @@ export function PrayerEngineEffects() {
       if (!active || running || AppState.currentState === "background") return;
       running = true;
       try {
+        await followTravel().catch(() => false);
         const prefs = await readMobilePrayerLocationPrefs();
         const changed = await prayerDataShouldInvalidate(prefs);
         if (active && (changed || !data?.ok || Date.now() >= due)) {

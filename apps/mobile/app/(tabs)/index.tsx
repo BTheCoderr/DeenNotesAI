@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 
 import { usePrayerToday } from "../../src/api/hooks/usePrayerToday";
 import { useRestMode } from "../../src/components/RestMode";
+import { useMobileSession } from "../../src/hooks/useMobileSession";
 import { ScreenErrorBoundary } from "../../src/components/ScreenErrorBoundary";
 import { readContinueReading, type ContinueReadingState } from "../../src/lib/quran-continue-reading";
 import { readSalahPlannerCompletionSummary } from "../../src/lib/salah-planner-storage";
@@ -14,9 +15,10 @@ import { TodayTabScreen } from "../../src/screens/mihrab/TodayTabScreen";
 const ONBOARDING_DONE_KEY = "deennotes.mobile.onboarding.v1";
 
 export default function TodayScreen() {
+  const auth = useMobileSession();
   return (
     <ScreenErrorBoundary scope="today">
-      <TodayScreenInner />
+      <TodayScreenInner key={auth.ready ? auth.session?.user.id ?? "guest" : "waiting"} />
     </ScreenErrorBoundary>
   );
 }

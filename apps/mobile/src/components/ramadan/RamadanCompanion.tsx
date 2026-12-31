@@ -1,15 +1,16 @@
 import type { UseQueryResult } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
-import { useEffect, useMemo, useState } from "react";
+import { type ComponentProps, useEffect, useMemo, useState } from "react";
 import { AppState, View } from "react-native";
 
 import type { PrayerRamadanResponse, PrayerTodayPayload } from "../../api/types";
-import { Button } from "../../design-system/Button";
+import { Button, IconButton } from "../../design-system/Button";
 import { NoteInput } from "../../design-system/Fields";
 import { Mark } from "../../design-system/Mark";
 import { Row, Section } from "../../design-system/Row";
 import { Text } from "../../design-system/Text";
 import { useMobileSession } from "../../hooks/useMobileSession";
+import { ShareSheet } from "../share/ShareSheet";
 import { FadeInView } from "../FadeInView";
 import { useRestMode } from "../RestMode";
 import { readContinueReading } from "../../lib/quran-continue-reading";
@@ -63,6 +64,7 @@ export function RamadanCompanion({
   const [companion, setCompanion] = useState<RamadanCompanionState>(EMPTY_RAMADAN_COMPANION);
   const [intention, setIntention] = useState("");
   const [dua, setDua] = useState("");
+  const [sharing, setSharing] = useState<Omit<ComponentProps<typeof ShareSheet>, "onClose"> | null>(null);
   const [datePreview, setDatePreview] = useState<string | null>(null);
   const [continueLabel, setContinueLabel] = useState<string | null>(null);
   const [reflectionTitles, setReflectionTitles] = useState<string[]>([]);
@@ -73,7 +75,7 @@ export function RamadanCompanion({
     void readContinueReading(owner).then((reading) => {
       setContinueLabel(reading ? `${reading.surahId}:${reading.ayah}` : null);
     });
-    void readReflectionLibrary().then((rows) => {
+    void readReflectionLibrary(owner).then((rows) => {
       setReflectionTitles(rows.slice(0, 3).map((row) => row.title).filter(Boolean));
     });
   }, [owner]);
@@ -340,13 +342,16 @@ export function RamadanCompanion({
             const text = intention.trim();
             if (!text) return;
             setIntention("");
-            void save({ ...companion, intentions: [...companion.intentions, text].slice(0, 12) });
+            void save({ ...companion, intentions: [...companion.intentions, text] });
           }}
         />
         {companion.duas.map((item) => (
-          <Text key={item} variant="secondary">
-            {item}
-          </Text>
+          <View key={item} style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+            <Text variant="secondary" style={{ flex: 1 }}>
+              {item}
+            </Text>
+            <IconButton icon="share" iconSize={20} label={`Share this dua, ${item.slice(0, 40)}`} onPress={() => setSharing({ title: "Share a dua", words: item, wordsLabel: "A dua I wrote down" })} />
+          </View>
         ))}
         <NoteInput label="Add a dua" value={dua} onChangeText={setDua} placeholder="A dua you want to remember" />
         <Button
@@ -356,7 +361,7 @@ export function RamadanCompanion({
             const text = dua.trim();
             if (!text) return;
             setDua("");
-            void save({ ...companion, duas: [...companion.duas, text].slice(0, 12) });
+            void save({ ...companion, duas: companion.duas.includes(text) ? companion.duas : [...companion.duas, text] });
           }}
         />
       </Section>
@@ -370,6 +375,7 @@ export function RamadanCompanion({
           else router.push("/(tabs)/quran");
         }}
       />
+      <Row title="Share a Ramadan card" sub="Al-Baqarah 2:185, about the month of Ramadan" onPress={() => setSharing({ title: "Share a Ramadan card", verse: "2:185" })} />
       <Row title="Write a reflection" sub="Your draft stays if you leave" onPress={() => router.push("/compose/plain_note")} />
 
       {__DEV__ ? (
@@ -388,6 +394,7 @@ export function RamadanCompanion({
           <Row title="Use the real calendar" selected={datePreview == null} kind="choice" onPress={() => setDatePreview(null)} />
         </Section>
       ) : null}
+      {sharing ? <ShareSheet {...sharing} onClose={() => setSharing(null)} /> : null}
     </View>
   );
 }

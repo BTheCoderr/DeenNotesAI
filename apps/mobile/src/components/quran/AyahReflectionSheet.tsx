@@ -20,6 +20,7 @@ import { markTodayRhythm } from "../../lib/today-rhythm-storage";
 import { showToast } from "../../lib/toast";
 import { haptic } from "../../theme/haptics";
 import { AyahTafsir } from "./AyahTafsir";
+import { AyahThoughts } from "./AyahThoughts";
 
 let writes = Promise.resolve();
 function enqueue(task: () => Promise<void>) {
@@ -347,6 +348,17 @@ function Editor({
               ) : null}
             </>
           )}
+          <AyahThoughts
+            chapter={chapter}
+            verse={verse.verseNumber}
+            saved={Boolean(original)}
+            go={(href) =>
+              leave(() => {
+                close();
+                router.push(href);
+              })
+            }
+          />
           <Button kind="text" label="Shape a reflection with AI" onPress={() => leave(compose)} />
         </View>
       )}

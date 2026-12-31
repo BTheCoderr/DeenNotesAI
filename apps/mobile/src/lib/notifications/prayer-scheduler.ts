@@ -8,6 +8,7 @@ import { getPrayerCalendarMonth } from "../../api/prayer";
 import type { MobilePrayerLocationPrefs } from "../mobile-prayer-prefs";
 import type { MobileReminderPrefsState } from "../prayer-reminder-storage";
 import { prayerTodayQueryFromPrefs } from "../prayer-query";
+import { prayerPrefsFingerprint } from "../prayer-stale";
 
 import {
   localYmd,
@@ -16,33 +17,49 @@ import {
   weekdayForYmd,
   type CalendarYmd,
 } from "../prayer/calendar-month";
+import { readMonthCache } from "../prayer/calendar-cache";
+import { monthCacheKey } from "../prayer/month-cache-key";
 import { prayerTimingToEpochMs } from "../prayer/timing-compute";
 
-const ANDROID_CHANNEL = "deen-prayer-calm";
+const SILENT_CHANNEL = "deen-prayer-calm";
+const SOUND_CHANNEL = "deen-prayer-sound";
 
-let channelReady = false;
-
-export async function ensureAndroidPrayerChannel(): Promise<void> {
-  if (Platform.OS !== "android" || channelReady) return;
-  channelReady = true;
-  await Notifications.setNotificationChannelAsync(ANDROID_CHANNEL, {
-    name: "Prayer (calm)",
+/** Android fixes a channel's sound when it is made, so the silent and the sounding reminders each have their own. */
+export async function prayerReminderChannel(sound: boolean): Promise<string | undefined> {
+  if (Platform.OS !== "android") return undefined;
+  const id = sound ? SOUND_CHANNEL : SILENT_CHANNEL;
+  await Notifications.setNotificationChannelAsync(id, {
+    name: sound ? "Prayer (with sound)" : "Prayer (calm)",
     importance: AndroidImportance.DEFAULT,
-    sound: undefined,
+    sound: sound ? "default" : null,
     vibrationPattern: [],
     bypassDnd: false,
     lockscreenVisibility: AndroidNotificationVisibility.PUBLIC,
   });
+  return id;
 }
 
-export async function cancelPrayerReminderNotifications(): Promise<void> {
+type ReminderData = { deenPrayerReminder?: unknown; date?: unknown; settings?: unknown };
+
+/** Clears our prayer reminders, except any that `keep` says are still right. */
+export async function cancelPrayerReminderNotifications(keep?: (data: ReminderData) => boolean): Promise<void> {
   const rows = await Notifications.getAllScheduledNotificationsAsync();
   for (const r of rows) {
-    const d = r.content.data as { deenPrayerReminder?: unknown } | undefined;
-    if (d?.deenPrayerReminder === true) {
+    const d = r.content.data as ReminderData | undefined;
+    if (d?.deenPrayerReminder === true && !keep?.(d)) {
       await Notifications.cancelScheduledNotificationAsync(r.identifier);
     }
   }
+}
+
+/** The last day, as YYYY-MM-DD, that has a prayer reminder waiting on this phone. */
+export async function remindersSetThrough(): Promise<string | null> {
+  const rows = await Notifications.getAllScheduledNotificationsAsync();
+  const days = rows.flatMap((row) => {
+    const data = row.content.data as ReminderData | undefined;
+    return data?.deenPrayerReminder === true && typeof data.date === "string" ? [data.date] : [];
+  });
+  return days.sort().at(-1) ?? null;
 }
 
 type DayWindow = {
@@ -54,7 +71,8 @@ type DayWindow = {
   timings: Record<PrayerName, string>;
 };
 
-const EXTRA_DAYS = 2;
+/** A week in all: at most 50 reminders, under the 64 an iPhone holds for one app. */
+const EXTRA_DAYS = 6;
 
 /** The day today's times belong to, read from the times themselves so it never depends on the phone's zone. */
 function payloadYmd(today: PrayerTodayPayload): CalendarYmd {
@@ -156,26 +174,23 @@ function jumuahCopy(approaching: boolean): { title: string; body: string } {
   return { title: "Friday", body: "Jumu'ah reminder for today." };
 }
 
-async function scheduleAt(
-  when: Date,
-  title: string,
-  body: string,
-  data: Record<string, unknown>,
-): Promise<void> {
+type Slot = { date: string; settings: string; sound: boolean; channelId?: string };
+
+async function scheduleAt(when: Date, title: string, body: string, slot: Slot, data: { prayer: string; day: string; kind: string }): Promise<void> {
   if (when.getTime() <= Date.now() + 8_000) return;
   await Notifications.scheduleNotificationAsync({
+    // The same prayer on the same day always has the same name, so it can never be set twice.
+    identifier: `deen-prayer-${data.prayer}-${slot.date}`,
     content: {
       title,
       body,
-      data: {
-        ...data,
-        deenPrayerReminder: true as const,
-      },
-      ...(Platform.OS === "android" ? { channelId: ANDROID_CHANNEL } : {}),
+      sound: slot.sound ? "default" : false,
+      data: { ...data, date: slot.date, settings: slot.settings, sound: slot.sound, deenPrayerReminder: true as const },
     },
     trigger: {
       type: Notifications.SchedulableTriggerInputTypes.DATE,
       date: when,
+      ...(slot.channelId ? { channelId: slot.channelId } : {}),
     },
   });
 }
@@ -193,9 +208,12 @@ async function fetchUpcomingMonths(
     wanted.set(`${d.year}-${d.month}`, d);
   }
   const results = await Promise.all(
-    [...wanted.values()].map(({ year, month }) =>
-      getPrayerCalendarMonth({ ...base, year, month }).catch(() => null),
-    ),
+    [...wanted.values()].map(async ({ year, month }) => {
+      const fresh = await getPrayerCalendarMonth({ ...base, year, month }).catch(() => null);
+      if (fresh?.ok) return fresh;
+      // Offline: the month saved on this phone for exactly this place and these settings.
+      return readMonthCache(monthCacheKey(prefs, year, month));
+    }),
   );
   return results.filter((r): r is PrayerCalendarPayload => Boolean(r && r.ok && r.days?.length));
 }
@@ -211,7 +229,7 @@ let latestRequest = 0;
 let queue: Promise<void> = Promise.resolve();
 
 /**
- * Rebuild salah + special reminders across the next 3 days at the prayer location (local scheduling only).
+ * Rebuild salah + special reminders across the next 7 days at the prayer location (local scheduling only).
  * Rebuilds run one at a time, and a waiting one is dropped when a newer one arrives, so none are doubled.
  */
 export function rescheduleLocalPrayerNotifications(input: RescheduleInput): Promise<void> {
@@ -222,7 +240,6 @@ export function rescheduleLocalPrayerNotifications(input: RescheduleInput): Prom
 }
 
 async function rebuildReminders(input: RescheduleInput): Promise<void> {
-  await ensureAndroidPrayerChannel();
   if (!input.permissionGranted) {
     await cancelPrayerReminderNotifications();
     return;
@@ -231,10 +248,19 @@ async function rebuildReminders(input: RescheduleInput): Promise<void> {
   // Fetch first, so existing reminders stay in place while the network is slow.
   const months = await fetchUpcomingMonths(input.prefs, payloadYmd(input.today));
   const days = buildDayWindows(input.today, months);
-  await cancelPrayerReminderNotifications();
-  const lead = input.reminder.leadMinutes;
+  const { sound, leadMinutes: lead } = input.reminder;
+  const channelId = await prayerReminderChannel(sound);
+  const isoOf = (day: CalendarYmd) => toIsoDate(day.year, day.month, day.day);
+  const settings = `${prayerPrefsFingerprint(input.prefs)}|${JSON.stringify(input.reminder)}`;
+  const known = new Set(days.map((day) => isoOf(day.date)));
+  const last = isoOf(addDays(days[0].date, EXTRA_DAYS));
+  // A later day we cannot look up now keeps its reminders, as long as the place and settings are the same.
+  await cancelPrayerReminderNotifications(
+    (data) => data.settings === settings && typeof data.date === "string" && !known.has(data.date) && data.date > isoOf(days[0].date) && data.date <= last,
+  );
 
   for (const day of days) {
+    const slotFor: Slot = { date: isoOf(day.date), settings, sound, channelId };
     const isFriday = weekdayForYmd(day.date.year, day.date.month, day.date.day) === 5;
     const isRamadanApprox = day.hijriMonthNum === 9;
 
@@ -245,7 +271,7 @@ async function rebuildReminders(input: RescheduleInput): Promise<void> {
       const fireMs = base - lead * 60_000;
       const when = new Date(fireMs);
       const { title, body } = gentleSalah(slot.name, lead > 0);
-      await scheduleAt(when, title, body, {
+      await scheduleAt(when, title, body, slotFor, {
         prayer: slot.key,
         day: day.gregorianReadable,
         kind: "salah",
@@ -257,7 +283,7 @@ async function rebuildReminders(input: RescheduleInput): Promise<void> {
       if (dhuhrIso != null) {
         const fireMs = dhuhrIso - lead * 60_000;
         const jam = jumuahCopy(lead > 0);
-        await scheduleAt(new Date(fireMs), jam.title, jam.body, {
+        await scheduleAt(new Date(fireMs), jam.title, jam.body, slotFor, {
           prayer: "jumuah",
           day: day.gregorianReadable,
           kind: "jumuah",
@@ -275,6 +301,7 @@ async function rebuildReminders(input: RescheduleInput): Promise<void> {
           lead > 0
             ? "Suhoor window is narrowing — hydrate and close your meal calmly."
             : "A quiet moment before Fajr. Close suhoor with ease.",
+          slotFor,
           { prayer: "suhoor", day: day.gregorianReadable, kind: "suhoor" },
         );
       }
@@ -290,6 +317,7 @@ async function rebuildReminders(input: RescheduleInput): Promise<void> {
           lead > 0
             ? "Maghrib is almost here — soften your pace toward breaking fast."
             : "Maghrib has arrived. May your iftar be peaceful.",
+          slotFor,
           { prayer: "iftar", day: day.gregorianReadable, kind: "iftar" },
         );
       }

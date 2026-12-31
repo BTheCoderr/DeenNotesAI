@@ -10,6 +10,17 @@ import { hasAnalyticsConsent } from "./analytics-consent";
  * Opt-in standalone aggregate counts, disabled unless the build explicitly enables them.
  */
 export type ProductEventName =
+  | "onboarding_started"
+  | "journey_viewed"
+  | "journey_started"
+  | "journey_resumed"
+  | "journey_completed"
+  | "collection_created"
+  | "reminder_enabled"
+  | "share_completed"
+  | "deep_link_success"
+  | "deep_link_failure"
+  | "storage_failed"
   | "onboarding_completed"
   | "onboarding_step_view"
   | "onboarding_skipped"
@@ -41,6 +52,18 @@ export function logProductEvent(event: ProductEventName, data?: Record<string, S
   if (!metric || !isProductAnalyticsConfigured()) return;
   void hasAnalyticsConsent().then((allowed) => {
     if (allowed) sendProductMetric(metric);
+  }).catch(() => {});
+}
+
+const once = new Set<string>();
+/** Once each time the app is opened. `key` stays on the phone and is only used to tell repeats apart. */
+export function logProductEventOnce(event: ProductEventName, key = ""): void {
+  const id = `${event}:${key}`;
+  if (once.has(id)) return;
+  void hasAnalyticsConsent().then((allowed) => {
+    if (!allowed || once.has(id)) return;
+    once.add(id);
+    logProductEvent(event);
   }).catch(() => {});
 }
 

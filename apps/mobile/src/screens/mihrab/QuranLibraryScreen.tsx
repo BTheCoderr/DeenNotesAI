@@ -1,5 +1,5 @@
 import { checkedVerseKey } from "@shared/chapter-verse-counts";
-import { useRouter } from "expo-router";
+import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { FlatList, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -14,6 +14,8 @@ import { ayahReference } from "../../lib/quran/surah-names";
 import { Text } from "../../design-system/Text";
 import { useTheme } from "../../theme/ThemeProvider";
 import { getJuzFirstAyah } from "../../lib/quran/juz-meta";
+import { useQuranPlayback } from "../../context/QuranPlaybackContext";
+import { Icon } from "../../design-system/Icon";
 import type { ContinueReadingState } from "../../lib/quran-continue-reading";
 import { readStoredSegment, writeStoredSegment } from "../../lib/tab-segment-storage";
 
@@ -51,6 +53,14 @@ export function QuranLibraryScreen({
     void readStoredSegment("quran", ["surah", "juz", "marks"] as const, "surah").then(setSegment);
   }, []);
   const [query, setQuery] = useState("");
+
+  const { current, busy, lastRecitationHint: heard, reloadLastRecitation, playVerse } = useQuranPlayback();
+  useFocusEffect(
+    useCallback(() => {
+      void reloadLastRecitation();
+    }, [reloadLastRecitation]),
+  );
+  const heardChapter = heard && !current ? chapters.find((row) => row.id === heard.surahId) : undefined;
 
   const ayahJump = matchAyahQuery(query);
   const filteredSurahs = useMemo(() => {
@@ -114,6 +124,18 @@ export function QuranLibraryScreen({
               router.push(
                 `/quran/${continueReading.surahId}?ayahStart=${continueReading.ayah}&mode=continueReading`,
               )
+            }
+          />
+        ) : null}
+
+        {heard && heardChapter && heard.ayah <= heardChapter.versesCount ? (
+          <Row
+            first={!continueReading}
+            title={`Listen on from ${ayahReference(heard.surahId, heard.ayah)}`}
+            leading={<Icon name="play" color={c.goldText} />}
+            disabled={busy}
+            onPress={() =>
+              void playVerse({ surahId: heard.surahId, ayah: heard.ayah, verseCount: heardChapter.versesCount, chapterTitle: heardChapter.nameSimple, resumeFromStorage: true })
             }
           />
         ) : null}
@@ -204,6 +226,9 @@ export function QuranLibraryScreen({
           data={bookmarks}
           keyExtractor={(item) => `${item.surahId}:${item.ayah}`}
           contentContainerStyle={{ paddingHorizontal: gutter, paddingBottom: listBottomPad }}
+          ListFooterComponent={
+            bookmarks.length ? <Row title="Organize bookmarks" sub="Folders and topics, in Reflections" onPress={() => router.push("/(tabs)/reflect?show=bookmark")} /> : undefined
+          }
           ListEmptyComponent={
             <StateMessage title="No bookmarks yet" body="Tap any ayah while reading, then Bookmark." />
           }

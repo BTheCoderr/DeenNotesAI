@@ -8,6 +8,7 @@ import { enableLayoutAnimations } from "react-native-reanimated";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { useFonts } from "expo-font";
 
+import { JourneyEffects } from "../src/components/journeys/JourneyEffects";
 import { MihrabLaunchGate } from "../src/components/MihrabLaunchGate";
 import { ToastHost } from "../src/components/ToastHost";
 import { OfflineNotice } from "../src/components/OfflineNotice";
@@ -94,6 +95,8 @@ function RootLayoutInner() {
                     contentStyle: { backgroundColor: "transparent" },
                   }}
                 />
+                {/* Tapping the same event link again returns to the page that is already open. */}
+                <Stack.Screen name="events/[slug]" dangerouslySingular />
                 <Stack.Screen name="quran" options={{ headerShown: false }} />
                 <Stack.Screen
                   name="plus"
@@ -103,6 +106,7 @@ function RootLayoutInner() {
                   }}
                 />
               </Stack>
+              <JourneyEffects />
               <ToastHost />
               </MihrabLaunchGate>
             </QuranPlaybackProvider>

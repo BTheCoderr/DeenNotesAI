@@ -2,6 +2,10 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { AYAH_NOTE_LIMIT, ayahNoteKey, localVerseKey, readAyahNote } from "@shared/ayah-note";
 import { recordingIndex, usableDraft } from "@shared/device-library";
 
+import { mergeGuestJourneys } from "../journeys/state";
+import { editJourneys, readJourneys } from "../journeys/storage";
+import { mergeGuestMeta } from "../library/meta";
+import { editLibrary, readLibraryMeta } from "../library/meta-storage";
 import { REFLECTION_LIBRARY_KEY } from "../reflection-library";
 import { scopedStorageKey } from "../owner-scope";
 
@@ -43,6 +47,21 @@ export async function copyGuestLibrary(owner: string): Promise<GuestCopy> {
     } catch {
       total.waiting++;
     }
+  }
+  // Folders, topics and linked ayahs come along. If this fails the notes are still there, only unfiled.
+  const guest = await readLibraryMeta(null);
+  if (guest.folders.length || Object.keys(guest.items).length) {
+    await editLibrary(owner, (mine) => mergeGuestMeta(mine, guest)).catch(() => {});
+  }
+  // How Today is arranged comes along too, unless this account already has its own.
+  for (const base of ["deennotes.mobile.today-dashboard.v1"]) {
+    const raw = await AsyncStorage.getItem(scopedStorageKey(base, null)).catch(() => null);
+    const mine = scopedStorageKey(base, owner);
+    if (raw && !(await AsyncStorage.getItem(mine).catch(() => raw))) await AsyncStorage.setItem(mine, raw).catch(() => {});
+  }
+  const journeys = await readJourneys(null).catch(() => null);
+  if (journeys && (Object.keys(journeys.mine).length || journeys.tell.length)) {
+    await editJourneys(owner, (mine) => mergeGuestJourneys(mine, journeys)).catch(() => {});
   }
   return total;
 }

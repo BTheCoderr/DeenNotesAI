@@ -1,5 +1,5 @@
 import { useNavigation, useRouter, type Href } from "expo-router";
-import type { ReactNode } from "react";
+import type { ComponentRef, ReactNode, Ref } from "react";
 import { KeyboardAvoidingView, Platform, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -8,7 +8,8 @@ import { safeBack } from "../../lib/navigation/safe-back";
 import { useTheme } from "../../theme/ThemeProvider";
 
 /** A plain page opened from a tab: fixed header, one scrolling column. */
-export function PushedPage({ title, fallback, children }: { title: string; fallback: Href; children: ReactNode }) {
+/** `scroller` lets a page return to its top when what it shows is replaced. */
+export function PushedPage({ title, fallback, scroller, children }: { title: string; fallback: Href; scroller?: Ref<ComponentRef<typeof ScrollView>>; children: ReactNode }) {
   const router = useRouter();
   const navigation = useNavigation();
   const insets = useSafeAreaInsets();
@@ -17,7 +18,7 @@ export function PushedPage({ title, fallback, children }: { title: string; fallb
     <View style={{ flex: 1, backgroundColor: c.bg }}>
       <HeaderBar title={title} onBack={() => safeBack(router, navigation, fallback)} />
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-        <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: gutter, paddingBottom: insets.bottom + 40 }}>
+        <ScrollView ref={scroller} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: gutter, paddingBottom: insets.bottom + 40 }}>
           {children}
         </ScrollView>
       </KeyboardAvoidingView>

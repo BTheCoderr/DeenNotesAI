@@ -2,7 +2,8 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { localVerseKey } from "@shared/ayah-note";
 import { useMobileSession } from "../../hooks/useMobileSession";
 import { useFocusEffect, useNavigation, useRouter } from "expo-router";
-import { AyahShareSheet } from "../mihrab/AyahShareSheet";
+import { useLibrary } from "../../hooks/useLibrary";
+import { ShareSheet } from "../share/ShareSheet";
 import { AyahReflectionSheet } from "./AyahReflectionSheet";
 import {
   type ComponentRef,
@@ -13,15 +14,12 @@ import {
   useState,
 } from "react";
 import {
-  Alert,
   Pressable,
   FlatList,
-  Share,
   View,
   type ListViewToken,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { shareableAyah } from "@shared/ayah-share";
 import { readableTranslationText } from "../../lib/quran/normalize-verses";
 
 import type { Chapter, ChapterVersesResponse, VerseDto } from "../../api/types";
@@ -35,7 +33,6 @@ import { AyahBlock, type AyahAction, type AyahContent } from "../../design-syste
 import { ErrorNote, Skeleton, StateMessage } from "../../design-system/Status";
 import { ArabicText, Text } from "../../design-system/Text";
 import { useTheme } from "../../theme/ThemeProvider";
-import { apiUrl } from "../../lib/apiBase";
 import { useQuranPlayback } from "../../context/QuranPlaybackContext";
 import { surahName } from "../../lib/quran/surah-names";
 import { estimateJuz } from "../../lib/quran/juz-meta";
@@ -46,6 +43,7 @@ import { placeStep } from "../../lib/quran/place-step";
 import { markTodayRhythm } from "../../lib/today-rhythm-storage";
 import { writeContinueReading } from "../../lib/quran-continue-reading";
 import { readMobileQuranPrefs, writeMobileQuranPrefs } from "../../lib/mobile-quran-prefs";
+import { getAyahNote } from "../../lib/notes/ayah-notes";
 import { safeBack } from "../../lib/navigation/safe-back";
 import {
   addQuranBookmark,
@@ -116,11 +114,7 @@ export function QuranSurahReader({
   const userScrolled = useRef(false);
   const restored = useRef(false);
   const [selectedVerse, setSelectedVerse] = useState<VerseDto | null>(null);
-  const [sharePreview, setSharePreview] = useState<null | {
-    ayah: AyahContent;
-    surahName: string;
-    message: string;
-  }>(null);
+  const [sharing, setSharing] = useState<{ verse: string; words?: string } | null>(null);
   const [sheetStudy, setSheetStudy] = useState(false);
   const [expandedVerseKey, setExpandedVerseKey] = useState<string | null>(null);
   const { c, gutter } = useTheme();
@@ -141,6 +135,12 @@ export function QuranSurahReader({
     }).catch(() => { if (active) setNoted(null); });
     return () => { active = false; };
   }, [session.ready, owner, chapterId, selectedVerse]));
+  // Notes written elsewhere and linked to an ayah here get the same ribbon.
+  const { entries: kept } = useLibrary();
+  const linked = useMemo(
+    () => new Set(kept.flatMap((row) => (row.kind === "bookmark" ? [] : row.verses)).filter((key) => key.startsWith(`${chapterId}:`))),
+    [chapterId, kept],
+  );
   const [prefs, setPrefs] = useState<QuranPreferenceContract | null>(null);
   const [translationsOverride, setTranslationsOverride] = useState<boolean | null>(null);
   const [downloadBusy, setDownloadBusy] = useState(false);
@@ -473,34 +473,9 @@ export function QuranSurahReader({
         return;
       }
       if (action === "share") {
-        void (async () => {
-          try {
-            const prefs = await readMobileQuranPrefs();
-            const translationId = prefs.translationId ?? 20;
-            const response = await fetch(
-              apiUrl(
-                "/api/quran/verse/" +
-                  encodeURIComponent(`${chapterId}:${ayah}`) +
-                  `?translations=${translationId}`,
-              ),
-            );
-            if (!response.ok) throw new Error("unavailable");
-            const card = shareableAyah(chapterId, ayah, await response.json());
-            const content = verseToContent(v);
-            const message =
-              card?.message ??
-              [content.arabic, content.translation, `Quran ${verseKey} · ${content.source}`]
-                .filter(Boolean)
-                .join("\n\n");
-            setSharePreview({
-              ayah: content,
-              surahName: chapterMeta?.nameSimple ?? surahName(chapterId),
-              message,
-            });
-          } catch {
-            Alert.alert("Could not share", "Check your connection and try again.");
-          }
-        })();
+        void getAyahNote(owner, chapterId, ayah)
+          .catch(() => null)
+          .then((note) => setSharing({ verse: `${chapterId}:${ayah}`, words: note?.body }));
       }
     },
     [
@@ -510,13 +485,13 @@ export function QuranSurahReader({
       pause,
       playbackBusy,
       persistReadingSpot,
+      owner,
       playVerse,
       playing,
       reciter,
       resume,
       toggleBookmark,
       verseCount,
-      verseToContent,
       versesView,
     ],
   );
@@ -525,7 +500,7 @@ export function QuranSurahReader({
     ({ item: v, index }: { item: VerseDto; index: number }) => {
       const key = `${chapterId}:${v.verseNumber}`;
       const bookmarked = bookmarkKeys.has(ayahKey(chapterId, v.verseNumber));
-      const hasNote = Boolean(noted && noted.owner === owner && noted.verses.has(v.verseNumber));
+      const hasNote = linked.has(key) || Boolean(noted && noted.owner === owner && noted.verses.has(v.verseNumber));
       const isActive =
         current?.surahId === chapterId && current.ayah === v.verseNumber;
       const isPlaying = isActive && playing;
@@ -564,6 +539,7 @@ export function QuranSurahReader({
       current,
       expandedVerseKey,
       immersive,
+      linked,
       noted,
       onAyahAction,
       owner,
@@ -787,19 +763,7 @@ export function QuranSurahReader({
           </Section>
         ) : null}
       </Sheet>
-      {sharePreview ? (
-        <AyahShareSheet
-          open
-          ayah={sharePreview.ayah}
-          surahName={sharePreview.surahName}
-          onClose={() => setSharePreview(null)}
-          onShareText={() => {
-            void Share.share({ message: sharePreview.message })
-              .catch(() => Alert.alert("Could not share", "Check your connection and try again."))
-              .finally(() => setSharePreview(null));
-          }}
-        />
-      ) : null}
+      {sharing ? <ShareSheet title="Share ayah" verse={sharing.verse} words={sharing.words} onClose={() => setSharing(null)} /> : null}
       {selectedVerse ? (
         <AyahReflectionSheet
           chapter={chapterId}

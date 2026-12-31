@@ -79,3 +79,30 @@ export async function refreshStoredDeviceLocation(): Promise<{
   await writeMobilePrayerLocationPrefs(prefs);
   return { prefs, permission: status };
 }
+
+const FAR_KM = 25;
+let lastLook = 0;
+
+/**
+ * For someone who chose "use my location" and has since travelled. Never asks for permission and never runs in the
+ * background. Resolves true when the saved place moved, so times and reminders are worked out again.
+ */
+export async function followTravel(now = Date.now()): Promise<boolean> {
+  if (now - lastLook < 15 * 60_000) return false;
+  const prefs = await readMobilePrayerLocationPrefs();
+  if (prefs?.locationMode !== "device" || prefs.latitude == null || prefs.longitude == null) return false;
+  lastLook = now;
+  const { status } = await Location.getForegroundPermissionsAsync();
+  if (status !== Location.PermissionStatus.GRANTED) return false;
+  const spot = await Location.getLastKnownPositionAsync({ maxAge: 30 * 60_000, requiredAccuracy: 5_000 });
+  if (!spot || kmBetween(prefs.latitude, prefs.longitude, spot.coords.latitude, spot.coords.longitude) < FAR_KM) return false;
+  // The old zone goes with the old place. The next answer brings the right one.
+  await writeMobilePrayerLocationPrefs({ latitude: spot.coords.latitude, longitude: spot.coords.longitude, city: "", country: "", region: "", timeZone: "" });
+  return true;
+}
+
+export function kmBetween(lat1: number, lng1: number, lat2: number, lng2: number): number {
+  const rad = Math.PI / 180;
+  const a = Math.sin(((lat2 - lat1) * rad) / 2) ** 2 + Math.cos(lat1 * rad) * Math.cos(lat2 * rad) * Math.sin(((lng2 - lng1) * rad) / 2) ** 2;
+  return 12_742 * Math.asin(Math.min(1, Math.sqrt(a)));
+}

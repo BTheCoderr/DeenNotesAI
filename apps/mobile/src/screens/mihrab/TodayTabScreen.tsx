@@ -5,7 +5,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import type { PrayerTodayPayload } from "../../api/types";
 import { AppScreenHeader } from "../../components/navigation/AppScreenHeader";
-import { SETTINGS_PROFILE_ROUTE } from "../../contracts/nav";
+import { QIBLA_ROUTE, SETTINGS_PROFILE_ROUTE } from "../../contracts/nav";
 import { AyahReflectionSheet } from "../../components/quran/AyahReflectionSheet";
 import { Button } from "../../design-system/Button";
 import { Mark } from "../../design-system/Mark";
@@ -16,16 +16,23 @@ import { Ornament, RibbonTick, Skeleton } from "../../design-system/Status";
 import { ArabicText, Text, TranslationText } from "../../design-system/Text";
 import { useAyah } from "../../hooks/useAyah";
 import { useDailyAyahGlance } from "../../hooks/useDailyAyahGlance";
+import { useJourneyNow, useJourneys, useRamadanMoments } from "../../hooks/useJourneys";
+import { journeyHref, partName } from "../../lib/journeys/registry";
+import { nextDay, standing } from "../../lib/journeys/state";
+import { eventDate, featuredJourney, journeyWindow, seasonIsNear } from "../../lib/journeys/window";
 import { useMobileSession } from "../../hooks/useMobileSession";
 import { formatPrayerClock, formatRelativeMinutes } from "../../lib/prayer/prayer-display";
 import { ayahReference } from "../../lib/quran/surah-names";
 import type { ContinueReadingState } from "../../lib/quran-continue-reading";
 import { readRamadanCompanion } from "../../lib/ramadan/companion-storage";
+import { phoneEntries } from "../../lib/library/sources";
+import { showToast } from "../../lib/toast";
 import { readReflectionLibrary } from "../../lib/reflection-library";
 import { readComposeDraft } from "../../lib/compose-draft-storage";
 import { DEFAULT_TODAY_DASHBOARD, visibleTodaySections, type TodayDashboardPrefs, type TodaySectionId } from "../../lib/today-dashboard/dashboard";
 import { readTodayDashboard } from "../../lib/today-dashboard/dashboard-storage";
 import { useTheme } from "../../theme/ThemeProvider";
+
 
 type Props = {
   prayer: PrayerTodayPayload | null;
@@ -60,7 +67,12 @@ function hijriLabel(now: number, timeZone?: string): string {
 export function TodayTabScreen({ prayer, prayerLoading, noLocation, now, reading, done, resting, onChanged, onRefresh, refreshing }: Props) {
   const router = useRouter();
   const { c, gutter } = useTheme();
-  const owner = useMobileSession().session?.user.id ?? null;
+  const session = useMobileSession();
+  const owner = session.session?.user.id ?? null;
+  const { state: journeys } = useJourneys();
+  const journeyClock = useJourneyNow();
+  const moments = useRamadanMoments(seasonIsNear(journeyClock));
+  const featured = journeys ? featuredJourney(journeyClock, moments, (slug) => standing(journeys, slug)) : null;
   const daily = useDailyAyahGlance();
   const place = useAyah(reading?.surahId ?? null, reading?.ayah ?? null);
   const [writing, setWriting] = useState(false);
@@ -72,11 +84,12 @@ export function TodayTabScreen({ prayer, prayerLoading, noLocation, now, reading
 
   useFocusEffect(
     useCallback(() => {
+      if (!session.ready) return;
       let active = true;
       void readTodayDashboard(owner).then((value) => {
         if (active) setDashboard(value);
       });
-      void readReflectionLibrary().then((rows) => {
+      void readReflectionLibrary(owner).then((rows) => {
         if (!active) return;
         setRecent(rows.slice(0, 3).map((row) => ({ id: row.id, title: row.title })));
         const weekAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
@@ -91,7 +104,7 @@ export function TodayTabScreen({ prayer, prayerLoading, noLocation, now, reading
       return () => {
         active = false;
       };
-    }, [owner]),
+    }, [owner, session.ready]),
   );
 
   const zone = prayer?.timezone;
@@ -211,6 +224,23 @@ export function TodayTabScreen({ prayer, prayerLoading, noLocation, now, reading
     );
   }
 
+  /** Only ever one. What comes next is always an invitation, never a count of days gone by. */
+  function renderJourney(): ReactNode {
+    if (!featured) return null;
+    const run = journeys?.mine[featured.slug]?.current;
+    const next = run ? nextDay(featured, run) : null;
+    const { phase, opensAt } = journeyWindow(featured, journeyClock, moments);
+    const sub = run
+      ? next === null ? "Look back at what you kept" : `Continue with ${partName(featured, next).toLowerCase()}, ${featured.days[next - 1].theme}`
+      : phase === "upcoming" ? `Begins ${eventDate(opensAt)}` : featured.short;
+    return (
+      <View>
+        <Row first title={featured.title} sub={sub} leading={<Icon name="mark" color={c.goldText} />} onPress={() => router.push(journeyHref(featured.slug))} />
+        <Row title={run && next === null ? "Discover another journey" : "All journeys"} onPress={() => router.push("/events")} />
+      </View>
+    );
+  }
+
   function renderSection(id: TodaySectionId): ReactNode {
     switch (id) {
       case "greeting":
@@ -223,7 +253,14 @@ export function TodayTabScreen({ prayer, prayerLoading, noLocation, now, reading
           </View>
         );
       case "prayer":
-        if (next) return <PrayerLine name={next.name} relative={next.relative} time={next.time} period={next.period} onPress={() => router.push("/(tabs)/prayer")} />;
+        if (next) {
+          return (
+            <View>
+              <PrayerLine name={next.name} relative={next.relative} time={next.time} period={next.period} onPress={() => router.push("/(tabs)/prayer")} />
+              <Row title="Qibla" leading={<Icon name="compass" color={c.goldText} />} onPress={() => router.push(QIBLA_ROUTE)} />
+            </View>
+          );
+        }
         if (prayerLoading) {
           return (
             <View style={{ paddingVertical: 20 }}>
@@ -279,6 +316,18 @@ export function TodayTabScreen({ prayer, prayerLoading, noLocation, now, reading
             ))}
           </Section>
         );
+      case "journey":
+        return renderJourney();
+      case "friday":
+        return (
+          <Section title="Friday" top={0}>
+            <Row first title="Open Al-Kahf" onPress={() => router.push("/quran/18?mode=continueReading")} />
+            <Row title="Write a Friday takeaway" sub="Stays on this phone" onPress={() => router.push("/compose/plain_note?kind=friday")} />
+            <Row title="Khutbah Studio" onPress={() => router.push("/recordings")} />
+          </Section>
+        );
+      case "revisit":
+        return <Row first title="Look back at something you kept" sub="Opens one of your earlier notes" onPress={() => void lookBack()} />;
       case "weeklyRecap":
         return (
           <Section title="This week" top={0}>
@@ -288,7 +337,15 @@ export function TodayTabScreen({ prayer, prayerLoading, noLocation, now, reading
     }
   }
 
-  const sections = visibleTodaySections(dashboard).filter((id) => id !== "unfinishedReflection" || hasDraft);
+  /** The words themselves never show on Today, where someone else may see the screen. */
+  async function lookBack() {
+    const weekAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
+    const old = (await phoneEntries(owner)).entries.filter((row) => (row.kind === "ayah" || row.kind === "notes" || row.kind === "khutbah") && row.at > 0 && row.at < weekAgo);
+    if (!old.length) return showToast("Nothing here is more than a week old yet");
+    router.push(old[Math.floor(Math.random() * old.length)].href);
+  }
+
+  const sections = visibleTodaySections(dashboard).filter((id) => (id !== "unfinishedReflection" || hasDraft) && (id !== "journey" || featured !== null) && (id !== "friday" || (weekday === "Friday" && !resting)));
   /** Always on the page, so nobody has to find AI by typing a note first. */
   const shapeRow = (
     <View style={{ marginTop: 18 }}>

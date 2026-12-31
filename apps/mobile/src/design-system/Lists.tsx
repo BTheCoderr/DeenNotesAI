@@ -79,16 +79,18 @@ export function RecordingRow({
 }
 
 /** A note in the Reflect tab. */
-export function NoteRow({ reference, when, body, onPress, first }: { reference: string; when: string; body: string; onPress: () => void; first?: boolean }) {
+export function NoteRow({ reference, when, body, detail, onPress, onOrganize, first }: { reference: string; when: string; body: string; /** Folder and topics. */ detail?: string; onPress: () => void; /** Press and hold, or a named action for VoiceOver. */ onOrganize?: () => void; first?: boolean }) {
   const { c, gutter, rowGutter } = useTheme();
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={`${reference}, ${when}. ${body}`} onPress={onPress}
+    <Pressable accessibilityRole="button" accessibilityLabel={`${[reference, when, detail].filter(Boolean).join(", ")}. ${body}`} onPress={onPress} onLongPress={onOrganize}
+      accessibilityActions={onOrganize ? [{ name: "organize", label: "Organize" }] : undefined} onAccessibilityAction={(event) => { if (event.nativeEvent.actionName === "organize") onOrganize?.(); }}
       style={({ pressed }) => ({ paddingVertical: 14, paddingHorizontal: rowGutter, marginHorizontal: gutter - rowGutter, borderTopWidth: first ? 0 : 1, borderTopColor: c.line, backgroundColor: pressed ? c.mint : c.bg })}>
       <View style={{ flexDirection: "row", justifyContent: "space-between", gap: 10 }}>
         <Text variant="rowSub" tone="goldText" style={{ fontWeight: "600", flexShrink: 1 }}>{reference}</Text>
         <Text variant="rowSub">{when}</Text>
       </View>
       <Text variant="note" numberOfLines={3} style={{ marginTop: 3 }}>{body}</Text>
+      {detail ? <Text variant="small" numberOfLines={1} style={{ marginTop: 5 }}>{detail}</Text> : null}
     </Pressable>
   );
 }

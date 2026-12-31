@@ -13,10 +13,10 @@ function asText({ heading, body, at }: Written): string {
 
 /** Everything the person wrote that is kept on this phone, newest first. */
 export async function allNotesAsText(owner: string | null): Promise<{ text: string; count: number }> {
-  const [ayahs, notes, recordings] = await Promise.all([listAyahNotes(owner), readReflectionLibrary(), listKhutbahRecordings(owner)]);
+  const [ayahs, notes, recordings] = await Promise.all([listAyahNotes(owner), readReflectionLibrary(owner), listKhutbahRecordings(owner)]);
   const written: Written[] = [
     ...ayahs.map((row) => ({ heading: ayahReference(row.chapter, row.verse), body: row.body, at: row.updatedAt })),
-    ...notes.map((row) => ({ heading: row.title, body: localNoteText(row), at: Date.parse(row.created_at) })),
+    ...notes.map((row) => ({ heading: row.title, body: [localNoteText(row), row.main_reminder?.trim() && row.short_summary?.trim() ? `Takeaway: ${row.short_summary.trim()}` : ""].filter(Boolean).join("\n\n"), at: Date.parse(row.created_at) })),
     ...recordings.map((row) => ({
       heading: row.title?.trim() || "Khutbah recording",
       body: [

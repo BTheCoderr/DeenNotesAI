@@ -11,7 +11,9 @@ type SyncMeta = {
 };
 
 function localDayKey(d = new Date()): string {
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  // The zone is part of the key, so landing somewhere new asks for the times again.
+  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone ?? "";
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")} ${zone}`.trim();
 }
 
 export function prayerPrefsFingerprint(p: MobilePrayerLocationPrefs | null): string {

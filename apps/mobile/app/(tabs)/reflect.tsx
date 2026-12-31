@@ -1,28 +1,29 @@
-import { useLocalSearchParams, useFocusEffect, useRouter } from "expo-router";
-import { useCallback, useMemo, useState } from "react";
+import { useLocalSearchParams, useRouter } from "expo-router";
+import { useMemo, useState } from "react";
 import { FlatList, RefreshControl, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import { useDeenNotesList } from "../../src/api/hooks/useDeenNotes";
+import { LibrarySheet, INBOX, kindLabel, type LibraryView } from "../../src/components/library/LibrarySheet";
+import { OrganizeNoteSheet } from "../../src/components/library/OrganizeNote";
 import { AppScreenHeader } from "../../src/components/navigation/AppScreenHeader";
 import { SETTINGS_PROFILE_ROUTE } from "../../src/contracts/nav";
 import { ScreenErrorBoundary } from "../../src/components/ScreenErrorBoundary";
-import { labelForNoteType } from "../../src/contracts/note-types";
+import { IconButton } from "../../src/design-system/Button";
 import { Segmented, SearchField } from "../../src/design-system/Fields";
 import { Icon } from "../../src/design-system/Icon";
 import { NoteRow, SwipeRow } from "../../src/design-system/Lists";
 import { Row } from "../../src/design-system/Row";
 import { Skeleton, StateMessage } from "../../src/design-system/Status";
 import { Text } from "../../src/design-system/Text";
-import { supabase } from "../../src/lib/supabase";
+import { useLibrary } from "../../src/hooks/useLibrary";
 import { useMobileSession } from "../../src/hooks/useMobileSession";
-import { formatDurationShort } from "../../src/lib/khutbah-compose";
-import { listKhutbahRecordings } from "../../src/lib/khutbah-recordings-storage";
-import { deleteAyahNote, listAyahNotes } from "../../src/lib/notes/ayah-notes";
+import { supabase } from "../../src/lib/supabase";
+import { removeWithArrangement } from "../../src/lib/library/meta-storage";
+import type { LibraryEntry } from "../../src/lib/library/sources";
+import { WHENS } from "../../src/lib/library/when";
 import { dayLabel } from "../../src/lib/notes/day-label";
-import { filterEntries, type NoteEntry, type NoteFilter } from "../../src/lib/notes/entries";
-import { ayahReference } from "../../src/lib/quran/surah-names";
-import { appendLocalReflection, localNoteText, readReflectionLibrary, removeLocalReflection } from "../../src/lib/reflection-library";
+import { filterEntries, type NoteFilter } from "../../src/lib/notes/entries";
+import { organize, tagKey } from "../../src/lib/notes/organize";
 import { showToast } from "../../src/lib/toast";
 import { useTheme } from "../../src/theme/ThemeProvider";
 
@@ -33,92 +34,47 @@ const FILTERS: { id: NoteFilter; label: string }[] = [
   { id: "notes", label: "Notes" },
 ];
 
-function kindOf(noteType: string | null): NoteEntry["kind"] {
-  if (noteType === "quran_reflection") return "ayah";
-  if (noteType === "khutbah" || noteType === "lecture") return "khutbah";
-  return "notes";
-}
-
 function ReflectScreenInner() {
   const router = useRouter();
-  const auth = useMobileSession();
   const { c, gutter } = useTheme();
-  const owner = auth.session?.user.id ?? null;
-  const signedIn = Boolean(auth.ready && auth.accessToken);
-  const cloud = useDeenNotesList(signedIn);
-
-  const [local, setLocal] = useState<NoteEntry[] | null>(null);
+  const { auth, owner, signedIn, cloud, entries, meta, ready, missing, reload } = useLibrary();
   const [refreshing, setRefreshing] = useState(false);
   const [search, setSearch] = useState("");
-  const [filter, setFilter] = useState<NoteFilter>(useLocalSearchParams<{ show?: string }>().show === "ayah" ? "ayah" : "all");
+  const { show, journey } = useLocalSearchParams<{ show?: string; journey?: string }>();
+  const wanted = journey ? `journey:${journey}` : show;
+  const [asked, setAsked] = useState<string | undefined>(undefined);
+  // The filter, order and place in the list stay as they were when coming back from a note.
+  const [view, setView] = useState<LibraryView>({ kind: "all", order: "recent" });
+  const [organizing, setOrganizing] = useState(false);
+  const [filing, setFiling] = useState<LibraryEntry | null>(null);
+  if (wanted !== asked) {
+    setAsked(wanted);
+    if (journey) setView({ kind: "all", order: "oldest", journey });
+    else if (show === "ayah" || show === "bookmark" || show === "dua") setView({ kind: show, order: "recent" });
+  }
 
-  const reload = useCallback(async () => {
-    if (!auth.ready) return;
-    const [ayahs, notes, recordings] = await Promise.all([
-      listAyahNotes(owner).catch(() => []),
-      readReflectionLibrary(),
-      listKhutbahRecordings(owner).catch(() => []),
-    ]);
-    setLocal([
-      ...ayahs.map<NoteEntry>((row) => ({
-        id: `ayah-${row.chapter}-${row.verse}`,
-        kind: "ayah",
-        heading: ayahReference(row.chapter, row.verse),
-        body: row.body,
-        at: row.updatedAt,
-        href: `/notes/ayah-${row.chapter}-${row.verse}`,
-        remove: () => deleteAyahNote(owner, row.chapter, row.verse),
-      })),
-      ...notes.map<NoteEntry>((row) => ({
-        id: row.id,
-        kind: kindOf(row.note_type),
-        heading: row.title && row.title !== "Personal note" ? row.title : labelForNoteType(row.note_type ?? "plain"),
-        body: localNoteText(row) || row.title,
-        at: Date.parse(row.created_at),
-        href: `/notes/${row.id}`,
-        remove: async () => {
-          await removeLocalReflection(row.id);
-          return async () => {
-            await appendLocalReflection(row);
-          };
-        },
-      })),
-      ...recordings.map<NoteEntry>((row) => {
-        const markers = row.markersMs?.length ?? 0;
-        const named = Object.values(row.markerNotes ?? {}).filter(Boolean);
-        return {
-          id: row.id,
-          kind: "khutbah",
-          heading: row.title?.trim() || "Untitled recording",
-          body: row.note?.trim() || named.join(", ") || [formatDurationShort(row.durationMillis), markers ? `${markers} ${markers === 1 ? "marker" : "markers"}` : ""].filter(Boolean).join(", "),
-          at: Date.parse(row.createdAt),
-          href: `/recordings/${row.id}`,
-        };
-      }),
-    ]);
-  }, [auth.ready, owner]);
-
-  useFocusEffect(
-    useCallback(() => {
-      void reload();
-    }, [reload]),
-  );
-
-  const entries = useMemo(() => {
-    const online = (cloud.data ?? []).map<NoteEntry>((row) => ({
-      id: row.id,
-      kind: kindOf(row.note_type),
-      heading: row.title,
-      body: (row.main_reminder?.trim() || row.short_summary?.trim() || row.title) ?? "",
-      at: Date.parse(row.created_at),
-      href: `/notes/${row.id}`,
-    }));
-    const seen = new Set(online.map((row) => row.id));
-    return [...online, ...(local ?? []).filter((row) => !seen.has(row.id))].sort((a, b) => b.at - a.at);
-  }, [cloud.data, local]);
-
-  const shown = useMemo(() => filterEntries(entries, filter, search), [entries, filter, search]);
-  const waiting = local === null || (signedIn && cloud.isPending && !entries.length);
+  const folder = meta?.folders.find((row) => row.id === view.folder);
+  const folderGone = Boolean(meta && view.folder && view.folder !== INBOX && !folder);
+  const shown = useMemo(() => {
+    const placed = filterEntries(entries, view.kind, "").filter(
+      (row) =>
+        (!view.when || row.at >= view.when.from) &&
+        (!view.journey || row.journey?.slug === view.journey) &&
+        (!view.folder || folderGone || (view.folder === INBOX ? !row.folder : row.folder === view.folder)) &&
+        (!view.tag || row.tags.some((tag) => tagKey(tag) === view.tag)),
+    );
+    return organize(placed, search, view.order);
+  }, [entries, folderGone, search, view]);
+  const waiting = !ready || (signedIn && cloud.isPending && !entries.length);
+  const cloudAway = signedIn && (cloud.isError || (cloud.isPending && cloud.fetchStatus === "paused"));
+  const tagName = view.tag ? entries.flatMap((row) => row.tags).find((tag) => tagKey(tag) === view.tag) : undefined;
+  const narrowed = [
+    view.kind === "dua" || view.kind === "bookmark" ? kindLabel(view.kind) : "",
+    view.folder === INBOX ? "Inbox" : folder?.name ?? "",
+    tagName ? `#${tagName}` : "",
+    view.journey ? entries.find((row) => row.journey?.slug === view.journey)?.journey?.title ?? "A journey" : "",
+    WHENS.find((row) => row.id === view.when?.id)?.label ?? "",
+  ].filter(Boolean);
 
   async function onRefresh() {
     setRefreshing(true);
@@ -130,14 +86,14 @@ function ReflectScreenInner() {
     }
   }
 
-  async function onDelete(entry: NoteEntry) {
+  async function onDelete(entry: LibraryEntry) {
     if (!entry.remove) return;
     try {
-      const undo = await entry.remove();
+      const undo = await removeWithArrangement(owner, entry.id, entry.remove);
       await reload();
-      showToast("Note deleted", () => void undo().then(reload));
+      showToast(entry.kind === "bookmark" ? "Bookmark removed" : entry.kind === "dua" ? "Dua deleted" : "Note deleted", () => void undo().then(reload).catch(() => showToast("It could not be put back.")));
     } catch {
-      showToast("The note was not deleted. Please try again.");
+      showToast("That was not deleted. Please try again.");
     }
   }
 
@@ -146,12 +102,25 @@ function ReflectScreenInner() {
       <Text variant="secondary" style={{ marginBottom: 14 }}>
         {signedIn ? "Your thoughts, in one place. Always yours to read." : "Kept on this phone. Always yours to read."}
       </Text>
-      <SearchField label="Search notes" placeholder="Search your words" value={search} onChangeText={setSearch} />
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginRight: -10 }}>
+        <View style={{ flex: 1 }}>
+          <SearchField label="Search notes" placeholder="Words, 18:10 or #patience" value={search} onChangeText={setSearch} />
+        </View>
+        <IconButton icon="list" label="Organize" disabled={!ready} onPress={() => setOrganizing(true)} />
+      </View>
       <View style={{ height: 12 }} />
-      <Segmented label="Kind of note" value={filter} onChange={setFilter} options={FILTERS} />
-      {signedIn && cloud.isError ? (
+      <Segmented label="Kind of note" value={view.kind} onChange={(kind) => setView({ ...view, kind })} options={FILTERS} />
+      {narrowed.length ? (
+        <Row first title={narrowed.join(", ")} sub="Show everything again" trailing={<Icon name="close" size={18} color={c.muted} />} onPress={() => setView({ kind: "all", order: view.order })} />
+      ) : null}
+      {cloudAway ? (
         <Text variant="small" style={{ marginTop: 10 }}>
-          Your account’s reflections could not be reached. Notes on this phone are all here.
+          Your account’s reflections could not be reached, so they may be missing here and from search. Notes on this phone are all here.
+        </Text>
+      ) : null}
+      {missing ? (
+        <Text variant="small" style={{ marginTop: 10 }}>
+          Some of what is on this phone could not be read just now. Nothing was changed. Pull down to try again.
         </Text>
       ) : null}
     </View>
@@ -159,7 +128,8 @@ function ReflectScreenInner() {
 
   const footer = (
     <View style={{ paddingHorizontal: gutter, borderTopWidth: shown.length ? 1 : 0, borderTopColor: c.line }}>
-      <Row first title="Khutbah Studio" sub="Record, mark and listen back" leading={<Icon name="mic" color={c.goldText} />} onPress={() => router.push("/recordings")} />
+      <Row first title="Guided journeys" sub="One ayah and one reflection at a time" leading={<Icon name="mark" color={c.goldText} />} onPress={() => router.push("/events")} />
+      <Row title="Khutbah Studio" sub="Record, mark and listen back" leading={<Icon name="mic" color={c.goldText} />} onPress={() => router.push("/recordings")} />
       {signedIn ? (
         <Row title="Shape a reflection with AI" sub="Start with a few words of yours" leading={<Icon name="scroll" color={c.goldText} />} onPress={() => router.push("/compose/paste_notes")} />
       ) : null}
@@ -174,7 +144,7 @@ function ReflectScreenInner() {
       <AppScreenHeader leading={<Text variant="title">Reflections</Text>} onSettings={() => router.push(SETTINGS_PROFILE_ROUTE)} />
       <FlatList
         style={{ flex: 1 }}
-        data={shown}
+        data={waiting ? [] : shown}
         keyExtractor={(item) => item.id}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
@@ -191,13 +161,23 @@ function ReflectScreenInner() {
               <Skeleton height={22} />
             </View>
           ) : entries.length ? (
-            <StateMessage title="Nothing matches" body="Try another word or filter." />
+            <StateMessage title={folder && !search ? "Nothing in this folder yet" : "Nothing matches"} body={folder && !search ? "Open a note and choose Organize to file it here." : "Try another word or filter."} />
           ) : (
             <StateMessage title="Your first thought goes here" body="Reflect on an ayah, or just write." />
           )
         }
         renderItem={({ item, index }) => {
-          const row = <NoteRow first={index === 0} reference={item.heading} when={dayLabel(item.at)} body={item.body} onPress={() => router.push(item.href)} />;
+          const row = (
+            <NoteRow
+              first={index === 0}
+              reference={item.heading}
+              when={item.at ? dayLabel(item.at) : ""}
+              body={item.body}
+              detail={[item.pinned ? "At the top" : "", item.folderName ?? "", ...item.tags.map((tag) => `#${tag}`)].filter(Boolean).join(", ")}
+              onPress={() => router.push(item.href)}
+              onOrganize={() => setFiling(item)}
+            />
+          );
           return item.remove ? (
             <SwipeRow label={item.heading} onDelete={() => void onDelete(item)}>
               {row}
@@ -207,14 +187,23 @@ function ReflectScreenInner() {
           );
         }}
       />
+      {meta ? <LibrarySheet open={organizing} onClose={() => setOrganizing(false)} owner={owner} meta={meta} entries={entries} view={view} onView={setView} /> : null}
+      {meta && filing ? <OrganizeNoteSheet key={filing.id} open target={{ ...filing, verses: (cloudVerses(filing, meta.items[filing.id]?.verses)) }} owner={owner} meta={meta} onClose={() => setFiling(null)} /> : null}
     </SafeAreaView>
   );
 }
 
+/** The ayahs a row had before the person linked any, so only their own links can be removed. */
+function cloudVerses(entry: LibraryEntry, linked: readonly string[] = []) {
+  return entry.verses.filter((key) => !linked.includes(key));
+}
+
 export default function ReflectScreen() {
+  const auth = useMobileSession();
   return (
     <ScreenErrorBoundary scope="reflect-tab">
-      <ReflectScreenInner />
+      {/* A new person gets a new page: no search, filter or row carries over from the last account. */}
+      <ReflectScreenInner key={auth.ready ? auth.session?.user.id ?? "guest" : "waiting"} />
     </ScreenErrorBoundary>
   );
 }

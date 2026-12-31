@@ -14,6 +14,9 @@ export function SiteHeader() {
           <DeenNotesLogo size="md" />
         </Link>
         <nav className="flex items-center gap-1 text-sm font-medium" aria-label="Site">
+          <Link href="/events" className={`hidden px-4 py-3 text-ink hover:text-accent md:inline-flex ${focus}`}>
+            Journeys
+          </Link>
           <Link
             href="/#plus"
             className={`hidden px-4 py-3 text-ink hover:text-accent sm:inline-flex ${focus}`}

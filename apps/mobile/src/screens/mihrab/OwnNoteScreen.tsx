@@ -6,6 +6,9 @@ import { KeyboardAvoidingView, Platform, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Button, IconButton } from "../../design-system/Button";
+import { ShareSheet } from "../../components/share/ShareSheet";
+import { useLibraryMeta } from "../../hooks/useLibrary";
+import { NoteOrganizer } from "../../components/library/OrganizeNote";
 import { HeaderBar } from "../../design-system/Chrome";
 import { NoteInput } from "../../design-system/Fields";
 import { AyahQuote } from "../../design-system/Quran";
@@ -13,6 +16,7 @@ import { ErrorNote, Skeleton, StateMessage } from "../../design-system/Status";
 import { Text } from "../../design-system/Text";
 import { useAutosave } from "../../hooks/useAutosave";
 import { useAyah } from "../../hooks/useAyah";
+import { removeWithArrangement } from "../../lib/library/meta-storage";
 import { safeBack } from "../../lib/navigation/safe-back";
 import { deleteAyahNote, getAyahNote, saveAyahNote } from "../../lib/notes/ayah-notes";
 import { dayLabel } from "../../lib/notes/day-label";
@@ -21,7 +25,7 @@ import { appendLocalReflection, localNoteText, readReflectionLibrary, removeLoca
 import { showToast } from "../../lib/toast";
 import { useTheme } from "../../theme/ThemeProvider";
 
-type Loaded = { title: string; body: string; at: number };
+type Loaded = { title: string; body: string; at: number; /** Written beside a journey reflection. */ takeaway?: string };
 type Source = {
   load: () => Promise<Loaded | null>;
   save: (text: string) => Promise<void>;
@@ -31,7 +35,7 @@ type Source = {
 /** A note the person wrote themselves, on an ayah or on its own. It opens ready to edit and needs no account. */
 export function OwnNoteScreen({ id, owner }: { id: string; owner: string | null }) {
   const at = /^ayah-(\d{1,3})-(\d{1,3})$/.exec(id);
-  return at ? <AyahNote chapter={Number(at[1])} verse={Number(at[2])} owner={owner} /> : <PlainNote id={id} />;
+  return at ? <AyahNote chapter={Number(at[1])} verse={Number(at[2])} owner={owner} /> : <PlainNote id={id} owner={owner} />;
 }
 
 function AyahNote({ chapter, verse, owner }: { chapter: number; verse: number; owner: string | null }) {
@@ -43,10 +47,11 @@ function AyahNote({ chapter, verse, owner }: { chapter: number; verse: number; o
     return row ? { title: reference, body: row.body, at: row.updatedAt } : null;
   }, [chapter, owner, reference, verse]);
   const save = useCallback((text: string) => saveAyahNote(owner, chapter, verse, text), [chapter, owner, verse]);
-  const remove = useCallback(() => deleteAyahNote(owner, chapter, verse), [chapter, owner, verse]);
+  const remove = useCallback(() => removeWithArrangement(owner, `ayah-${chapter}-${verse}`, () => deleteAyahNote(owner, chapter, verse)), [chapter, owner, verse]);
   return (
     <Editor
       source={{ load, save, remove }}
+      verse={`${chapter}:${verse}`}
       limit={AYAH_NOTE_LIMIT}
       above={
         ayah.content ? (
@@ -62,29 +67,39 @@ function AyahNote({ chapter, verse, owner }: { chapter: number; verse: number; o
           </View>
         )
       }
-      below={<Button kind="quiet" label="Open in the Quran" onPress={() => router.push(`/quran/${chapter}?ayahStart=${verse}&mode=continueReading`)} style={{ marginTop: 18 }} />}
+      below={
+        <>
+          <NoteOrganizer target={{ id: `ayah-${chapter}-${verse}`, heading: reference, verses: [`${chapter}:${verse}`] }} owner={owner} />
+          <Button kind="quiet" label="Write another reflection on this ayah" onPress={() => router.push(`/compose/plain_note?verse=${chapter}:${verse}`)} style={{ marginTop: 18 }} />
+        </>
+      }
     />
   );
 }
 
-function PlainNote({ id }: { id: string }) {
+function PlainNote({ id, owner }: { id: string; owner: string | null }) {
   const load = useCallback(async () => {
-    const row = (await readReflectionLibrary()).find((item) => item.id === id);
+    const row = (await readReflectionLibrary(owner)).find((item) => item.id === id);
     if (!row) return null;
-    return { title: row.title && row.title !== "Personal note" ? row.title : "Note", body: localNoteText(row), at: Date.parse(row.created_at) };
-  }, [id]);
-  const save = useCallback((text: string) => updateLocalReflectionText(id, text), [id]);
-  const remove = useCallback(async () => {
-    const row = (await readReflectionLibrary()).find((item) => item.id === id);
-    await removeLocalReflection(id);
-    return async () => {
-      if (row) await appendLocalReflection(row);
-    };
-  }, [id]);
-  return <Editor source={{ load, save, remove }} />;
+    return { title: row.title && row.title !== "Personal note" ? row.title : "Note", body: localNoteText(row), at: Date.parse(row.created_at), takeaway: row.main_reminder?.trim() ? row.short_summary?.trim() || undefined : undefined };
+  }, [id, owner]);
+  const save = useCallback((text: string) => updateLocalReflectionText(id, text, owner), [id, owner]);
+  const remove = useCallback(
+    () =>
+      removeWithArrangement(owner, id, async () => {
+        const row = (await readReflectionLibrary(owner)).find((item) => item.id === id);
+        await removeLocalReflection(id, owner);
+        return async () => {
+          if (row) await appendLocalReflection(row, owner);
+        };
+      }),
+    [id, owner],
+  );
+  const verse = useLibraryMeta(owner)?.items[id]?.verses?.[0];
+  return <Editor source={{ load, save, remove }} verse={verse} below={<NoteOrganizer target={{ id, heading: "Your note" }} owner={owner} />} />;
 }
 
-function Editor({ source, above, below, limit }: { source: Source; above?: React.ReactNode; below?: React.ReactNode; limit?: number }) {
+function Editor({ source, verse, above, below, limit }: { source: Source; /** Put on the card when this note is shared. */ verse?: string; above?: React.ReactNode; below?: React.ReactNode; limit?: number }) {
   const { load, save, remove } = source;
   const router = useRouter();
   const navigation = useNavigation();
@@ -93,6 +108,7 @@ function Editor({ source, above, below, limit }: { source: Source; above?: React
   const [note, setNote] = useState<Loaded | null | undefined>(undefined);
   const [text, setText] = useState("");
   const [broken, setBroken] = useState(false);
+  const [sharing, setSharing] = useState(false);
   const autosave = useAutosave(save);
   const back = () => safeBack(router, navigation, "/(tabs)/reflect");
 
@@ -157,11 +173,19 @@ function Editor({ source, above, below, limit }: { source: Source; above?: React
                 {blank ? "Your last words are kept until you write something new." : autosave.state === "saving" ? "Saving…" : autosave.state === "saved" ? "Saved on this phone" : `${dayLabel(note.at)}. Edits save as you type.`}
               </Text>
               {autosave.state === "failed" ? <ErrorNote>That did not save. Your words are still here. Keep typing or go back to try again.</ErrorNote> : null}
+              {note.takeaway ? (
+                <View style={{ marginTop: 18 }}>
+                  <Text variant="rowTitle">One thing to take with you</Text>
+                  <Text variant="note" style={{ marginTop: 4 }}>{note.takeaway}</Text>
+                </View>
+              ) : null}
               {below}
+              <Button kind="text" label="Share a card" disabled={blank} onPress={() => setSharing(true)} style={{ marginTop: 10 }} />
             </>
           )}
         </ScrollView>
       </KeyboardAvoidingView>
+      {sharing ? <ShareSheet title="Share a card" verse={verse} words={text} wordsLabel={note?.title === "Friday takeaway" ? "Friday takeaway" : "My reflection"} onClose={() => setSharing(false)} /> : null}
     </View>
   );
 }

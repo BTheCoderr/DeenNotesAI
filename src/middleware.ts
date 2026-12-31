@@ -9,5 +9,5 @@ export async function middleware(request: NextRequest) {
 
 /** Pages only. The API routes check their own session, and the iPhone app calls them with a token. */
 export const config = {
-  matcher: ["/app/:path*", "/login", "/signup"],
+  matcher: ["/app/:path*", "/developer/:path*", "/login", "/signup"],
 };
