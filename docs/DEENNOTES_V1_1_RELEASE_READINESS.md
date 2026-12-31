@@ -1,69 +1,48 @@
-# DeenNotes V1.1 release readiness
+# DeenNotes 1.1 release readiness
 
-The application is not production-ready. Automated checks passed for tests, typecheck, lint, Expo Doctor, dependency check, and iOS export. Live Activities, purchases, audio hardware, and visual QA still need a physical iPhone and, for Lock Screen countdowns, a native build that this task did not create.
+Updated 2026-12-30, for branch `release/1.1-consolidation`. The code is a release candidate. It is not in the App Store, not on TestFlight, and nobody has tried it on an iPhone.
 
-## Implemented and verified
+## Checked on this branch
 
-- Local Mihrab Plus screen is the primary subscription experience. Hosted RevenueCat paywalls are unused.
-- RevenueCat still supplies offerings, localized prices, eligibility, purchases, restoration, and entitlements.
-- Ramadan companion includes the live countdown, preparation, Quran and charity goals, intentions, duas, journals, last ten nights, Eid recap, Shawwal planner, and development date previews.
-- Support, legal, privacy, folders, and widget settings pages use the Mihrab layout.
-- Continue reading, local reflections, and Salah planner keys are account-scoped. Account deletion clears those owner keys plus recordings, notes, drafts, and widget snapshots.
-- Explicit Plus actions remain reachable during prayer and other active tasks. Unsolicited invitations stay suppressed.
-- `npm test`: 98 passed, 1 skipped.
-- `npm run mobile:typecheck`: passed.
-- `npm run lint --workspace=mobile`: 0 errors, 0 warnings.
-- `npm run mobile:doctor`: 20/20.
-- `npx expo install --check`: up to date.
-- `npx expo export --platform ios`: succeeded.
-- Metro on port 8082 remained available. Port 8081 was not stopped.
+| Check | Result |
+| --- | --- |
+| Tests | 373 passed. The AI budget test needs PostgreSQL and was also run on its own, and passed |
+| Types and lint, website and app | Passed |
+| Website production build | Passed. All ten event pages open, an unknown one says "not found" |
+| iPhone bundle (`expo export`) | Passed |
+| Expo Doctor | 18 of 18 |
+| iOS project (`expo prebuild`) | Generates, with the widget and Live Activity in one extension. Not compiled |
+| Widget | Drawn with the real `expo-widgets` runtime, all sizes. Not seen on an iPhone |
+| Event links | All ten open from a cold start as a guest, in a browser. A link opened before setup is kept for after it |
+| Large text (2x), dark mode, iPad | Main screens looked at in a browser |
+| Database | All tables have row level security. Nobody but the server can read the AI counters |
 
-## Implemented but awaiting device verification
+## Waiting for the owner
 
-- Quick settings sheets, Settings search, Today customization, and Ramadan companion layout.
-- Draft restore, welcome-back copy, and rest-mode presentation.
-- Contextual premium sheet dismissal and return to the previous screen.
-- Local Plus screen pricing, savings, restore, and unavailable states.
-- Audio playback, recording coordination, and account cleanup.
-- Light/dark mode, Dynamic Type, VoiceOver, Arabic rendering, and safe areas.
+1. **Ayahs and pictures.** Done on 2026-12-31. `docs/EVENT_APPROVALS.md` lists them, and a changed ayah loses its approval.
+2. **Merging.** `main` deploys the website by itself. The event pages are not live until then, and the app shares links to them, so merge before the app is released.
+3. **An iPhone build.** Then `docs/DEENNOTES_V1_1_DEVICE_QA.md` on a real iPhone and iPad.
+4. **App Store Connect.** Events 01 and 02 must not go live before a version that opens them. Read the badge, purpose, dates and deep link of all ten and compare them with `src/shared/events.ts`.
 
-## Partially implemented
+## Settings to check by hand
 
-- Some device preferences such as learning mode, continuity, and reading size remain shared on the device rather than owner-scoped.
-- Sign-out clears the widget snapshot and query cache, and leaves that account’s local notes in place for a later sign-in.
-- Automated tests cover engines more thoroughly than screen flows.
-- The skipped generation-budget test can run locally with PostgreSQL. `pg_config`, `initdb`, and `psql` are not installed on this machine.
+- Netlify: `AI_PROVIDER=groq`, `GROQ_MODEL=openai/gpt-oss-20b`, `AI_DAILY_REQUEST_CAP=5`. Without a cap the AI is off, which is the safe side.
+- Usage counts: off, and they stay off. Turning them on takes `EXPO_PUBLIC_PRODUCT_ANALYTICS=true` in the build, the App Store privacy answers, and a Sentry plan whose free limit is enough. People still have to say yes in Settings.
+- Universal links: prepared and off. Steps are in `docs/EVENTS.md`.
 
-## Blocked
+## Subscriptions
 
-- Live Activity Lock Screen and Dynamic Island verification is blocked in Expo Go.
-- This task forbade prebuild and EAS, so no native widget binary was produced.
+- The app shows its own Plus screen for the `default` offering and for all ten test offerings (`apps/mobile/src/lib/purchases/paywall-experiment.ts`). The screens differ only in look, words, order, timing or the plan chosen first. Plans, prices and benefits never differ.
+- Prices always come from the App Store. Weekly is not offered.
+- All five experiments are drafts at 100% of new customers. Start **one**, only after purchase and restore work on a real iPhone, and only with enough new customers for an answer.
+- The App Store and RevenueCat count different things: store visits, new customers and purchases are totals. They cannot be joined into one funnel for each person.
 
-## Requires a new native build
+## Measuring where people come from
 
-- `expo-widgets` plugin configuration, Live Activity extension, Lock Screen layout, Dynamic Island presentations, and authorization prompts.
-- Confirmation that `NSSupportsLiveActivities` is present after a future prebuild.
+Apple does this without code in the app. In App Store Connect, App Analytics, make a campaign link for each place a link is posted, and a custom product page for each audience. Event results are under In-App Events. `/developer/analytics` can read Apple's CSV files in the browser.
 
-## Requires external dashboard configuration
+## Known limits
 
-- Confirm RevenueCat offerings still expose monthly `deennotes_premium_monthly` and annual `deennotes_premium_yearly`.
-- Confirm the entitlement identifier expected by the app.
-- Do not change live offerings until those checks are done by hand.
-
-## Remaining production blockers
-
-- No physical-device QA evidence.
-- No native Live Activity build.
-- RevenueCat dashboard not reviewed in this pass.
-- Unknown membership and Expo Go purchase unavailability must be rechecked on a store build.
-- The AI generation budget integration test was skipped because local PostgreSQL is absent.
-
-## Local preview
-
-1. Use Node 22.
-2. From `apps/mobile`, keep Metro on 8082: `npx expo start --go --port 8082 --lan`.
-3. Do not stop a separate process on 8081.
-4. Open Expo Go against the machine LAN address on port 8082.
-5. Expect Live Activity controls to explain that Expo Go cannot show Lock Screen countdowns.
-6. Expect App Store purchases to be unavailable in Expo Go when the configured key is an App Store key.
-7. In a development bundle, Prayer → Ramadan includes date previews for every seasonal state.
+- Setup has five short pages after the welcome, and each can be skipped. The design is frozen, so none were removed.
+- iOS decides when a widget redraws. It is given a week of times, and asks people to open the app when they run out.
+- `npm audit` reports advisories in Next's own PostCSS, `sharp`, `zod` 3 and the Expo tools. Every fix is a major version, so they are left for after 1.1.

@@ -12,13 +12,12 @@ import { SearchField } from "../../src/design-system/Fields";
 import { Sheet } from "../../src/design-system/Sheet";
 import { Text } from "../../src/design-system/Text";
 import { useMobileSession } from "../../src/hooks/useMobileSession";
-import { usePremium } from "../../src/hooks/usePremium";
 import { clearAllLocalPersistedAppData } from "../../src/lib/account/clear-local-user-state";
 import { usesApple } from "../../src/lib/account/social-sign-in";
 import { copyGuestLibrary, hasGuestLibrary } from "../../src/lib/notes/guest-notes";
-import { logoutRevenueCatIfConfigured } from "../../src/lib/purchases/revenuecat-bootstrap";
+import { stopPrayerLiveActivity } from "../../src/lib/live-activity/runtime";
 import { supabase } from "../../src/lib/supabase";
-import { clearWidgetSnapshot } from "../../src/lib/widget-snapshot";
+import { removeOldWidgetCopy } from "../../src/lib/widget/prayer-widget";
 import { showToast } from "../../src/lib/toast";
 import { SettingsPage } from "../../src/screens/mihrab/SettingsPage";
 
@@ -26,7 +25,6 @@ export default function AccountSettingsScreen() {
   const router = useRouter();
   const queryClient = useQueryClient();
   const auth = useMobileSession();
-  const { refreshPremiumStatus } = usePremium();
   const [busy, setBusy] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleteTyping, setDeleteTyping] = useState("");
@@ -60,10 +58,8 @@ export default function AccountSettingsScreen() {
     if (!supabase) return;
     setBusy(true);
     try {
-      await logoutRevenueCatIfConfigured().catch(() => {});
       const { error } = await supabase.auth.signOut();
       queryClient.clear();
-      await clearWidgetSnapshot();
       if (error) Alert.alert("Sign out incomplete", "Please retry before sharing this device.");
     } catch {
       Alert.alert("Check sign out", "Please try signing out again before sharing this device.");
@@ -80,12 +76,11 @@ export default function AccountSettingsScreen() {
     try {
       await deleteAccountOnServer(auth.accessToken);
       let incomplete = false;
-      try { await logoutRevenueCatIfConfigured(); } catch { incomplete = true; }
       try { if ((await supabase.auth.signOut()).error) incomplete = true; } catch { incomplete = true; }
       try { await clearAllLocalPersistedAppData(owner); } catch { incomplete = true; }
-      try { await refreshPremiumStatus(); } catch { incomplete = true; }
       queryClient.clear();
-      try { await clearWidgetSnapshot(); } catch { incomplete = true; }
+      try { await removeOldWidgetCopy(); } catch { incomplete = true; }
+      await stopPrayerLiveActivity().catch(() => {});
       setDeleteOpen(false);
       Alert.alert("Account deleted", [
         incomplete ? "The account was removed. Some device cleanup may need a restart." : "Your account and this account’s local data were removed.",

@@ -1,101 +1,90 @@
-# DeenNotes V1.1 device QA
+# DeenNotes 1.1 device test
 
-This checklist is for a physical iPhone. Expo Go can preview most JavaScript screens. Live Activities, App Store purchases, and Lock Screen presentation cannot be verified in Expo Go.
+Needs an iPhone and an iPad with a real build (TestFlight), not Expo Go. Write the build number, phone and iOS version beside each result. Use a Sandbox Apple Account for purchases.
 
-Do not treat a simulator or Expo Go pass as production evidence.
+## 1. Update from the App Store version
 
-## Preview
+- [ ] Before updating: as a guest, make two notes and one recording. Update over the top. All three are still there and the recording plays.
+- [ ] Khutbah Studio, "Look for older recordings": the number it gives is true.
+- [ ] Sign in. Account offers to bring in earlier notes and recordings, and none are lost.
 
-1. Keep DeenNotes Metro on port 8082.
-2. Leave any other Metro process on 8081 alone.
-3. Open Expo Go and connect to the DeenNotes bundler on 8082.
-4. Live Activities need a later development build. That build was not created in this pass.
+## 2. Recording
 
-## Navigation
+- [ ] First recording asks for the microphone. Say no, then go back: nothing is stuck. Allow it in Settings and try again.
+- [ ] The level moves with your voice. Add two markers.
+- [ ] Lock the phone for five minutes while recording. The recording is whole.
+- [ ] Take a phone call while recording. What was recorded before it is kept.
+- [ ] Force quit while recording. On the next visit the recording is listed, or the app says plainly that it is not.
+- [ ] Leave the page while the microphone is starting, and again while recording.
+- [ ] Discard asks first, and removes it.
+- [ ] Play a recitation, then record: they never sound together.
 
-- [ ] Reflect, Today, Create, Quran, and Prayer are the only bottom items.
-- [ ] Create opens the creation sheet and does not become a selected tab.
-- [ ] The settings gear on Reflect, Today, Quran, and Prayer opens Settings.
-- [ ] Settings shows the title and a Close button.
-- [ ] Close returns to the originating screen.
-- [ ] A settings deep link with no history returns to Today.
-- [ ] Prayer and Quran keep the last selected segment after leaving the tab.
-- [ ] Unsaved compose text is still present after leaving and returning.
-- [ ] Every secondary screen has Back, Close, or Done.
-- [ ] The floating blue gear, if visible, is Expo Go tooling rather than a second app settings control.
+## 3. Writing
 
-## Settings
+- [ ] Write beside an ayah, force quit, come back: the words are there, on that ayah only.
+- [ ] Start an AI reflection as a guest, sign in halfway: the words come along.
+- [ ] Sign out and into another account: none of the first account's notes, drafts, recordings, rest mode or Plus show.
+- [ ] The keyboard never covers the line being typed: note, ayah reflection, recording note, city search, sign in.
 
-- [ ] The gear on all four tabs opens Settings over the page you were on.
-- [ ] Close returns to that page from any depth. Swiping down does the same.
-- [ ] Changing reciter, appearance or calculation method updates the rest of the app immediately.
-- [ ] After signing in, Account offers to bring in earlier notes and recordings, and none are lost.
+## 4. Quran
 
-## Today and Ramadan
+- [ ] Listen, lock the phone, use the Lock Screen controls, take a call, connect Bluetooth.
+- [ ] Repeat, speed, next, previous and changing reciter.
+- [ ] Airplane mode: a saved surah plays, saved text is labelled, and the rest says what is missing.
+- [ ] Open three tafsirs. Each names its source. Share an ayah as a picture and as text.
 
-- [ ] Today sections can be hidden, restored, reordered with buttons, and reset.
-- [ ] Hidden sections do not leave empty cards.
-- [ ] Ramadan companion is available without Plus.
-- [ ] Before Ramadan, the countdown uses local prayer timestamps and shows the moon-sighting note.
-- [ ] During Ramadan, the countdown switches at Fajr and Maghrib.
-- [ ] Last ten nights copy does not claim certainty about Laylat al-Qadr.
-- [ ] Rest mode does not pressure fasting or worship logging.
-- [ ] Development date previews appear only in a development bundle and can show before, during, last ten, Eid, post-Ramadan, and next preparation.
-- [ ] Changing city, timezone, or Hijri adjustment refreshes the companion.
+## 5. Prayer, widget and countdown
 
-## Live Activities
+- [ ] Times match your masjid's calendar. Change the method, the school and the city.
+- [ ] Qibla against a compass you trust, away from metal.
+- [ ] A reminder arrives on time. On Friday at midday only one arrives.
+- [ ] Home Screen: add the small and medium Next prayer widget. Lock Screen: the wide one and the one above the clock. Light and dark.
+- [ ] The widget moves on by itself when a prayer begins, without opening the app.
+- [ ] Change city: the widget follows. Tap it: Prayer opens.
+- [ ] Start a Lock Screen countdown. It ends by itself. See it in the Dynamic Island.
+- [ ] Rest mode on, restart the phone: it is still on. Journey reminders are quiet.
 
-- [ ] Expo Go explains that Lock Screen countdowns need the iPhone app.
-- [ ] On a development build, Settings, Times and reminders, defaults all countdowns off.
-- [ ] Start is refused when the target is more than eight hours away or already passed.
-- [ ] A second start does not create a duplicate activity.
-- [ ] Lock Screen and Dynamic Island show the Mihrab mark, native countdown, and local time.
-- [ ] No reflection, dua, or note text appears on the Lock Screen.
-- [ ] The development two-minute preview is absent from a production build.
-- [ ] Foreground return reconciles an expired activity.
+## 6. Plus
 
-## Subscriptions
+- [ ] Prices are in your App Store's currency and match the App Store sheet.
+- [ ] Buy monthly, cancel the sheet, buy again. Plus is on before the page closes.
+- [ ] Tap Subscribe twice quickly: one sheet.
+- [ ] Delete the app, install it, Restore: Plus is back. Restore with nothing bought says so.
+- [ ] Sign out and in with another account during a purchase: the app does not give Plus to the wrong one.
+- [ ] Let a Sandbox subscription run out: Plus turns off, and nothing you made is lost.
+- [ ] Airplane mode with Plus: it stays on.
 
-- [ ] No full-screen paywall appears in the first session.
-- [ ] Explicit Plus actions remain reachable.
-- [ ] Active subscribers are not promoted.
-- [ ] Unknown membership is not described as free.
-- [ ] Reading, playback, recording, prayer, Qibla, and composition are not interrupted by an unsolicited invitation.
-- [ ] Prices come from the store, not from hardcoded values.
-- [ ] Trial wording appears only when the store returns an introductory offer.
-- [ ] Restore, manage, terms, privacy, and close are visible.
-- [ ] Expo Go with an App Store key explains that purchases are unavailable.
+## 7. Events
 
-## AI and drafts
+Send each link to yourself in Messages. Closed: swipe the app away first. Open: leave it in the background.
 
-- [ ] Personal quota exhaustion can explain Plus without claiming unlimited AI.
-- [ ] Shared daily capacity exhaustion does not show an upgrade prompt.
-- [ ] The draft remains, and Save as a personal note is available.
-- [ ] AI consent can be granted and withdrawn in Settings.
+| Link `deennotes://events/…` | Guest, closed | Guest, open | Signed in, closed | Signed in, open | Website page |
+| --- | --- | --- | --- | --- | --- |
+| 7-days-of-quran | | | | | |
+| gentle-return | | | | | |
+| prepare-for-ramadan | | | | | |
+| ramadan-companion | | | | | |
+| last-ten-nights | | | | | |
+| after-ramadan | | | | | |
+| 30-days-of-gratitude | | | | | |
+| quran-journal | | | | | |
+| discover-al-fatihah | | | | | |
+| month-of-reflection | | | | | |
 
-## Audio and recording
+- [ ] A made-up name says the journey was not found.
+- [ ] On a new install, open a link first: after setup, that journey opens.
+- [ ] Join, keep a day, close the app, come back: the place is kept. Invite a friend: the link opens.
 
-- [ ] Surah and ayah playback, pause, resume, previous, next, repeat, and speed.
-- [ ] Reciter change and highlight follow playback.
-- [ ] Offline cache miss recovers without losing the reading place.
-- [ ] Quran audio and khutbah recording do not play over each other.
-- [ ] Guest recordings, account switch, and account deletion cleanup.
-- [ ] Background playback and interruptions on a locked phone.
+## 8. Reading it another way
 
-## Accessibility and layout
+- [ ] VoiceOver through Today, the reader, a recording and Plus. Every button says what it does.
+- [ ] The largest text size on the same pages. Nothing is cut off, and the Arabic marks are whole.
+- [ ] Reduce Motion, and dark mode.
+- [ ] iPad: upright, sideways and Split View.
 
-Test 375×667, 390×844, 393×852, and 430×932.
+## 9. Account and privacy
 
-- [ ] Light and dark mode.
-- [ ] Dynamic Type.
-- [ ] VoiceOver labels on gear, Close, Back, and countdown actions.
-- [ ] Reduce Motion.
-- [ ] Arabic diacritics are not clipped.
-- [ ] Safe areas and keyboard avoidance on compose and city search.
-- [ ] Content is not hidden under the tab bar.
-
-## Analytics
-
-- [ ] With consent off, no product metrics are sent.
-- [ ] With consent on, paywall events contain only generic categories.
-- [ ] Quran history, prayer behavior, notes, duas, recordings, intentions, and precise location are absent.
+- [ ] Sign in with Apple, Google and email.
+- [ ] Delete a test account. Sign in again: nothing is there. The countdown is gone.
+- [ ] AI help: turn it off, and nothing is sent. The sixth free AI reflection is refused and the words are kept.
+- [ ] Settings, Privacy and AI: "Share usage counts" is off on a new install.

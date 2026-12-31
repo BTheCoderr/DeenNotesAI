@@ -112,16 +112,35 @@ export function AyahQuote({ ayah, large }: { ayah: AyahContent; large?: boolean 
 }
 
 /** Rendered on screen, then captured for sharing. Never carries the person's own note. */
-export function ShareCard({ ayah, surahName }: { ayah: AyahContent; surahName: string }) {
+type ShareCardProps = {
+  ayah?: { key: string; arabic: string; translation: string; source: string };
+  reference?: string;
+  /** The person's own writing, always set apart from the Quran and named as theirs. */
+  words?: string;
+  wordsLabel?: string;
+};
+
+/** Grows with what is on it, so nothing is ever cut off. */
+export function ShareCard({ ayah, reference, words, wordsLabel }: ShareCardProps) {
   return (
     <View style={{ backgroundColor: fixed.cardBg, borderRadius: radius.card, paddingVertical: 26, paddingHorizontal: 22, overflow: "hidden", alignItems: "center" }}>
       <View style={{ position: "absolute", right: -70, top: -60 }}><GhostMark width={280} opacity={0.08} /></View>
-      <ArabicText center scaled={false} size={29} style={{ color: fixed.cardInk }}>{ayah.arabic}</ArabicText>
-      <TranslationText center size={19} style={{ color: fixed.cardInk }}>{ayah.translation}</TranslationText>
-      <Text variant="small" center style={{ color: fixed.cardMuted, marginTop: 12, marginBottom: 20 }}>{`${surahName} ${ayah.verseKey}, ${ayah.source}`}</Text>
+      {ayah ? (
+        <>
+          <ArabicText center scaled={false} size={29} style={{ color: fixed.cardInk }}>{ayah.arabic}</ArabicText>
+          <TranslationText center size={19} maxFontSizeMultiplier={1} style={{ color: fixed.cardInk }}>{ayah.translation}</TranslationText>
+          <Text variant="small" center maxFontSizeMultiplier={1} style={{ color: fixed.cardMuted, marginTop: 12, marginBottom: 20 }}>{`${reference ?? ayah.key}, ${ayah.source}`}</Text>
+        </>
+      ) : null}
+      {words ? (
+        <View style={{ alignSelf: "stretch", marginBottom: 20, ...(ayah ? { borderTopWidth: 1, borderTopColor: fixed.launchGold, paddingTop: 16 } : {}) }}>
+          <Text variant="small" center maxFontSizeMultiplier={1} style={{ color: fixed.launchGold, marginBottom: 6 }}>{wordsLabel}</Text>
+          <TranslationText center size={19} maxFontSizeMultiplier={1} style={{ color: fixed.cardInk }}>{words}</TranslationText>
+        </View>
+      ) : null}
       <View style={{ flexDirection: "row", alignItems: "center", gap: 9 }}>
         <Mark height={28} page={fixed.cardInk} />
-        <Text variant="subheading" style={{ color: fixed.cardInk }}>DeenNotes</Text>
+        <Text variant="subheading" maxFontSizeMultiplier={1} style={{ color: fixed.cardInk }}>DeenNotes</Text>
       </View>
     </View>
   );

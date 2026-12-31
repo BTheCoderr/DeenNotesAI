@@ -61,3 +61,14 @@ export function prayerRowState(name: PrayerName, epoch: number | null, now: numb
   if (next && next.name === name && next.at != null && Math.abs(next.at - epoch) < 12 * 3_600_000) return "next";
   return epoch <= now ? "past" : "later";
 }
+
+/** False when the phone's clock and the city's clock differ, which usually means someone has travelled. */
+export function sameClockAsPhone(now: number, zone?: string): boolean {
+  if (!zone) return true;
+  const clock = (timeZone?: string) => new Intl.DateTimeFormat("en-GB", { day: "numeric", hour: "2-digit", minute: "2-digit", timeZone }).format(now);
+  try {
+    return clock(zone) === clock();
+  } catch {
+    return true;
+  }
+}

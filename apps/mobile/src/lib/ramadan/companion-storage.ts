@@ -37,7 +37,7 @@ export function normalizeRamadanCompanion(input: unknown): RamadanCompanionState
   const row = input as Record<string, unknown>;
   if (row.version !== 1) return normalizeRamadanCompanion(null);
   const strings = (value: unknown) =>
-    Array.isArray(value) ? value.filter((item): item is string => typeof item === "string" && item.trim().length > 0).map((item) => item.trim()).slice(0, 20) : [];
+    Array.isArray(value) ? value.filter((item): item is string => typeof item === "string" && item.trim().length > 0).map((item) => item.trim()) : [];
   const checklist: Record<string, boolean> = {};
   if (row.checklist && typeof row.checklist === "object") {
     for (const [key, value] of Object.entries(row.checklist as Record<string, unknown>)) {

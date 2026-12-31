@@ -53,12 +53,25 @@ async function finishRecorder(rec: AudioRecorder): Promise<{ uri: string | null;
   return { uri, durationMillis, error };
 }
 
+async function hasAudio(uri: string | null): Promise<boolean> {
+  if (!uri) return false;
+  try {
+    const info = await FileSystem.getInfoAsync(uri);
+    return info.exists && info.size > 0;
+  } catch {
+    return false;
+  }
+}
+
+/** Shorter than this is a tap by mistake, not a khutbah. */
+const WORTH_KEEPING_MS = 1000;
+
 export type KhutbahRecorderPhase = "idle" | "recording" | "paused" | "interrupted";
 
 /**
  * Lightweight recorder for khutbah capture. Pause/resume is only offered on Android; iOS uses Stop.
  */
-export function useKhutbahRecorder(): {
+export function useKhutbahRecorder(keepUnfinished: (recorded: { uri: string; durationMillis: number }) => Promise<void>): {
   phase: KhutbahRecorderPhase;
   starting: boolean;
   elapsedMs: number;
@@ -84,6 +97,10 @@ export function useKhutbahRecorder(): {
   const [startFailed, setStartFailed] = useState(false);
 
   const supportsPauseResume = Platform.OS === "android";
+  const keep = useRef(keepUnfinished);
+  useEffect(() => {
+    keep.current = keepUnfinished;
+  }, [keepUnfinished]);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -92,10 +109,18 @@ export function useKhutbahRecorder(): {
       const rec = recordingRef.current;
       recordingRef.current = null;
       if (rec) {
-        void finishRecorder(rec).then(({ uri }) => removeTemp(uri)).finally(() => {
-          setKhutbahRecordingActive(false);
-          void restorePlaybackMode();
-        });
+        // The page can close without a choice, for example when the account changes. What was recorded is kept.
+        const save = keep.current;
+        void finishRecorder(rec)
+          .then(async ({ uri, durationMillis }) => {
+            if (uri && durationMillis >= WORTH_KEEPING_MS && (await hasAudio(uri))) await save({ uri, durationMillis });
+            else await removeTemp(uri);
+          })
+          .catch((err) => captureAppIssue("khutbah_record_keep", err))
+          .finally(() => {
+            setKhutbahRecordingActive(false);
+            void restorePlaybackMode();
+          });
       }
     };
   }, []);
@@ -225,14 +250,17 @@ export function useKhutbahRecorder(): {
     }
     const result = await finishRecorder(rec);
     try {
-      if (result.error) throw result.error;
+      if (result.error) {
+        captureAppIssue("khutbah_record_stop", result.error);
+        if (!(await hasAudio(result.uri))) throw result.error;
+        Alert.alert("Recording interrupted", "The phone stopped this recording early. What it captured is kept. Listen to it to check.");
+      }
       const dur = result.durationMillis > 0 ? result.durationMillis : elapsedMs;
       setPhase("idle");
       setElapsedMs(0);
       return { uri: result.uri, durationMillis: dur };
-    } catch (err) {
+    } catch {
       await removeTemp(result.uri);
-      captureAppIssue("khutbah_record_stop", err);
       Alert.alert(
         "Recording interrupted",
         "The phone could not finish the file, so this recording was not kept.",

@@ -1,10 +1,11 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { useRootNavigationState, useRouter, useSegments } from "expo-router";
+import { usePathname, useRootNavigationState, useRouter, useSegments } from "expo-router";
 import { useEffect, useState, type ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
 
 import { LaunchMark } from "../design-system/Mark";
 import { Wordmark } from "../design-system/Wordmark";
+import { keepPendingEvent } from "../lib/journeys/pending-link";
 import { fixed } from "../theme/tokens";
 
 const ONBOARDING_KEY = "deennotes.mobile.onboarding.v1";
@@ -13,6 +14,7 @@ const ONBOARDING_KEY = "deennotes.mobile.onboarding.v1";
 export function MihrabLaunchGate({ children }: { children: ReactNode }) {
   const router = useRouter();
   const segments = useSegments();
+  const pathname = usePathname();
   const navigationState = useRootNavigationState();
   const [bootstrapped, setBootstrapped] = useState(false);
   const root = segments[0];
@@ -22,15 +24,20 @@ export function MihrabLaunchGate({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!navigationState?.key || skipGate) return;
     let alive = true;
-    void AsyncStorage.getItem(ONBOARDING_KEY).then((done) => {
+    void AsyncStorage.getItem(ONBOARDING_KEY).then(async (done) => {
       if (!alive) return;
-      if (done !== "1") router.replace("/onboarding");
+      if (done !== "1") {
+        // An event link waits until setup is finished, then opens.
+        await keepPendingEvent(pathname);
+        if (!alive) return;
+        router.dismissTo("/onboarding");
+      }
       setBootstrapped(true);
     });
     return () => {
       alive = false;
     };
-  }, [navigationState?.key, router, skipGate]);
+  }, [navigationState?.key, pathname, router, skipGate]);
 
   return (
     <View style={{ flex: 1 }}>

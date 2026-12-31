@@ -17,7 +17,8 @@ export type PremiumGateReason =
   | "reflect_cloud_sync"
   | "general"
   | "after_onboarding"
-  | "after_first_generation";
+  | "after_first_generation"
+  | "discovery";
 
 /** Modes that increment the complimentary signed-in AI quota (khutbah compose is reached only with Plus). */
 export function usesComplimentaryAiQuota(modeId: string): boolean {

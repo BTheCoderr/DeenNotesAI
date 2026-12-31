@@ -2,11 +2,11 @@ import { createContext, useContext, useMemo, type ReactNode } from "react";
 import { useColorScheme, useWindowDimensions } from "react-native";
 import { useReducedMotion } from "react-native-reanimated";
 import { columnFor } from "./column";
-import { dark, facing, light, readingScale, recording, type Palette } from "./tokens";
+import { dark, facing, light, plusMihrab, readingScale, recording, type Palette } from "./tokens";
 
 export type Appearance = "light" | "dark" | "auto";
 export type ReadingSize = keyof typeof readingScale;
-export type Scene = "facing" | "recording";
+export type Scene = "facing" | "recording" | "plusMihrab" | "plusJournal";
 
 type ThemeValue = {
   c: Palette;
@@ -21,7 +21,7 @@ type ThemeValue = {
 };
 
 const ThemeContext = createContext<ThemeValue | null>(null);
-const scenes: Record<Scene, Palette> = { facing, recording };
+const scenes: Record<Scene, Palette> = { facing, recording, plusMihrab, plusJournal: light };
 
 type ProviderProps = {
   /** Saved choice. Keep "light" as the default until every screen has been moved to useTheme(). */
@@ -50,7 +50,7 @@ export function ThemeProvider({ appearance = "light", readingSize = "normal", re
 /** Recolours everything inside it, for the Qibla-aligned and recording screens. */
 export function SceneTheme({ scene, children }: { scene: Scene | null; children: ReactNode }) {
   const parent = useTheme();
-  const value = useMemo(() => (scene ? { ...parent, c: scenes[scene], isDark: true, page: parent.page ?? parent } : parent), [parent, scene]);
+  const value = useMemo(() => (scene ? { ...parent, c: scenes[scene], isDark: scene !== "plusJournal", page: parent.page ?? parent } : parent), [parent, scene]);
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 }
 

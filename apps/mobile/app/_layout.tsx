@@ -8,13 +8,13 @@ import { enableLayoutAnimations } from "react-native-reanimated";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { useFonts } from "expo-font";
 
+import { JourneyEffects } from "../src/components/journeys/JourneyEffects";
 import { MihrabLaunchGate } from "../src/components/MihrabLaunchGate";
 import { ToastHost } from "../src/components/ToastHost";
 import { OfflineNotice } from "../src/components/OfflineNotice";
 import { MobileMonitoringBootstrap } from "../src/components/MobileMonitoringBootstrap";
 import { PrayerEngineEffects } from "../src/components/PrayerEngineEffects";
 import { ProductLifecycleAnalytics } from "../src/components/ProductLifecycleAnalytics";
-import { WidgetSnapshotEffects } from "../src/components/WidgetSnapshotEffects";
 import { SessionBootstrap } from "../src/components/SessionBootstrap";
 import { NetworkStatusProvider } from "../src/context/NetworkStatusContext";
 import { PremiumProvider } from "../src/context/PremiumContext";
@@ -67,7 +67,6 @@ function RootLayoutInner() {
         <NotificationBootstrap />
         <MobileMonitoringBootstrap />
         <PrayerEngineEffects />
-        <WidgetSnapshotEffects />
         <SessionBootstrap />
         <StatusBar style={appearance === "dark" ? "light" : "dark"} />
           <View style={{ flex: 1 }}>
@@ -94,6 +93,8 @@ function RootLayoutInner() {
                     contentStyle: { backgroundColor: "transparent" },
                   }}
                 />
+                {/* Tapping the same event link again returns to the page that is already open. */}
+                <Stack.Screen name="events/[slug]" dangerouslySingular />
                 <Stack.Screen name="quran" options={{ headerShown: false }} />
                 <Stack.Screen
                   name="plus"
@@ -103,6 +104,7 @@ function RootLayoutInner() {
                   }}
                 />
               </Stack>
+              <JourneyEffects />
               <ToastHost />
               </MihrabLaunchGate>
             </QuranPlaybackProvider>

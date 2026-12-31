@@ -1,12 +1,12 @@
 import Constants, { ExecutionEnvironment } from "expo-constants";
 import { Platform } from "react-native";
 
-import type { CustomerInfo, PurchasesPackage } from "react-native-purchases";
+import type { CustomerInfo } from "react-native-purchases";
 import Purchases from "react-native-purchases";
 
 import { getPremiumEntitlementId, getRevenueCatIosApiKey } from "./expo-extra";
 
-import { COPY_SUBSCRIPTIONS_UNAVAILABLE } from "../../contracts/review-user-copy";
+import type { StoreSdk } from "./premium-session";
 
 let configured = false;
 
@@ -26,17 +26,22 @@ export function isRevenueCatAvailable(): boolean {
   return Boolean(apiKey) && keyWorksInThisApp(apiKey);
 }
 
-/** Best-effort; safe no-op when key absent or Android (iOS storefront primary). */
-export async function configureRevenueCatBootstrap(): Promise<void> {
-  if (configured || !isRevenueCatAvailable()) return;
-  try {
-    const apiKey = getRevenueCatIosApiKey();
-    await Purchases.configure({ apiKey });
-    Purchases.setLogLevel(__DEV__ ? Purchases.LOG_LEVEL.DEBUG : Purchases.LOG_LEVEL.ERROR);
-    configured = true;
-  } catch {
-    /* Keep `configured` false — UI must not call Purchases until bootstrap succeeds. */
-  }
+let configuring: Promise<void> | null = null;
+/** Starts the SDK once, however many ask at the same time. A failure can be tried again. */
+export function configureRevenueCatBootstrap(): Promise<void> {
+  if (configured || !isRevenueCatAvailable()) return Promise.resolve();
+  configuring ??= (async () => {
+    try {
+      await Purchases.configure({ apiKey: getRevenueCatIosApiKey() });
+      Purchases.setLogLevel(__DEV__ ? Purchases.LOG_LEVEL.DEBUG : Purchases.LOG_LEVEL.ERROR);
+      configured = true;
+    } catch {
+      /* Keep `configured` false — UI must not call Purchases until bootstrap succeeds. */
+    } finally {
+      configuring = null;
+    }
+  })();
+  return configuring;
 }
 
 export function isPurchasesConfigured(): boolean {
@@ -49,45 +54,14 @@ export function premiumActiveFromCustomerInfo(info: CustomerInfo | null): boolea
   return Boolean(info.entitlements.active[id]?.isActive);
 }
 
-export async function fetchCustomerInfoSafe(): Promise<CustomerInfo | null> {
-  try {
-    if (!isPurchasesConfigured()) return null;
-    return await Purchases.getCustomerInfo();
-  } catch {
-    return null;
-  }
-}
-
-export async function logoutRevenueCatIfConfigured(): Promise<void> {
-  try {
-    if (!isPurchasesConfigured()) return;
-    await Purchases.logOut();
-  } catch {
-    /* ignore logout noise */
-  }
-}
-
-export async function loginRevenueCatWithUserId(appUserId: string): Promise<void> {
-  try {
+export const storeSdk: StoreSdk<CustomerInfo> = {
+  ready: async () => {
     await configureRevenueCatBootstrap();
-    if (!isPurchasesConfigured()) return;
-    await Purchases.logIn(appUserId);
-  } catch {
-    /* anon continues */
-  }
-}
-
-export async function restorePurchasesNative(): Promise<CustomerInfo | null> {
-  await configureRevenueCatBootstrap();
-  if (!isPurchasesConfigured()) return null;
-  return Purchases.restorePurchases();
-}
-
-export async function purchasePackage(pkg: PurchasesPackage): Promise<CustomerInfo> {
-  await configureRevenueCatBootstrap();
-  if (!isPurchasesConfigured()) {
-    throw new Error(COPY_SUBSCRIPTIONS_UNAVAILABLE);
-  }
-  const { customerInfo } = await Purchases.purchasePackage(pkg);
-  return customerInfo;
-}
+    return configured;
+  },
+  currentUser: async () => ({ id: await Purchases.getAppUserID(), anonymous: await Purchases.isAnonymous() }),
+  logIn: (id) => Purchases.logIn(id),
+  logOut: () => Purchases.logOut(),
+  info: () => Purchases.getCustomerInfo(),
+  active: premiumActiveFromCustomerInfo,
+};

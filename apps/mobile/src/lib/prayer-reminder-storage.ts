@@ -8,6 +8,8 @@ export type MobileReminderPrefsState = {
   jumuah: boolean;
   suhoor: boolean;
   iftar: boolean;
+  /** The phone's own notification sound. Off unless someone turns it on. */
+  sound: boolean;
 };
 
 const STORAGE_KEY = "deennotes.mobile.prayer.reminders.v1";
@@ -26,6 +28,7 @@ export const DEFAULT_REMINDER_PREFS: MobileReminderPrefsState = {
   jumuah: false,
   suhoor: false,
   iftar: false,
+  sound: false,
 };
 
 export async function readMobileReminderPrefs(): Promise<MobileReminderPrefsState> {
@@ -46,6 +49,7 @@ export async function readMobileReminderPrefs(): Promise<MobileReminderPrefsStat
       jumuah: Boolean(o.jumuah),
       suhoor: Boolean(o.suhoor),
       iftar: Boolean(o.iftar),
+      sound: o.sound === true,
     };
   } catch {
     return { ...DEFAULT_REMINDER_PREFS, prayers: defaultPrayers() };

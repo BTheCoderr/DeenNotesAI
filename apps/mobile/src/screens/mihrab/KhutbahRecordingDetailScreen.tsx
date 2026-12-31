@@ -5,6 +5,7 @@ import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, TextInput
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { KhutbahPlayer, type KhutbahPlayerHandle } from "../../components/KhutbahPlayer";
+import { NoteOrganizer } from "../../components/library/OrganizeNote";
 import type { KhutbahRecordingMeta } from "../../contracts/khutbah-recording";
 import { Button, IconButton } from "../../design-system/Button";
 import { HeaderBar } from "../../design-system/Chrome";
@@ -15,6 +16,7 @@ import { Text } from "../../design-system/Text";
 import { useAutosave } from "../../hooks/useAutosave";
 import { formatDurationShort } from "../../lib/khutbah-compose";
 import { deleteKhutbahRecording, getKhutbahRecording, RECORDING_NOTE_LIMIT, saveRecordingDetails } from "../../lib/khutbah-recordings-storage";
+import { forgetArrangement } from "../../lib/library/meta-storage";
 import { safeBack } from "../../lib/navigation/safe-back";
 import { dayLabel } from "../../lib/notes/day-label";
 import { showToast } from "../../lib/toast";
@@ -54,7 +56,8 @@ export function KhutbahRecordingDetailScreen({ id, owner }: Props) {
         style: "destructive",
         onPress: () =>
           void deleteKhutbahRecording(id, owner)
-            .then(() => {
+            .then(async () => {
+              await forgetArrangement(owner, id).catch(() => {});
               showToast("Recording deleted");
               back();
             })
@@ -209,6 +212,7 @@ function Playback({ meta, owner }: { meta: KhutbahRecordingMeta; owner: string |
           </>
         )}
       </View>
+      <NoteOrganizer target={{ id: meta.id, heading: title.trim() || "Untitled recording" }} owner={owner} />
       {failed ? <ErrorNote>The last change did not save. Your words are still here. Edit once more to try again.</ErrorNote> : null}
       {meta.linkedReflectionId ? (
         <Button kind="quiet" label="Open the reflection you made" onPress={() => router.push(`/notes/${meta.linkedReflectionId}`)} style={{ marginTop: 24 }} />

@@ -1,5 +1,6 @@
 import * as Sentry from "@sentry/react-native";
 import Constants from "expo-constants";
+import { scrubBreadcrumb, scrubText } from "@shared/scrub-diagnostics";
 import { validateProductMetric, type ProductMetric } from "@shared/product-analytics";
 
 let initialized = false;
@@ -49,8 +50,10 @@ export function initMobileMonitoring(): void {
   Sentry.init({
     dsn: dsn ?? undefined,
     enabled: Boolean(dsn),
-    tracesSampleRate: __DEV__ ? 0 : 0.06,
+    // Timings name each page and request, which would say what someone read and where they are. Errors are enough.
+    tracesSampleRate: 0,
     sendDefaultPii: false,
+    beforeBreadcrumb: (crumb) => scrubBreadcrumb(crumb),
     beforeSend(event) {
       if (event.tags?.product_analytics === "1") {
         if (!isProductAnalyticsConfigured()) return null;
@@ -70,10 +73,13 @@ export function initMobileMonitoring(): void {
         };
       }
       if (event.breadcrumbs) {
-        event.breadcrumbs = event.breadcrumbs.map((b) =>
-          b.message && b.message.length > 200 ? { ...b, message: `${b.message!.slice(0, 200)}…` } : b,
-        );
+        event.breadcrumbs = event.breadcrumbs.flatMap((b) => scrubBreadcrumb(b) ?? []);
       }
+      if (event.message) event.message = scrubText(event.message);
+      for (const row of event.exception?.values ?? []) if (row.value) row.value = scrubText(row.value);
+      delete event.request;
+      delete event.transaction;
+      delete event.user;
       return event;
     },
   });

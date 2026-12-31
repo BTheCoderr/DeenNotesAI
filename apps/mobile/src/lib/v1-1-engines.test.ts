@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { liveActivityEligibility, reconcileLiveActivity } from "./live-activity/eligibility";
 import { ownerScope, scopedStorageKey } from "./owner-scope";
-import { decideSubscriptionPresentation, recordDismissal } from "./purchases/presentation-policy";
+import { decideSubscriptionPresentation, recordDismissal, recordUnsolicited } from "./purchases/presentation-policy";
 import { developmentDateOverride, developmentSeasonOverride, resolveRamadanSeason } from "./ramadan/season-engine";
 import { noteAppOpen, EMPTY_SESSION_MEMORY } from "./retention/sessions";
 import { moveTodaySection, normalizeTodayDashboard, setTodaySectionHidden, visibleTodaySections } from "./today-dashboard/dashboard";
@@ -159,6 +159,12 @@ describe("subscription presentation", () => {
     expect(decideSubscriptionPresentation({ trigger: "offline_audio_requested", entitlement: "free", explicit: true, nowMs: 1, memory, context: { ...context, reading: true } }).type).toBe("sheet");
     expect(decideSubscriptionPresentation({ trigger: "engaged_user_discovery", entitlement: "free", explicit: false, nowMs: 1, memory, context: { ...context, prayerOrQibla: true } }).type).toBe("none");
     expect(decideSubscriptionPresentation({ trigger: "engaged_user_discovery", entitlement: "free", explicit: false, nowMs: 1, memory: { ...memory, meaningfulSessions: 2 }, context }).type).toBe("none");
+  });
+
+  it("mentions Plus unasked once and never again", () => {
+    const ask = (from: typeof memory | ReturnType<typeof recordUnsolicited>) => decideSubscriptionPresentation({ trigger: "engaged_user_discovery", entitlement: "free", explicit: false, nowMs: 400 * 24 * 3600000, memory: from, context }).type;
+    expect(ask(memory)).toBe("inline");
+    expect(ask(recordUnsolicited(memory, 5))).toBe("none");
   });
 
   it("starts a 30 day cooldown after two dismissals", () => {

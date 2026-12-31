@@ -2,6 +2,7 @@
 export type ProductMetric = { metric: string; dimension?: string };
 
 const SIMPLE: Record<string, string> = {
+  onboarding_started: "onboarding_started",
   onboarding_completed: "onboarding_completed",
   onboarding_skipped: "onboarding_skipped",
   first_reflection_saved: "activated",
@@ -18,6 +19,18 @@ const SIMPLE: Record<string, string> = {
   restore_success: "restore_success",
   restore_completed: "restore_completed",
   restore_failed: "restore_failed",
+  // That some journey was used. Never which one, its theme, a day or an ayah.
+  journey_viewed: "journey_viewed",
+  journey_started: "journey_started",
+  journey_resumed: "journey_resumed",
+  journey_completed: "journey_completed",
+  collection_created: "collection_created",
+  reminder_enabled: "reminder_enabled",
+  share_completed: "share_completed",
+  // Quality counts. The link and the file are never named.
+  deep_link_success: "deep_link_success",
+  deep_link_failure: "deep_link_failure",
+  storage_failed: "storage_failed",
 };
 
 const TRIGGER_CATEGORIES = ["membership", "quota", "feature", "discovery"];

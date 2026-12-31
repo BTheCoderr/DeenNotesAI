@@ -4,8 +4,9 @@ import { useCallback, useState } from "react";
 
 import { prayerTodayQueryFromPrefs } from "../../lib/prayer-query";
 import { readMobilePrayerLocationPrefs } from "../../lib/mobile-prayer-prefs";
-import { cacheKeyForMonth, shouldAcceptMonthResponse } from "../../lib/prayer/calendar-month";
+import { shouldAcceptMonthResponse } from "../../lib/prayer/calendar-month";
 import { readMonthCache, writeMonthCache } from "../../lib/prayer/calendar-cache";
+import { monthCacheKey, monthPrefsFingerprint } from "../../lib/prayer/month-cache-key";
 import { friendlyPrayerLocationLabel } from "../../lib/prayer/friendly-location";
 import { fetchPrayerMonth } from "../prayer";
 import type { PrayerCalendarPayload } from "../types";
@@ -20,35 +21,7 @@ export function prayerMonthQueryKey(
 
 type Opts = { year?: number; month?: number; enabled?: boolean };
 
-function prefsFingerprint(stored: Awaited<ReturnType<typeof readMobilePrayerLocationPrefs>>): string {
-  if (!stored) return "none";
-  return [
-    stored.locationMode,
-    stored.latitude ?? "",
-    stored.longitude ?? "",
-    stored.city,
-    stored.country,
-    stored.region ?? "",
-    stored.method,
-    stored.school,
-    stored.adjustment ?? "",
-    stored.timeZone ?? "",
-  ].join("|");
-}
-
-type StoredPrefs = Awaited<ReturnType<typeof readMobilePrayerLocationPrefs>>;
-
-export function monthCacheKey(stored: StoredPrefs, year: number, month: number): string {
-  return cacheKeyForMonth({
-    year,
-    month,
-    location: prefsFingerprint(stored),
-    method: stored?.method ?? 2,
-    school: stored?.school ?? 0,
-    adjustment: stored?.adjustment,
-    timeZone: stored?.timeZone,
-  });
-}
+export { monthCacheKey };
 
 export function usePrayerMonth(opts?: Opts) {
   const now = new Date();
@@ -59,7 +32,7 @@ export function usePrayerMonth(opts?: Opts) {
 
   useFocusEffect(
     useCallback(() => {
-      void readMobilePrayerLocationPrefs().then((stored) => setFingerprint(prefsFingerprint(stored)));
+      void readMobilePrayerLocationPrefs().then((stored) => setFingerprint(monthPrefsFingerprint(stored)));
     }, []),
   );
 

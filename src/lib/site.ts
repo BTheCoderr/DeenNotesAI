@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 
+import { DEFAULT_SITE_ORIGIN } from "../shared/events";
+
 /**
  * Canonical site URL for Open Graph, redirects, and legal page metadata.
  * Set `NEXT_PUBLIC_SITE_URL` in production (e.g. https://your-app.netlify.app).
@@ -9,7 +11,8 @@ export function getSiteUrl(): string {
   if (fromEnv) return fromEnv;
   if (process.env.VERCEL_URL)
     return `https://${process.env.VERCEL_URL.replace(/\/$/, "")}`;
-  return "http://localhost:3000";
+  // The live site must never call itself localhost in link previews and search results.
+  return process.env.NODE_ENV === "production" ? DEFAULT_SITE_ORIGIN : "http://localhost:3000";
 }
 
 export const SITE_DESCRIPTION =

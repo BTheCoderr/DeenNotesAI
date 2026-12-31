@@ -30,6 +30,9 @@ import { bumpPrayerNotificationSchedule } from "../src/lib/notifications/prayer-
 import { formatPrayerClock } from "../src/lib/prayer/prayer-display";
 import { readMobileReminderPrefs, writeMobileReminderPrefs } from "../src/lib/prayer-reminder-storage";
 import { getLegalPrivacyUrl, getLegalTermsUrl } from "../src/lib/purchases/expo-extra";
+import { TODAY_INTERESTS } from "../src/lib/today-dashboard/dashboard";
+import { takePendingEvent } from "../src/lib/journeys/pending-link";
+import { startTodayDashboard } from "../src/lib/today-dashboard/dashboard-storage";
 import { STARTER_TRANSLATIONS } from "../src/lib/quran/starter-translations";
 import { haptic } from "../src/theme/haptics";
 import { fixed } from "../src/theme/tokens";
@@ -51,7 +54,11 @@ const ACCOUNT_POINTS = [
   ["Private notes stay private", "They are kept on this phone, not in the account"],
 ] as const;
 
-/** Begin, city, translation, reminders, then an optional account. Every one can be left for later. */
+const INTERESTS = 5;
+/** The order the steps are shown in. The numbers stay as they were, because the setup counts use them. */
+const FLOW = [0, 1, 2, INTERESTS, 3, 4];
+
+/** Begin, city, translation, what brings you here, reminders, then an optional account. Every one can be left for later. */
 export default function OnboardingScreen() {
   const router = useRouter();
   const { c, gutter } = useTheme();
@@ -63,6 +70,7 @@ export default function OnboardingScreen() {
   const [place, setPlace] = useState<string | null>(null);
   const [translationId, setTranslationId] = useState(20);
   const [reminders, setReminders] = useState<ReadonlySet<ReminderPrayer>>(new Set());
+  const [interests, setInterests] = useState<ReadonlySet<string>>(new Set());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [analyticsAllowed, setAnalyticsAllowed] = useState(false);
@@ -80,7 +88,7 @@ export default function OnboardingScreen() {
   }, []);
 
   useEffect(() => {
-    if (!analyticsAllowed || seen.current.has(step)) return;
+    if (!analyticsAllowed || step === INTERESTS || seen.current.has(step)) return;
     seen.current.add(step);
     logProductEvent("onboarding_step_view", { step: step + 1 });
   }, [analyticsAllowed, step]);
@@ -88,6 +96,14 @@ export default function OnboardingScreen() {
   function go(next: number) {
     setError("");
     setStep(next);
+  }
+
+  /** Opens Today, and on top of it the event link that brought someone here, if there was one. */
+  async function leave(then?: "/login?mode=create") {
+    const event = await takePendingEvent();
+    router.replace("/(tabs)");
+    if (event) router.push(event);
+    if (then) router.push(then);
   }
 
   async function finish() {
@@ -112,18 +128,19 @@ export default function OnboardingScreen() {
       }
       const picked = STARTER_TRANSLATIONS.find((row) => row.id === translationId);
       const answers: OnboardingAnswersContract = {
-        journeyGoals: [],
+        journeyGoals: [...interests],
         preferredQuranEncTranslationKey: picked?.code ?? null,
         reflectionLanguage: picked?.code ?? "en",
         completedAt: new Date().toISOString(),
       };
       await AsyncStorage.setItem(ANSWERS_KEY, JSON.stringify(answers));
+      await startTodayDashboard(auth.session?.user.id ?? null, [...interests]);
       await AsyncStorage.setItem(DONE_KEY, "1");
       logProductEvent(place ? "onboarding_completed" : "onboarding_skipped");
       haptic("success");
       // Setup is saved by now, so leaving the account page in any way still opens Today next time.
       if (supabase && auth.ready && !auth.session) setStep(4);
-      else router.replace("/(tabs)");
+      else await leave();
     } catch {
       setError("Your setup did not save. Please try again.");
     } finally {
@@ -132,15 +149,15 @@ export default function OnboardingScreen() {
     }
   }
 
-  if (step === 0) return <Launch onBegin={() => go(1)} onAccount={() => router.push("/login")} />;
+  if (step === 0) return <Launch onBegin={() => { logProductEvent("onboarding_started"); go(1); }} onAccount={() => router.push("/login")} />;
 
   const count = reminders.size;
   return (
     <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ flex: 1, backgroundColor: c.bg }}>
       <View style={{ paddingTop: insets.top, paddingHorizontal: 10, minHeight: insets.top + 52, flexDirection: "row", alignItems: "center" }}>
-        <IconButton icon="back" label="Back" onPress={() => go(step - 1)} />
+        <IconButton icon="back" label="Back" onPress={() => go(FLOW[FLOW.indexOf(step) - 1])} />
         <View style={{ flex: 1, alignItems: "center" }}>
-          <ProgressDots step={step} of={4} />
+          <ProgressDots step={FLOW.indexOf(step)} of={5} />
         </View>
         <View style={{ width: 44 }} />
       </View>
@@ -174,6 +191,31 @@ export default function OnboardingScreen() {
                   void writeMobileQuranPrefs({ translationId: row.id, translationKey: row.code, ...(row.code ? { language: row.code } : {}) }).catch(() =>
                     setError("That choice did not save. Please try again."),
                   );
+                }}
+              />
+            ))}
+          </>
+        ) : step === INTERESTS ? (
+          <>
+            <Text variant="title">What brings you here?</Text>
+            <Text variant="secondary" style={{ marginTop: 10, marginBottom: 14 }}>
+              Choose any, or none. It only arranges your Today page, stays on this phone, and you can change it whenever you like.
+            </Text>
+            {TODAY_INTERESTS.map((row, index) => (
+              <Row
+                key={row.id}
+                first={index === 0}
+                kind="switch"
+                title={row.label}
+                sub={row.sub}
+                value={interests.has(row.id)}
+                onPress={() => {
+                  haptic("selection");
+                  setInterests((prev) => {
+                    const next = new Set(prev);
+                    if (!next.delete(row.id)) next.add(row.id);
+                    return next;
+                  });
                 }}
               />
             ))}
@@ -238,11 +280,13 @@ export default function OnboardingScreen() {
             {place ? null : <Button kind="text" label="Not now" onPress={() => go(2)} />}
           </>
         ) : step === 2 ? (
-          <Button label="Continue" onPress={() => go(3)} />
+          <Button label="Continue" onPress={() => go(INTERESTS)} />
+        ) : step === INTERESTS ? (
+          <Button label={interests.size ? "Continue" : "Skip this"} onPress={() => go(3)} />
         ) : step === 4 ? (
           <>
-            <Button label="Create a free account" onPress={() => { router.replace("/(tabs)"); router.push("/login?mode=create"); }} />
-            <Button kind="text" label="Not now" onPress={() => router.replace("/(tabs)")} />
+            <Button label="Create a free account" onPress={() => void leave("/login?mode=create")} />
+            <Button kind="text" label="Not now" onPress={() => void leave()} />
           </>
         ) : (
           <Button

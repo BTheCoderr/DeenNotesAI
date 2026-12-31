@@ -1,11 +1,13 @@
 import * as Clipboard from "expo-clipboard";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
-import { ActivityIndicator, ScrollView, Share, View } from "react-native";
+import { ActivityIndicator, ScrollView, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import type { DeenNoteRow } from "../../src/api/hooks/useDeenNotes";
 import { useDeenNote } from "../../src/api/hooks/useDeenNotes";
+import { NoteOrganizer } from "../../src/components/library/OrganizeNote";
+import { ShareSheet } from "../../src/components/share/ShareSheet";
 import { KhutbahPlayer } from "../../src/components/KhutbahPlayer";
 import { ScreenErrorBoundary } from "../../src/components/ScreenErrorBoundary";
 import type { KhutbahRecordingMeta } from "../../src/contracts/khutbah-recording";
@@ -18,6 +20,7 @@ import { Text } from "../../src/design-system/Text";
 import { FREE_AI_REFLECTION_LIMIT } from "../../src/contracts/premium";
 import { usePremium } from "../../src/hooks/usePremium";
 import { useMobileSession } from "../../src/hooks/useMobileSession";
+import { versesFromRefs } from "../../src/lib/library/verse-links";
 import { formatQuranRefs, useStringLines } from "../../src/lib/note-display";
 import { findRecordingForReflection } from "../../src/lib/khutbah-recordings-storage";
 import { OwnNoteScreen } from "../../src/screens/mihrab/OwnNoteScreen";
@@ -116,6 +119,7 @@ function NoteDetailScreen() {
   }, [nid, auth.ready, auth.session?.user.id, attachKey]);
 
   const hasSignedIn = Boolean(auth.ready && supabase && auth.accessToken);
+  const [sharing, setSharing] = useState(false);
   const noteQuery = useDeenNote(nid, hasSignedIn);
 
   const note = noteQuery.data;
@@ -131,11 +135,6 @@ function NoteDetailScreen() {
     if (!note) return;
     await Clipboard.setStringAsync(plainTextFromNote(note));
     showToast("Copied");
-  }
-
-  async function onShare() {
-    if (!note) return;
-    await Share.share({ message: plainTextFromNote(note), title: note.title });
   }
 
   if (!auth.ready) {
@@ -191,7 +190,8 @@ function NoteDetailScreen() {
           <DetailSection title="Action steps" lines={actionSteps} />
           <DetailSection title="Duas" lines={duas} />
           <DetailSection title="Reflection questions" lines={questions} />
-          <DetailSection title="Quran references" lines={quranLines} />
+          <DetailSection title="Quran references" lines={quranLines.filter((line) => !versesFromRefs(note.quran_refs).some((key) => key === line))} />
+          <NoteOrganizer target={{ id: note.id, heading: note.title, verses: versesFromRefs(note.quran_refs) }} owner={auth.session?.user.id ?? null} />
 
           {(note.share_card_text ?? "").trim() ? (
             <Section title="Share card" top={20}>
@@ -199,7 +199,7 @@ function NoteDetailScreen() {
             </Section>
           ) : null}
 
-          <Button kind="quiet" icon="share" label="Share" onPress={() => void onShare()} style={{ marginTop: 24 }} />
+          <Button kind="quiet" icon="share" label="Share" onPress={() => setSharing(true)} style={{ marginTop: 24 }} />
           <Button kind="text" label="Copy the text" onPress={() => void onCopy()} />
 
           {freeUsed && purchasesAvailable && isHydrated && !isPremium ? (
@@ -213,6 +213,14 @@ function NoteDetailScreen() {
 
           {note.disclaimer ? <Text variant="small">{note.disclaimer}</Text> : null}
         </ScrollView>
+        {sharing ? (
+          <ShareSheet
+            title="Share this reflection"
+            words={(note.main_reminder ?? note.short_summary ?? note.summary ?? note.title ?? "").trim()}
+            fullText={plainTextFromNote(note)}
+            onClose={() => setSharing(false)}
+          />
+        ) : null}
       </SafeAreaView>
     );
   }

@@ -34,6 +34,9 @@ jobs:
       - name: TypeScript
         run: npm run typecheck
 
+      - name: Lint
+        run: npm run lint
+
       - name: Tests
         run: npm test
 
@@ -56,6 +59,9 @@ jobs:
 
       - name: Mobile TypeScript
         run: npm run mobile:typecheck
+
+      - name: Mobile lint
+        run: npm run lint -w mobile -- --quiet
 
   web-build:
     name: Web production build

@@ -18,7 +18,7 @@ import { ErrorNote, Skeleton, StateMessage } from "../../design-system/Status";
 import { Text } from "../../design-system/Text";
 import { usePrayerReminders, type ReminderPrayer } from "../../hooks/usePrayerReminders";
 import { readMobilePrayerLocationPrefs } from "../../lib/mobile-prayer-prefs";
-import { dayKeyAt, needsFreshDay, PRAYER_ROWS, prayerRowState, shiftDay, withLiveSchedule } from "../../lib/prayer/live-day";
+import { dayKeyAt, needsFreshDay, PRAYER_ROWS, prayerRowState, sameClockAsPhone, shiftDay, withLiveSchedule } from "../../lib/prayer/live-day";
 import { prayerArchEpochs } from "../../lib/prayer/prayer-arch-times";
 import { formatPrayerClock, formatPrayerClockLabel, formatRelativeMinutes } from "../../lib/prayer/prayer-display";
 import { setActivityFlag } from "../../lib/purchases/activity-flags";
@@ -149,6 +149,8 @@ export function PrayerTabScreen() {
               {today?.locationLabel.split(",")[0] ?? "Your city"}
             </Text>
           </Pressable>
+          <View style={{ flex: 1 }} />
+          <IconButton icon="compass" label="Qibla" onPress={() => router.push(QIBLA_ROUTE)} />
           <IconButton icon="gear" label="Settings" onPress={() => router.push(SETTINGS_PROFILE_ROUTE)} />
         </View>
 
@@ -176,6 +178,12 @@ export function PrayerTabScreen() {
             ) : arch.length === 5 && next?.at != null ? (
               <PrayerArch times={arch} now={now} name={next.name} time={nextClock.time} period={nextClock.period} relative={relative} />
             ) : null}
+
+            {sameClockAsPhone(now, zone) ? null : (
+              <Text variant="small" center style={{ marginTop: 6 }}>
+                Your phone is on a different clock from {today.locationLabel.split(",")[0]}. If you have travelled, change the city above.
+              </Text>
+            )}
 
             <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 12, marginBottom: 4, marginHorizontal: -10 }}>
               <IconButton icon="back" iconSize={20} label="Previous day" disabled={offset <= FURTHEST_BACK} onPress={() => setOffset((n) => n - 1)} />

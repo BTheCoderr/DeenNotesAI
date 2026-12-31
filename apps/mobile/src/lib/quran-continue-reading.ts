@@ -2,7 +2,6 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 
 import { scopedStorageKey } from "./owner-scope";
 import { supabase } from "./supabase";
-import { notifyWidgetChange } from "./widget-change";
 
 export type PreferredReadingSlice = "daily" | "taraweeh";
 
@@ -75,7 +74,6 @@ export async function writeContinueReading(
     updatedAt: Date.now(),
   };
   await AsyncStorage.setItem(await continueKey(owner), JSON.stringify(payload));
-  notifyWidgetChange();
 }
 
 export async function writePreferredReadingSlice(slice: PreferredReadingSlice) {

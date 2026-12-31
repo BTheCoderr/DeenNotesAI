@@ -98,6 +98,16 @@ function assertProductionBuildHasStoreClientEnv() {
 }
 
 /** @param {{ config: import('@expo/config-types').ExpoConfig }} ctx */
+/**
+ * Lets the website's /events links open the app. Off unless DEENNOTES_UNIVERSAL_LINKS=1, because it needs the
+ * Associated Domains capability on the App ID and a new signing profile. Without those, a build fails. See docs/EVENTS.md.
+ */
+function associatedDomains() {
+  if (process.env.DEENNOTES_UNIVERSAL_LINKS !== "1") return {};
+  const { hostname } = new URL(process.env.EXPO_PUBLIC_NEXT_ORIGIN?.trim() || "https://deennotesai.netlify.app");
+  return { associatedDomains: [`applinks:${hostname}`] };
+}
+
 module.exports = ({ config }) => {
   assertProductionBuildHasStoreClientEnv();
 
@@ -154,6 +164,7 @@ module.exports = ({ config }) => {
     },
     ios: {
       ...baseIos,
+      ...associatedDomains(),
       infoPlist: {
         ...basePlist,
         UIBackgroundModes: mergedBackgroundModes,

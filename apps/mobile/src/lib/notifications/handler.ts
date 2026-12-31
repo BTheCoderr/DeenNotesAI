@@ -12,9 +12,9 @@ export function useNotificationPresentationHandler() {
     if (installed) return;
     installed = true;
     Notifications.setNotificationHandler({
-      handleNotification: async () => ({
+      handleNotification: async (notification) => ({
         shouldShowAlert: true,
-        shouldPlaySound: false,
+        shouldPlaySound: notification.request.content.data?.sound === true,
         shouldSetBadge: false,
         shouldShowBanner: true,
         shouldShowList: true,

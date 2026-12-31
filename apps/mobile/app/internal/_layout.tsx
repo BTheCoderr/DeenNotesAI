@@ -17,6 +17,7 @@ export default function InternalLayoutRoute() {
     >
       <Stack.Screen name="qa" options={{ title: "M7 QA checklist" }} />
       <Stack.Screen name="subscription-qa" options={{ title: "M9 Subscription QA" }} />
+      <Stack.Screen name="journeys" options={{ title: "Journey previews" }} />
       <Stack.Screen name="navigation-audit" options={{ title: "Navigation audit" }} />
     </Stack>
   );

@@ -1,6 +1,8 @@
 /** Links to the iPhone app. Safe for Client and Server Components. */
 
-export const APP_STORE_ID = "6767057471";
+import { APPLE_APP_ID } from "@/shared/events";
+
+export const APP_STORE_ID = APPLE_APP_ID;
 
 /**
  * The home page shows app version 1.1. Set this to false once 1.1 is in the

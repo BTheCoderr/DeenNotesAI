@@ -51,6 +51,7 @@ import {
   writeLastRecitation,
   type LastRecitationPersisted,
 } from "../lib/quran/last-recitation-storage";
+import { resumePositionMs } from "../lib/quran/resume-recitation";
 import { readRecitersSnapshot } from "../lib/reciters-snapshot-storage";
 import { setActivityFlag } from "../lib/purchases/activity-flags";
 
@@ -143,20 +144,16 @@ async function applyQuranAudioSession(): Promise<void> {
 function useDebouncedPersist(
   current: QuranPlaybackCtx["current"],
   playing: boolean,
+  busy: boolean,
   reciterId: string,
   getStatus: () => PlayerSnapshot | null,
 ) {
   const ref = useRef<ReturnType<typeof setInterval> | null>(null);
 
   useEffect(() => {
-    if (!current || !playing) {
-      if (ref.current) clearInterval(ref.current);
-      ref.current = null;
-      return;
-    }
     const tick = () => {
       const st = getStatus();
-      if (!st) return;
+      if (!st || !current || st.positionMs <= 0) return;
       const pos = st.positionMs;
       const dur = st.durationMs ?? undefined;
       void writeLastRecitation({
@@ -169,11 +166,22 @@ function useDebouncedPersist(
         verseCount: current.verseCount,
       });
     };
+    if (!current || !playing) {
+      if (ref.current) clearInterval(ref.current);
+      ref.current = null;
+      // Paused, by a tap or by a phone call: keep the exact place. While another ayah loads, the place is not this one.
+      if (current && !busy) tick();
+      return;
+    }
     ref.current = setInterval(tick, 2600);
+    const sub = AppState.addEventListener("change", (state) => {
+      if (state !== "active") tick();
+    });
     return () => {
+      sub.remove();
       if (ref.current) clearInterval(ref.current);
     };
-  }, [current, playing, reciterId, getStatus]);
+  }, [current, playing, busy, reciterId, getStatus]);
 }
 
 export function QuranPlaybackProvider({ children }: { children: ReactNode }) {
@@ -278,7 +286,7 @@ export function QuranPlaybackProvider({ children }: { children: ReactNode }) {
 
   const getStatusCb = useCallback(() => playerRef.current?.snapshot() ?? null, []);
 
-  useDebouncedPersist(current, playing, reciterIdEffective, getStatusCb);
+  useDebouncedPersist(current, playing, busy, reciterIdEffective, getStatusCb);
 
   const handleAyahFinished = useCallback(async () => {
     const c = currentRef.current;
@@ -295,6 +303,9 @@ export function QuranPlaybackProvider({ children }: { children: ReactNode }) {
         setCurrent(null);
         setPlayerExpanded(false);
         await unload("ayah_sequence_end");
+        // The surah was heard to its end, so there is no place to come back to.
+        await clearLastRecitation().catch(() => {});
+        void reloadLastRecitation();
         return;
       }
       await playVerseRef.current({
@@ -307,7 +318,7 @@ export function QuranPlaybackProvider({ children }: { children: ReactNode }) {
     } finally {
       advancingRef.current = false;
     }
-  }, [unload]);
+  }, [reloadLastRecitation, unload]);
 
   /** Loads and starts `uri`. Resolves false when stopped or replaced before it finished loading. */
   const attachSound = useCallback(
@@ -398,6 +409,12 @@ export function QuranPlaybackProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const stop = useCallback(async () => {
+    // Stopping closes the player and keeps the place, so listening can go on from here another day.
+    const at = playerRef.current?.snapshot();
+    const track = currentRef.current;
+    const kept = at && track && at.positionMs > 0
+      ? { reciterId: reciterRef.current, surahId: track.surahId, ayah: track.ayah, positionMillis: at.positionMs, durationMillis: at.durationMs ?? undefined, updatedAt: Date.now(), verseCount: track.verseCount }
+      : null;
     setPlaying(false);
     setCurrent(null);
     setMiniStripDismissed(false);
@@ -406,7 +423,7 @@ export function QuranPlaybackProvider({ children }: { children: ReactNode }) {
     setDurationMs(null);
     clearPlaybackError();
     await unload("user_stop");
-    void clearLastRecitation();
+    if (kept) await writeLastRecitation(kept);
     void reloadLastRecitation();
   }, [unload, reloadLastRecitation, clearPlaybackError]);
 
@@ -450,15 +467,7 @@ export function QuranPlaybackProvider({ children }: { children: ReactNode }) {
 
         let resumeMs: number | undefined;
         if (args.resumeFromStorage) {
-          const last = await readLastRecitation();
-          if (
-            last &&
-            last.surahId === args.surahId &&
-            last.ayah === args.ayah &&
-            last.reciterId === reciter
-          ) {
-            resumeMs = last.positionMillis;
-          }
+          resumeMs = resumePositionMs(await readLastRecitation(), { surahId: args.surahId, ayah: args.ayah, reciterId: reciter });
         }
 
         const track = {
@@ -515,7 +524,7 @@ export function QuranPlaybackProvider({ children }: { children: ReactNode }) {
     const args = lastPlayArgsRef.current;
     if (!args) return;
     clearPlaybackError();
-    await playVerse(args);
+    await playVerse({ ...args, resumeFromStorage: true });
   }, [clearPlaybackError, playVerse]);
 
   const pause = useCallback(async () => {
@@ -538,6 +547,7 @@ export function QuranPlaybackProvider({ children }: { children: ReactNode }) {
           verseCount: c.verseCount,
           chapterTitle: c.chapterTitle,
           reciterId: reciterIdEffective,
+          resumeFromStorage: true,
         });
       return;
     }

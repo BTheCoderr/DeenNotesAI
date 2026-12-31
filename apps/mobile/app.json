@@ -79,7 +79,18 @@
       [
         "expo-widgets",
         {
-          "groupIdentifier": "group.io.deennotes.app"
+          "groupIdentifier": "group.io.deennotes.app",
+          "widgets": [
+            {
+              "name": "NextPrayer",
+              "displayName": "Next prayer",
+              "description": "The next prayer time for your city.",
+              "ios": {
+                "supportedFamilies": ["systemSmall", "systemMedium", "accessoryRectangular", "accessoryInline"],
+                "initialLayout": "./src/widgets/NextPrayerWidget.tsx"
+              }
+            }
+          ]
         }
       ]
     ],

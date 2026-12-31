@@ -33,7 +33,8 @@ export function useDeenNotesList(enabled: boolean) {
       const { data, error } = await supabase
         .from("deen_notes")
         .select(
-          "id, title, note_type, created_at, short_summary, main_reminder",
+          // The full text is read so search can look inside a reflection. It stays in memory on this phone.
+          "id, title, note_type, created_at, short_summary, main_reminder, raw_input, summary, key_reminders, action_steps, reflection_questions, dua_prompts, quran_refs",
         )
         .eq("user_id", owner!)
         .order("created_at", { ascending: false });
@@ -42,6 +43,7 @@ export function useDeenNotesList(enabled: boolean) {
       return (data ?? []) as Pick<
         DeenNoteRow,
         "id" | "title" | "note_type" | "created_at" | "short_summary" | "main_reminder"
+        | "raw_input" | "summary" | "key_reminders" | "action_steps" | "reflection_questions" | "dua_prompts" | "quran_refs"
       >[];
     },
     staleTime: 30_000,
