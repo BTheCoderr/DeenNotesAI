@@ -1,5 +1,4 @@
 import { MARKER_NOTE_LIMIT } from "@shared/khutbah-session";
-import * as FileSystem from "expo-file-system/legacy";
 import * as Linking from "expo-linking";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useNavigation, usePreventRemove } from "expo-router/react-navigation";
@@ -21,6 +20,7 @@ import { useMobileSession } from "../../src/hooks/useMobileSession";
 import { usePremium } from "../../src/hooks/usePremium";
 import { usePremiumFeatureFlags } from "../../src/hooks/usePremiumFeatureFlags";
 import { formatDurationShort } from "../../src/lib/khutbah-compose";
+import { forgetPending, keepPending, pendingFrom, type PendingRecording } from "../../src/lib/khutbah-pending";
 import { commitKhutbahRecording } from "../../src/lib/khutbah-recordings-storage";
 import { safeBack } from "../../src/lib/navigation/safe-back";
 import { setActivityFlag } from "../../src/lib/purchases/activity-flags";
@@ -28,7 +28,7 @@ import { showToast } from "../../src/lib/toast";
 import { haptic } from "../../src/theme/haptics";
 import { SceneTheme, useTheme } from "../../src/theme/ThemeProvider";
 
-type Pending = { uri: string; durationMillis: number };
+type Pending = { uri: string; durationMillis: number; row: PendingRecording | null };
 
 function Recording({ owner }: { owner: string | null }) {
   const router = useRouter();
@@ -37,9 +37,6 @@ function Recording({ owner }: { owner: string | null }) {
   const { c, gutter } = useTheme();
   const params = useLocalSearchParams<{ title?: string; locked?: string }>();
   const title = (typeof params.title === "string" ? params.title : "").trim();
-  const recorder = useKhutbahRecorder();
-  const { phase, starting, elapsedMs, level, permissionDenied, startFailed, start, pause, resume, stop, discard, supportsPauseResume } = recorder;
-
   const [pending, setPending] = useState<Pending | null>(null);
   const [markers, setMarkers] = useState<number[]>([]);
   const [names, setNames] = useState<Record<string, string>>({});
@@ -49,18 +46,23 @@ function Recording({ owner }: { owner: string | null }) {
   const [asking, setAsking] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const started = useRef(false);
-  const mounted = useRef(true);
   const committing = useRef(false);
-  const pendingUri = useRef<string | null>(null);
+
+  /** Notes the finished audio before it is filed. Khutbah Studio files it later if anything stops that here. */
+  const remember = useCallback(
+    async ({ uri, durationMillis }: { uri: string; durationMillis: number }) => {
+      const row = pendingFrom(uri, { durationMillis, markersMs: markers, markerNotes: names, title });
+      if (row) await keepPending(owner, row);
+      return row;
+    },
+    [markers, names, owner, title],
+  );
+  const keepUnfinished = useCallback(async (recorded: { uri: string; durationMillis: number }) => void (await remember(recorded)), [remember]);
+  const { phase, starting, elapsedMs, level, permissionDenied, startFailed, start, pause, resume, stop, discard, supportsPauseResume } = useKhutbahRecorder(keepUnfinished);
 
   useEffect(() => {
     setActivityFlag("recording", true);
-    mounted.current = true;
-    return () => {
-      setActivityFlag("recording", false);
-      mounted.current = false;
-      if (!committing.current && pendingUri.current) void FileSystem.deleteAsync(pendingUri.current, { idempotent: true }).catch(() => {});
-    };
+    return () => setActivityFlag("recording", false);
   }, []);
 
   // Start recording was already pressed on the page before this one.
@@ -72,8 +74,9 @@ function Recording({ owner }: { owner: string | null }) {
 
   const active = phase !== "idle" || pending !== null;
 
-  usePreventRemove(active || saving || starting, () => {
-    if (!starting && !saving) setAsking(true);
+  // While the microphone is getting ready there is nothing to lose, so leaving is allowed and start cleans up after itself.
+  usePreventRemove(active || saving, () => {
+    if (!saving) setAsking(true);
   });
 
   useEffect(() => {
@@ -88,16 +91,21 @@ function Recording({ owner }: { owner: string | null }) {
     setSaving(true);
     setSaveFailed(false);
     try {
-      const { uri, durationMillis } = pending ?? (await stop());
-      if (!uri) {
-        // The recorder has already explained what happened.
-        setLeaving(true);
-        return;
+      let held = pending;
+      if (!held) {
+        const { uri, durationMillis } = await stop();
+        if (!uri) {
+          // The recorder has already explained what happened.
+          setLeaving(true);
+          return;
+        }
+        // If the phone cannot write this note, filing below is still tried.
+        held = { uri, durationMillis, row: await remember({ uri, durationMillis }).catch(() => null) };
+        setPending(held);
       }
-      pendingUri.current = uri;
-      setPending({ uri, durationMillis });
-      const meta = await commitKhutbahRecording({ owner, tempFileUri: uri, markersMs: markers, markerNotes: names, durationMillis, title });
-      pendingUri.current = null;
+      const { uri, durationMillis, row } = held;
+      const meta = await commitKhutbahRecording({ owner, tempFileUri: uri, markersMs: markers, markerNotes: names, durationMillis, title, id: row?.id });
+      if (row) await forgetPending(owner, row.id).catch(() => {});
       setPending(null);
       setSavedId(meta.id);
       haptic("success");
@@ -106,17 +114,15 @@ function Recording({ owner }: { owner: string | null }) {
       setSaveFailed(true);
     } finally {
       committing.current = false;
-      if (!mounted.current && pendingUri.current) void FileSystem.deleteAsync(pendingUri.current, { idempotent: true }).catch(() => {});
       setSaving(false);
     }
-  }, [active, markers, names, owner, pending, stop, title]);
+  }, [active, markers, names, owner, pending, remember, stop, title]);
 
   async function throwAway() {
     setAsking(false);
     setSaveFailed(false);
-    const uri = pending?.uri;
-    pendingUri.current = null;
-    await discard(uri);
+    if (pending?.row) await forgetPending(owner, pending.row.id).catch(() => {});
+    await discard(pending?.uri);
     setPending(null);
     setLeaving(true);
   }
@@ -155,7 +161,7 @@ function Recording({ owner }: { owner: string | null }) {
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
       <StatusBar style="light" />
-      <HeaderBar title={title || "New recording"} />
+      <HeaderBar title={title || "New recording"} onBack={active || saving ? undefined : () => safeBack(router, navigation, "/recordings")} />
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
         <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: gutter, paddingTop: 24, paddingBottom: 20 }}>
           <Text variant="timer" center accessibilityLabel={`Recorded ${time}`} adjustsFontSizeToFit numberOfLines={1}>
@@ -205,7 +211,7 @@ function Recording({ owner }: { owner: string | null }) {
       />
       <Sheet open={saveFailed && !asking} title="The recording is safe, but not filed" onClose={() => setSaveFailed(false)}>
         <Text variant="secondary" style={{ marginBottom: 16 }}>
-          Saving did not finish. The audio is still on this phone, so nothing was lost. Stay on this page until it is saved.
+          Saving did not finish. The audio is still on this phone, so nothing was lost. Try again now, or Khutbah Studio will file it the next time you open it.
         </Text>
         <Button label="Try saving again" busy={saving} onPress={() => void save()} />
       </Sheet>
@@ -219,8 +225,12 @@ function Gate({ owner }: { owner: string | null }) {
   const premium = usePremium();
   const { canSaveRecordings } = usePremiumFeatureFlags();
   const { c, gutter } = useTheme();
-  if (!premium.isHydrated) return <View style={{ flex: 1, backgroundColor: c.bg }} />;
-  if (premium.purchasesAvailable && !canSaveRecordings) {
+  // Once the recorder is open, a later answer about the subscription must not close it on a khutbah in progress.
+  const [open, setOpen] = useState(false);
+  const allowed = premium.isHydrated && (!premium.purchasesAvailable || canSaveRecordings);
+  if (allowed && !open) setOpen(true);
+  if (!premium.isHydrated && !open) return <View style={{ flex: 1, backgroundColor: c.bg }} />;
+  if (!allowed && !open) {
     return (
       <View style={{ flex: 1, backgroundColor: c.bg }}>
         <HeaderBar title="Khutbah Studio" onBack={() => safeBack(router, navigation, "/recordings")} />

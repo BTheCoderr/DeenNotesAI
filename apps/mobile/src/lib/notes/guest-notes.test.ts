@@ -11,6 +11,8 @@ vi.mock("@react-native-async-storage/async-storage", () => ({
   },
 }));
 
+vi.mock("expo-file-system/legacy", () => ({ cacheDirectory: "file:///cache/", documentDirectory: "file:///docs/" }));
+vi.mock("react-native", () => ({ Alert: { alert: vi.fn() } }));
 vi.mock("../supabase", () => ({ supabase: null }));
 vi.mock("../today-rhythm-storage", () => ({ markTodayRhythm: vi.fn() }));
 
@@ -77,5 +79,39 @@ describe("copyGuestLibrary", () => {
     expect(store.has(recordingIndex(null))).toBe(false);
     expect(JSON.parse(store.get(recordingIndex("me"))!)).toEqual([{ id: "kb_1_1" }]);
     expect(await copyGuestLibrary("me")).toEqual({ copied: 0, waiting: 0 });
+  });
+
+  it("finds and moves notes from before accounts existed, even when guest notes exist too", async () => {
+    const notes = "deennotes.mobile.reflectionLibrary.v1";
+    store.set(notes, JSON.stringify([{ id: "old" }]));
+    expect(await hasGuestLibrary()).toBe(true);
+    store.set(`${notes}.guest`, JSON.stringify([{ id: "guest" }]));
+    expect(await copyGuestLibrary("me")).toEqual({ copied: 2, waiting: 0 });
+    expect(JSON.parse(store.get(`${notes}.me`)!).map((r: { id: string }) => r.id).sort()).toEqual(["guest", "old"]);
+    expect(store.has(notes)).toBe(false);
+  });
+
+  it("leaves a recording it cannot read behind and says so", async () => {
+    store.set(recordingIndex(null), JSON.stringify([{ id: "kb_1_1" }, { title: "no id" }]));
+    expect(await copyGuestLibrary("me")).toEqual({ copied: 1, waiting: 1 });
+    expect(JSON.parse(store.get(recordingIndex("me"))!)).toEqual([{ id: "kb_1_1" }]);
+    expect(JSON.parse(store.get(recordingIndex(null))!)).toEqual([{ title: "no id" }]);
+  });
+
+  it("never writes over an account list it cannot fully read", async () => {
+    const damaged = JSON.stringify([{ title: "no id" }]);
+    store.set(recordingIndex("me"), damaged);
+    store.set(recordingIndex(null), JSON.stringify([{ id: "kb_1_1" }]));
+    expect(await copyGuestLibrary("me")).toEqual({ copied: 0, waiting: 1 });
+    expect(store.get(recordingIndex("me"))).toBe(damaged);
+    expect(store.has(recordingIndex(null))).toBe(true);
+  });
+
+  it("brings an unfiled recording along", async () => {
+    store.set("deennotes.mobile.recording-pending.v1.guest", JSON.stringify([{ id: "kb_a_b", file: "ExpoAudio/recording-1.m4a", durationMillis: 5000, createdAt: "2026-12-25T18:00:00Z", markersMs: [], markerNotes: {}, title: "" }]));
+    expect(await hasGuestLibrary()).toBe(true);
+    await copyGuestLibrary("me");
+    expect(store.has("deennotes.mobile.recording-pending.v1.guest")).toBe(false);
+    expect(store.get("deennotes.mobile.recording-pending.v1.me")).toContain("kb_a_b");
   });
 });

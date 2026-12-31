@@ -30,9 +30,11 @@ import {
 } from "../../src/lib/khutbah-recordings-storage";
 import { generateNotePayloadForMode } from "../../src/lib/note-mode-submit";
 import { grantAiReflectionConsent, hasAiReflectionConsent } from "../../src/lib/ai-consent";
+import { useAutosave } from "../../src/hooks/useAutosave";
 import { readComposeDraft, writeComposeDraft } from "../../src/lib/compose-draft-storage";
 import { safeBack } from "../../src/lib/navigation/safe-back";
 import { setActivityFlag } from "../../src/lib/purchases/activity-flags";
+import { checkedVerseKey } from "@shared/chapter-verse-counts";
 import { ayahReference } from "../../src/lib/quran/surah-names";
 import { captureAppIssue } from "../../src/lib/sentry/mobile";
 import { supabase } from "../../src/lib/supabase";
@@ -40,7 +42,14 @@ import { useTheme } from "../../src/theme/ThemeProvider";
 
 const IDS = new Set(NOTE_MODE_CONTRACTS.map((m) => m.id));
 
-function ComposeModeScreen() {
+/** The words as they were on screen, for someone who signs in part way through writing. */
+type Words = { text: string; from: string | null };
+function holdWords() {
+  let held: Words = { text: "", from: null };
+  return { get: () => held, set: (next: Words) => { held = next; } };
+}
+
+function ComposeModeScreen({ owner, words }: { owner: string | null; words: ReturnType<typeof holdWords> }) {
   const params = useLocalSearchParams<{
     mode?: string | string[];
     recordingId?: string | string[];
@@ -73,13 +82,23 @@ function ComposeModeScreen() {
   const meta = id ? NOTE_MODE_CONTRACTS.find((m) => m.id === id) : undefined;
   const blocked = Boolean(meta?.comingSoon);
 
-  const [draft, setDraft] = useState(() => {
-    if (id !== "quran_reflection") return "";
-    const s = Number(seedSurahRaw);
-    const a = Number(seedAyahRaw);
-    if (!Number.isFinite(s) || s < 1 || !Number.isFinite(a) || a < 1) return "";
-    return `${ayahReference(Math.trunc(s), Math.trunc(a))}\n\n`;
-  });
+  const verse = id === "quran_reflection" ? checkedVerseKey(Number(seedSurahRaw), Number(seedAyahRaw)) : null;
+  const [seed] = useState(() => (verse ? `${ayahReference(Number(seedSurahRaw), Number(seedAyahRaw))}\n\n` : ""));
+  // Someone who was writing as a guest and signed in keeps the words. A change from one account to another starts empty.
+  const [carried] = useState(() => (owner && words.get().from === null ? words.get().text : ""));
+  const [draft, setDraft] = useState(carried || seed);
+  // Each ayah and each recording has its own draft, so opening another never shows or replaces it.
+  const draftKey = verse ? `${id}_${verse.replace(":", "_")}` : recordingIdResolved ? `${id}_${recordingIdResolved}` : id;
+  const typed = useRef(Boolean(carried));
+  const autosave = useAutosave(async (text) => {
+    if (draftKey) await writeComposeDraft(owner, draftKey, text === seed ? "" : text);
+  }, 400);
+  function write(text: string) {
+    typed.current = true;
+    words.set({ text, from: owner });
+    setDraft(text);
+    autosave.change(text);
+  }
   const submitOnce = useRef(createSubmissionGuard()).current;
   const [savedId, setSavedId] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -110,19 +129,24 @@ function ComposeModeScreen() {
   }, []);
 
   useEffect(() => {
-    if (!id) return;
-    void readComposeDraft(session.session?.user.id ?? null, id).then((saved) => {
-      if (saved) setDraft((current) => current || saved);
+    if (!draftKey) return;
+    let alive = true;
+    void readComposeDraft(owner, draftKey).then((saved) => {
+      if (!alive || !saved || typed.current) return;
+      words.set({ text: saved, from: owner });
+      setDraft(saved);
     });
-  }, [id, session.session?.user.id]);
+    return () => {
+      alive = false;
+    };
+  }, [draftKey, owner, words]);
 
+  // Words carried over from before signing in are kept under the account from here on.
   useEffect(() => {
-    if (!id) return;
-    const handle = setTimeout(() => {
-      void writeComposeDraft(session.session?.user.id ?? null, id, draft);
-    }, 400);
-    return () => clearTimeout(handle);
-  }, [draft, id, session.session?.user.id]);
+    if (!carried || !draftKey) return;
+    words.set({ text: carried, from: owner });
+    void writeComposeDraft(owner, draftKey, carried).then(() => writeComposeDraft(null, draftKey, "")).catch(() => {});
+  }, [carried, draftKey, owner, words]);
 
   function onSubmit(retryAttempt: boolean) {
     return submitOnce(async () => {
@@ -190,7 +214,10 @@ function ComposeModeScreen() {
           setErr("Your reflection was saved, but the recording link could not be saved.");
         }
       }
-      await writeComposeDraft(session.session?.user.id ?? null, id ?? "note", "");
+      autosave.cancel();
+      words.set({ text: "", from: owner });
+      // The reflection is saved. A draft that cannot be cleared must not look like a failure.
+      if (draftKey) await writeComposeDraft(owner, draftKey, "").catch(() => {});
       await Promise.allSettled([
         qc.invalidateQueries({ queryKey: deenNotesListQueryKey }),
         logFirstReflectionSavedOnce(),
@@ -233,7 +260,6 @@ function ComposeModeScreen() {
 
   /** The free way out of this page: same words, kept on the phone, nothing sent. */
   async function keepAsNote() {
-    const owner = session.session?.user.id ?? null;
     if (draft.trim() && !(await readComposeDraft(owner, "plain_note"))) await writeComposeDraft(owner, "plain_note", draft).catch(() => {});
     router.push("/compose/plain_note");
   }
@@ -293,7 +319,7 @@ function ComposeModeScreen() {
                 scrollEnabled={false}
                 placeholder={isKhutbah ? "What would you like to remember?" : "What stayed with you?"}
                 value={draft}
-                onChangeText={setDraft}
+                onChangeText={write}
               />
               <Text variant="small" style={{ marginHorizontal: 2 }}>
                 {isKhutbah ? "Only what you write here goes to AI. The recording stays on this phone." : "What you write here goes to AI when you ask. The result is saved to your account."}
@@ -314,10 +340,20 @@ function ComposeModeScreen() {
   );
 }
 
+/** Starts again when the account changes, so one person's words are never read, shown or sent under another. */
+function ComposeRoute() {
+  const auth = useMobileSession();
+  const { c } = useTheme();
+  const [words] = useState(holdWords);
+  if (!auth.ready) return <View style={{ flex: 1, backgroundColor: c.bg }} />;
+  const owner = auth.session?.user.id ?? null;
+  return <ComposeModeScreen key={owner ?? "guest"} owner={owner} words={words} />;
+}
+
 export default function ComposeModeScreenExported() {
   return (
     <ScreenErrorBoundary scope="compose-mode">
-      <ComposeModeScreen />
+      <ComposeRoute />
     </ScreenErrorBoundary>
   );
 }

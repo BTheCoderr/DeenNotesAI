@@ -14,6 +14,7 @@ vi.mock("@react-native-async-storage/async-storage", () => ({
   },
 }));
 vi.mock("../supabase", () => ({ supabase: null }));
+vi.mock("../khutbah-pending", () => ({ movePendingToAccount: vi.fn(async () => {}), readPending: vi.fn(async () => []), removeOwnedPending: vi.fn(async () => {}) }));
 
 import { checkedVerseKey } from "@shared/chapter-verse-counts";
 

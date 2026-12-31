@@ -5,7 +5,6 @@ import {
   useContext,
   useEffect,
   useMemo,
-  useRef,
   useState,
 } from "react";
 import { router } from "expo-router";
@@ -16,27 +15,15 @@ import Purchases from "react-native-purchases";
 
 import type { PremiumGateReason } from "../contracts/premium";
 import { useMobileSession } from "../hooks/useMobileSession";
-import {
-  configureRevenueCatBootstrap,
-  fetchCustomerInfoSafe,
-  isPurchasesConfigured,
-  isRevenueCatAvailable,
-  loginRevenueCatWithUserId,
-  logoutRevenueCatIfConfigured,
-  premiumActiveFromCustomerInfo,
-  restorePurchasesNative,
-} from "../lib/purchases/revenuecat-bootstrap";
-import {
-  clearPremiumCache,
-  readPremiumCache,
-  writePremiumCache,
-} from "../lib/purchases/premium-storage";
+import { configureRevenueCatBootstrap, isPurchasesConfigured, isRevenueCatAvailable, storeSdk } from "../lib/purchases/revenuecat-bootstrap";
+import { createPremiumSession, type PremiumState } from "../lib/purchases/premium-session";
+import { readPremiumCache, writePremiumCache } from "../lib/purchases/premium-storage";
 import { logProductEvent } from "../lib/analytics/mobile-product-events";
 import type { PaywallOutcome } from "../components/paywall/PremiumPaywallModal";
 import { ContextualPremiumSheet } from "../components/paywall/ContextualPremiumSheet";
 import { plusPaywallHref } from "../lib/purchases/paywall-route";
 import { readActivityFlags } from "../lib/purchases/activity-flags";
-import { decideSubscriptionPresentation, recordDismissal, type EntitlementState, type SubscriptionTrigger } from "../lib/purchases/presentation-policy";
+import { decideSubscriptionPresentation, recordDismissal, recordUnsolicited, type EntitlementState, type SubscriptionTrigger } from "../lib/purchases/presentation-policy";
 import { readPresentationMemory, writePresentationMemory } from "../lib/purchases/presentation-storage";
 import { readSessionMemory } from "../lib/retention/session-storage";
 
@@ -58,88 +45,35 @@ export type PremiumContextValue = {
   refreshEntitlements: () => Promise<void>;
   /** Alias for `refreshEntitlements` — sync entitlements after purchase/restore/session change. */
   refreshPremiumStatus: () => Promise<void>;
-  restorePurchases: () => Promise<boolean>;
+  /** Runs a purchase or restore for the account here now. Throws when the store does not know the account yet. */
+  transact: (action: () => Promise<CustomerInfo>) => Promise<{ info: CustomerInfo; active: boolean }>;
   /** Premium-only features (khutbah, offline audio prep, etc.). */
   assertPremiumOrPaywall: (reason: PremiumGateReason) => boolean;
 };
 
 const PremiumCtx = createContext<PremiumContextValue | null>(null);
 
-function useApplyCustomerInfo(
-  setPremium: (v: boolean) => void,
-  setHydrated: (v: boolean) => void,
-) {
-  return useCallback(
-    async (fromNetwork: boolean) => {
-      const info = await fetchCustomerInfoSafe();
-      const active = premiumActiveFromCustomerInfo(info);
-      setPremium(active);
-      if (info) {
-        await writePremiumCache({ active, updatedAtEpochMs: Date.now() });
-      }
-      if (fromNetwork) setHydrated(true);
-    },
-    [setPremium, setHydrated],
-  );
-}
-
-function RevenueCatIdentityBridge({
-  children,
-  onLogoutReset,
-}: PropsWithChildren<{ onLogoutReset: () => void }>) {
-  const auth = useMobileSession();
-  const authLaneRef = useRef<string | "__uninitialized__">("__uninitialized__");
-  const hadAuthenticatedUserRef = useRef(false);
-
-  useEffect(() => {
-    if (!isRevenueCatAvailable()) return;
-    if (!auth.ready) return;
-    const lane = auth.session?.user?.id ?? "";
-    if (authLaneRef.current === lane) return;
-    authLaneRef.current = lane;
-    void (async () => {
-      await configureRevenueCatBootstrap();
-      if (lane) {
-        hadAuthenticatedUserRef.current = true;
-        await loginRevenueCatWithUserId(lane);
-      } else {
-        await logoutRevenueCatIfConfigured();
-        if (hadAuthenticatedUserRef.current) {
-          hadAuthenticatedUserRef.current = false;
-          onLogoutReset();
-        }
-      }
-    })();
-  }, [auth.ready, auth.session?.user?.id, onLogoutReset]);
-
-  return children;
-}
-
 export function PremiumProvider({ children }: PropsWithChildren) {
-  const [isPremium, setIsPremium] = useState(false);
-  const [isHydrated, setIsHydrated] = useState(false);
+  const [plus, setPlus] = useState<PremiumState>({ owner: undefined, entitlement: "unknown", hydrated: false });
   const [paywallReason, setPaywallReason] = useState<PremiumGateReason | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
-  const [entitlement, setEntitlement] = useState<EntitlementState>("unknown");
   const auth = useMobileSession();
   const owner = auth.session?.user.id ?? null;
 
-  const applyCustomerInfo = useApplyCustomerInfo(setIsPremium, setIsHydrated);
-
-  const onLogoutReset = useCallback(() => {
-    setIsPremium(false);
-    setEntitlement("unknown");
-    void clearPremiumCache();
-  }, []);
+  const [session] = useState(() =>
+    createPremiumSession({ sdk: storeSdk, cache: { read: readPremiumCache, write: writePremiumCache }, changed: setPlus }),
+  );
+  // Until the session has heard about a new account, the last account's answer must not show for even one frame.
+  const mine = auth.ready && plus.owner === owner;
+  const entitlement: EntitlementState = mine ? plus.entitlement : "unknown";
+  const isPremium = entitlement === "premium";
+  const isHydrated = !isRevenueCatAvailable() || (mine && plus.hydrated);
 
   const refreshEntitlements = useCallback(async () => {
-    if (!isRevenueCatAvailable()) {
-      setIsHydrated(true);
-      return;
-    }
-    await configureRevenueCatBootstrap();
-    await applyCustomerInfo(true);
-  }, [applyCustomerInfo]);
+    if (isRevenueCatAvailable()) await session.refresh();
+  }, [session]);
+
+  const transact = useCallback((action: () => Promise<CustomerInfo>) => session.transact(action), [session]);
 
   const presentFullPaywall = useCallback(
     (reason: PremiumGateReason) => {
@@ -179,7 +113,7 @@ export function PremiumProvider({ children }: PropsWithChildren) {
         if (decision.type === "sheet" || decision.type === "inline") {
           setPaywallReason(reason);
           setSheetOpen(true);
-          logProductEvent("paywall_viewed");
+          if (reason === "discovery") void writePresentationMemory(owner, recordUnsolicited(memory, Date.now())).catch(() => {});
           logProductEvent("paywall_trigger", { category: triggerCategory(reason) });
           return;
         }
@@ -190,51 +124,25 @@ export function PremiumProvider({ children }: PropsWithChildren) {
   );
 
   useEffect(() => {
-    let cancelled = false;
-    void (async () => {
-      const cache = await readPremiumCache();
-      if (cancelled) return;
-      if (cache) {
-        setIsPremium(cache.active);
-        setEntitlement(cache.active ? "premium" : "free");
-      }
-      await refreshEntitlements();
-      if (!cancelled && isRevenueCatAvailable()) {
-        const info = await fetchCustomerInfoSafe();
-        if (!info && !cache) setEntitlement("unknown");
-        else if (info) setEntitlement(premiumActiveFromCustomerInfo(info) ? "premium" : "free");
-      } else if (!cancelled && !isRevenueCatAvailable()) {
-        setEntitlement("unknown");
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [refreshEntitlements]);
+    if (auth.ready && isRevenueCatAvailable()) void session.setOwner(owner);
+  }, [auth.ready, owner, session]);
 
   useEffect(() => {
     if (!isRevenueCatAvailable()) return;
-    void configureRevenueCatBootstrap();
-    const handler = (info: CustomerInfo) => {
-      const active = premiumActiveFromCustomerInfo(info);
-      setIsPremium(active);
-      setEntitlement(active ? "premium" : "free");
-      void writePremiumCache({ active, updatedAtEpochMs: Date.now() });
-    };
-    Purchases.addCustomerInfoUpdateListener(handler);
+    let listening = true;
+    const handler = (info: CustomerInfo) => void session.heard(info);
+    void configureRevenueCatBootstrap().then(() => {
+      if (listening && isPurchasesConfigured()) Purchases.addCustomerInfoUpdateListener(handler);
+    });
+    const ac = AppState.addEventListener("change", (s: AppStateStatus) => {
+      if (s === "active") void session.refresh();
+    });
     return () => {
+      listening = false;
+      ac.remove();
       Purchases.removeCustomerInfoUpdateListener(handler);
     };
-  }, []);
-
-  useEffect(() => {
-    if (!isRevenueCatAvailable()) return;
-    const sub = (s: AppStateStatus) => {
-      if (s === "active") void refreshEntitlements();
-    };
-    const ac = AppState.addEventListener("change", sub);
-    return () => ac.remove();
-  }, [refreshEntitlements]);
+  }, [session]);
 
   // Premium remains available on explicit requests and at existing feature/quota gates.
   // No timed interruption after onboarding or the first successful generation.
@@ -250,19 +158,6 @@ export function PremiumProvider({ children }: PropsWithChildren) {
     }
     closePaywall();
   }, [closePaywall, owner]);
-
-  const restorePurchases = useCallback(async (): Promise<boolean> => {
-    await configureRevenueCatBootstrap();
-    if (!isPurchasesConfigured()) return false;
-    try {
-      const info = await restorePurchasesNative();
-      await refreshEntitlements();
-      return premiumActiveFromCustomerInfo(info);
-    } catch {
-      await refreshEntitlements();
-      return false;
-    }
-  }, [refreshEntitlements]);
 
   const assertPremiumOrPaywall = useCallback(
     (reason: PremiumGateReason): boolean => {
@@ -291,7 +186,7 @@ export function PremiumProvider({ children }: PropsWithChildren) {
       closePaywall,
       refreshEntitlements,
       refreshPremiumStatus: refreshEntitlements,
-      restorePurchases,
+      transact,
       assertPremiumOrPaywall,
     }),
     [
@@ -303,14 +198,14 @@ export function PremiumProvider({ children }: PropsWithChildren) {
       openPaywall,
       closePaywall,
       refreshEntitlements,
-      restorePurchases,
+      transact,
       assertPremiumOrPaywall,
     ],
   );
 
   return (
     <PremiumCtx.Provider value={value}>
-      <RevenueCatIdentityBridge onLogoutReset={onLogoutReset}>{children}</RevenueCatIdentityBridge>
+      {children}
       <ContextualPremiumSheet
         open={sheetOpen}
         reason={paywallReason}
@@ -328,6 +223,7 @@ function triggerFor(reason: PremiumGateReason): SubscriptionTrigger {
   if (reason === "offline_quran_audio") return "offline_audio_requested";
   if (reason === "khutbah_recording") return "khutbah_recording_requested";
   if (reason === "advanced_prayer_reminders") return "advanced_reminders_requested";
+  if (reason === "discovery") return "engaged_user_discovery";
   if (reason === "ramadan_planning") return "premium_planner_requested";
   return "settings_membership";
 }
@@ -335,7 +231,7 @@ function triggerFor(reason: PremiumGateReason): SubscriptionTrigger {
 function triggerCategory(reason: PremiumGateReason): "membership" | "quota" | "feature" | "discovery" {
   if (reason === "compose_ai_quota") return "quota";
   if (reason === "general") return "membership";
-  if (reason === "after_onboarding" || reason === "after_first_generation") return "discovery";
+  if (reason === "after_onboarding" || reason === "after_first_generation" || reason === "discovery") return "discovery";
   return "feature";
 }
 

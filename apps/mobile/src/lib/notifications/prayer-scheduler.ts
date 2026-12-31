@@ -266,6 +266,8 @@ async function rebuildReminders(input: RescheduleInput): Promise<void> {
 
     for (const slot of SALAH) {
       if (!input.reminder.prayers[slot.key]) continue;
+      // On Friday the Jumu'ah reminder comes at this same minute, so one arrives and not two.
+      if (input.reminder.jumuah && isFriday && slot.key === "dhuhr") continue;
       const base = prayerInstant(day, slot.name);
       if (base == null) continue;
       const fireMs = base - lead * 60_000;

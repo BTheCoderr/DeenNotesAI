@@ -92,7 +92,7 @@ describe("prayer reminders", () => {
   it("covers a whole week", async () => {
     vi.setSystemTime(new Date("2027-01-12T12:00:00-08:00"));
     await rebuild("2027-01-12");
-    expect(scheduled()).toHaveLength(34);
+    expect(scheduled()).toHaveLength(33);
     expect(days()).toEqual(["12", "13", "14", "15", "16", "17", "18"].map((d) => `2027-01-${d}`));
     expect(phone.rows.length).toBeLessThan(64);
     expect(await remindersSetThrough()).toBe("2027-01-18");
@@ -122,8 +122,8 @@ describe("prayer reminders", () => {
   it("does not double reminders when refreshes overlap", async () => {
     vi.setSystemTime(new Date("2027-01-12T12:00:00-08:00"));
     await Promise.all([rebuild("2027-01-12"), rebuild("2027-01-12"), rebuild("2027-01-12")]);
-    expect(scheduled()).toHaveLength(34);
-    expect(new Set(scheduled()).size).toBe(34);
+    expect(scheduled()).toHaveLength(33);
+    expect(new Set(scheduled()).size).toBe(33);
   });
 
   it("uses the last request when settings change during a refresh", async () => {
@@ -143,14 +143,26 @@ describe("prayer reminders", () => {
     expect(scheduled().filter((s) => s.startsWith("jumuah"))).toEqual(["jumuah:jumuah 2027-01-15T11:55"]);
   });
 
+  it("sends one reminder at midday on Friday, and dhuhr when Jumu'ah is off", async () => {
+    vi.setSystemTime(new Date("2027-01-14T12:00:00-08:00"));
+    await rebuild("2027-01-14");
+    expect(scheduled().filter((s) => s.endsWith("2027-01-15T11:55"))).toHaveLength(1);
+    expect(scheduled().filter((s) => s.endsWith("2027-01-16T11:55"))).toHaveLength(1);
+    phone.rows = [];
+    await rebuild("2027-01-14", { reminder: { jumuah: false } });
+    const friday = scheduled().filter((s) => s.endsWith("2027-01-15T11:55"));
+    expect(friday).toHaveLength(1);
+    expect(friday[0]).not.toContain("jumuah");
+  });
+
   it("keeps the old reminders until the new times arrive, and the coming days when offline", async () => {
     vi.setSystemTime(new Date("2027-01-12T12:00:00-08:00"));
     await rebuild("2027-01-12");
     net.fail = true;
     await rebuild("2027-01-12");
-    expect(net.heldAtFetch).toBe(34);
+    expect(net.heldAtFetch).toBe(33);
     expect(days()).toHaveLength(7);
-    expect(new Set(scheduled()).size).toBe(34);
+    expect(new Set(scheduled()).size).toBe(33);
   });
 
   it("drops the coming days when offline after the place, method or choices changed", async () => {

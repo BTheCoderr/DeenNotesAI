@@ -28,3 +28,15 @@ export const APP_STORE_REVIEW_NOTE_CLOUD_AND_IAP =
 /** Account deletion failure — never expose server or SDK strings in Alert bodies. */
 export const COPY_ACCOUNT_DELETE_UNAVAILABLE =
   "Account deletion is temporarily unavailable. Please try again later.";
+
+export const COPY_PLUS_NOT_ACTIVE =
+  "The App Store finished, but Plus is not on yet. Tap Restore in a moment.";
+
+export const COPY_PURCHASE_PENDING =
+  "The App Store is waiting for approval. Plus turns on by itself once it is approved.";
+
+export const COPY_NOTHING_TO_RESTORE =
+  "No active Plus subscription was found for this Apple account.";
+
+export const COPY_ACCOUNT_CHANGED =
+  "Your account changed while the App Store was working. Open this page again to check your plan.";

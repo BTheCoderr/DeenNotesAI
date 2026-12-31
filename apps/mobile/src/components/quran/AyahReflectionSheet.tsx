@@ -1,4 +1,4 @@
-import { restoreDraft } from "@shared/device-library";
+import { restoreDraft, staleDraft } from "@shared/device-library";
 import { AYAH_NOTE_LIMIT, ayahNoteKey, canSaveAyahNote, encodeAyahNote, readAyahNote } from "@shared/ayah-note";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useEffect, useRef, useState } from "react";
@@ -83,6 +83,9 @@ function Editor({
   closeRef: { current: (() => void) | null };
 }) {
   const draftKey = storageKey + ":draft";
+  // Unfinished words written against an earlier version of this thought. Offered, never dropped or merged unasked.
+  const olderKey = draftKey + ":older";
+  const [older, setOlder] = useState("");
   const [draft, setDraft] = useState("");
   const [original, setOriginal] = useState("");
   const [phase, setPhase] = useState<"loading" | "ready" | "failed" | "writing">("loading");
@@ -138,8 +141,8 @@ function Editor({
     mounted.current = true;
     let active = true;
     void writes
-      .then(() => Promise.all([AsyncStorage.getItem(storageKey), AsyncStorage.getItem(draftKey)]))
-      .then(([raw, saved]) => {
+      .then(() => Promise.all([AsyncStorage.getItem(storageKey), AsyncStorage.getItem(draftKey), AsyncStorage.getItem(olderKey)]))
+      .then(([raw, saved, earlier]) => {
         if (!active) return;
         let body: string;
         try {
@@ -157,6 +160,16 @@ function Editor({
           if (saved !== null) setBroken({ key: draftKey, raw: saved });
           setMessage("Draft unreadable. Showing the saved note.");
         }
+        const stale = staleDraft(saved, body);
+        if (stale) {
+          earlier = earlier ? `${earlier}\n\n${stale}` : stale;
+          const keep = earlier;
+          void enqueue(async () => {
+            await AsyncStorage.setItem(olderKey, keep);
+            if ((await AsyncStorage.getItem(draftKey)) === saved) await AsyncStorage.removeItem(draftKey);
+          }).catch(() => {});
+        }
+        setOlder(earlier ?? "");
         setDraft(recovered ?? body);
         setPhase("ready");
       })
@@ -167,7 +180,20 @@ function Editor({
       active = false;
       mounted.current = false;
     };
-  }, [storageKey, draftKey, attempt, pendingDrafts]);
+  }, [storageKey, draftKey, olderKey, attempt, pendingDrafts]);
+
+  function write(text: string) {
+    if (text === original) pendingDrafts.delete(storageKey);
+    else pendingDrafts.set(storageKey, text);
+    void enqueue(() =>
+      text === original ? AsyncStorage.removeItem(draftKey) : AsyncStorage.setItem(draftKey, JSON.stringify({ original, body: text })),
+    ).catch(() => {
+      if (mounted.current) setMessage("The draft did not save. Keep this open until it does.");
+    });
+    setBroken(null);
+    setDraft(text);
+    setMessage("");
+  }
 
   /** Every keystroke is already kept as a draft, so leaving never costs the words. */
   function leave(action: () => void) {
@@ -181,7 +207,13 @@ function Editor({
         if (mounted.current) action();
       })
       .catch(() => {
-        if (mounted.current) setMessage("The draft did not save. Your words are still here, so you can try again.");
+        if (!mounted.current) return;
+        setMessage("The draft did not save. Your words are still here, so you can try again.");
+        // The phone may be full. Nobody should be held on this page because of it.
+        Alert.alert("The draft did not save", "Your phone could not keep these words. You can stay and copy them, or leave without them.", [
+          { text: "Stay", style: "cancel" },
+          { text: "Leave without them", style: "destructive", onPress: action },
+        ]);
       });
   }
 
@@ -200,7 +232,7 @@ function Editor({
     setMessage("");
     try {
       await enqueue(async () => {
-        if (remove) await AsyncStorage.multiRemove([storageKey, draftKey]);
+        if (remove) await AsyncStorage.multiRemove([storageKey, draftKey, olderKey]);
         else {
           await AsyncStorage.setItem(storageKey, encodeAyahNote(draft));
           await AsyncStorage.removeItem(draftKey);
@@ -301,20 +333,7 @@ function Editor({
                 editable={phase === "ready"}
                 maxLength={AYAH_NOTE_LIMIT}
                 value={draft}
-                onChangeText={(text) => {
-                  if (text === original) pendingDrafts.delete(storageKey);
-                  else pendingDrafts.set(storageKey, text);
-                  void enqueue(() =>
-                    text === original
-                      ? AsyncStorage.removeItem(draftKey)
-                      : AsyncStorage.setItem(draftKey, JSON.stringify({ original, body: text })),
-                  ).catch(() => {
-                    if (mounted.current) setMessage("The draft did not save. Keep this open until it does.");
-                  });
-                  setBroken(null);
-                  setDraft(text);
-                  setMessage("");
-                }}
+                onChangeText={write}
               />
               <Text variant="small" accessibilityLiveRegion="polite" style={{ marginTop: 8, marginHorizontal: 2 }}>
                 {draft.length > AYAH_NOTE_LIMIT - 500
@@ -326,6 +345,20 @@ function Editor({
                       : "Stays on this phone, in this account"}
               </Text>
               {message ? <ErrorNote>{message}</ErrorNote> : null}
+              {older ? (
+                <Button
+                  kind="text"
+                  label="Add your earlier unfinished words"
+                  disabled={phase !== "ready"}
+                  onPress={() => {
+                    const joined = draft.trim() ? `${draft}\n\n${older}` : older;
+                    if (joined.length > AYAH_NOTE_LIMIT) return setMessage("Together these are too long for one thought. Shorten this one first.");
+                    write(joined);
+                    setOlder("");
+                    void enqueue(() => AsyncStorage.removeItem(olderKey)).catch(() => {});
+                  }}
+                />
+              ) : null}
               <Button
                 label={failedSave ? "Try again" : "Keep this thought"}
                 disabled={!enabled}

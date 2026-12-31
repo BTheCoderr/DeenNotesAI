@@ -17,6 +17,17 @@ export function restoreDraft(raw: string | null, original: string) {
   return row.body as string;
 }
 
+/** Words in a draft that was started from a different saved version. Empty when there is nothing worth offering. */
+export function staleDraft(raw: string | null, original: string): string {
+  try {
+    const row = JSON.parse(raw ?? "null");
+    const body = typeof row?.body === "string" ? row.body.trim() : "";
+    return row?.original === original || !body || original.includes(body) ? "" : body.slice(0, 6000);
+  } catch {
+    return "";
+  }
+}
+
 export async function remainingRecordings(rows: unknown[], remove: (id: string) => Promise<void>) {
   const results = await Promise.allSettled(rows.map(async row => {
     const id = (row as { id?: unknown } | null)?.id;

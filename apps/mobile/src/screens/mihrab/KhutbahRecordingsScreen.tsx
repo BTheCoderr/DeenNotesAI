@@ -14,9 +14,11 @@ import { ErrorNote } from "../../design-system/Status";
 import { Text } from "../../design-system/Text";
 import { usePremium } from "../../hooks/usePremium";
 import { formatDurationShort } from "../../lib/khutbah-compose";
-import { listKhutbahRecordings, recoverLinkedRecordings } from "../../lib/khutbah-recordings-storage";
+import { filePendingRecordings, sweepTemporaryRecordings } from "../../lib/khutbah-pending";
+import { claimOlderRecordings, findOlderRecordings, listKhutbahRecordings, unclaimedRecordings } from "../../lib/khutbah-recordings-storage";
 import { safeBack } from "../../lib/navigation/safe-back";
 import { dayLabel } from "../../lib/notes/day-label";
+import { showToast } from "../../lib/toast";
 import { useTheme } from "../../theme/ThemeProvider";
 
 /** Khutbah Studio: name it, start recording, or listen back. */
@@ -31,6 +33,7 @@ export function KhutbahRecordingsScreen({ owner }: { owner: string | null }) {
   const [title, setTitle] = useState("");
   const [locked, setLocked] = useState(false);
   const [query, setQuery] = useState("");
+  const [older, setOlder] = useState(false);
 
   const load = useCallback(
     () =>
@@ -48,8 +51,17 @@ export function KhutbahRecordingsScreen({ owner }: { owner: string | null }) {
 
   useFocusEffect(
     useCallback(() => {
-      void load();
-    }, [load]),
+      void (async () => {
+        await load();
+        const filed = await filePendingRecordings(owner).catch(() => 0);
+        if (filed) {
+          await load();
+          showToast(filed === 1 ? "An unfiled recording is in your list now" : `${filed} unfiled recordings are in your list now`);
+        }
+        void sweepTemporaryRecordings().catch(() => {});
+        setOlder((await unclaimedRecordings().catch(() => 0)) > 0);
+      })();
+    }, [load, owner]),
   );
 
   const shown = useMemo(() => (rows ?? []).filter((row) => matchesRecording(row, query)), [rows, query]);
@@ -61,22 +73,50 @@ export function KhutbahRecordingsScreen({ owner }: { owner: string | null }) {
     router.push({ pathname: "/recording/session", params: { ...(name ? { title: name } : {}), ...(locked ? { locked: "1" } : {}) } });
   }
 
-  function recover(account: string) {
+  function claim(count: number, added: number) {
+    const some = count === 1 ? "One recording" : `${count} recordings`;
+    Alert.alert(
+      added ? `${added} added to your list` : "Are these yours?",
+      `${some} on this phone ${count === 1 ? "was" : "were"} made before DeenNotes kept recordings by account, so it cannot tell whose ${count === 1 ? "it is" : "they are"}. Add ${count === 1 ? "it" : "them"} only if nobody else recorded on this phone.`,
+      [
+        { text: "Not now", style: "cancel" },
+        {
+          text: count === 1 ? "Add it" : "Add them",
+          onPress: () =>
+            void claimOlderRecordings(owner)
+              .then(async (moved) => {
+                setOlder(false);
+                await load();
+                showToast(moved === 1 ? "1 recording added" : `${moved} recordings added`);
+              })
+              .catch(() => Alert.alert("That did not finish", "Nothing was changed. Please try again.")),
+        },
+      ],
+    );
+  }
+
+  async function look() {
+    setRecovering(true);
+    try {
+      const { added, unclaimed, elsewhere } = await findOlderRecordings(owner);
+      if (added) await load();
+      if (unclaimed) return claim(unclaimed, added);
+      const others = elsewhere
+        ? owner ? "Some older recordings on this phone belong to another account." : "Some older recordings belong to an account. Sign in to look for them."
+        : undefined;
+      Alert.alert(added ? "Recordings found" : "Nothing older was found for you", [added ? `${added} added to your list.` : "", others ?? ""].filter(Boolean).join(" ") || undefined);
+    } catch {
+      Alert.alert("That did not finish", "Check your connection and try again.");
+    } finally {
+      setRecovering(false);
+    }
+  }
+
+  function recover() {
+    if (!owner) return void look();
     Alert.alert("Look for older recordings?", "This checks online which recordings on this phone belong to your account. The audio never leaves the phone.", [
       { text: "Cancel", style: "cancel" },
-      {
-        text: "Look",
-        onPress: () => {
-          setRecovering(true);
-          void recoverLinkedRecordings(account)
-            .then(async (count) => {
-              await load();
-              Alert.alert(count ? "Recordings found" : "Nothing older was found", count ? `${count} added to your list.` : undefined);
-            })
-            .catch(() => Alert.alert("That did not finish", "Check your connection and try again."))
-            .finally(() => setRecovering(false));
-        },
-      },
+      { text: "Look", onPress: () => void look() },
     ]);
   }
 
@@ -112,8 +152,8 @@ export function KhutbahRecordingsScreen({ owner }: { owner: string | null }) {
         }
         ListEmptyComponent={rows && !failed ? <Text variant="secondary" style={{ paddingVertical: 8 }}>{rows.length ? "Nothing matches. Try another word." : "Nothing recorded yet."}</Text> : undefined}
         ListFooterComponent={
-          owner ? (
-            <Button kind="text" busy={recovering} label={recovering ? "Looking…" : "Look for older recordings"} onPress={() => recover(owner)} style={{ marginTop: 20 }} />
+          owner || older ? (
+            <Button kind="text" busy={recovering} label={recovering ? "Looking…" : "Look for older recordings"} onPress={recover} style={{ marginTop: 20 }} />
           ) : undefined
         }
         renderItem={({ item, index }) => {

@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 
 import { usePrayerToday } from "../../src/api/hooks/usePrayerToday";
 import { useRestMode } from "../../src/components/RestMode";
+import { usePlusDiscovery } from "../../src/hooks/usePlusDiscovery";
 import { useMobileSession } from "../../src/hooks/useMobileSession";
 import { ScreenErrorBoundary } from "../../src/components/ScreenErrorBoundary";
 import { readContinueReading, type ContinueReadingState } from "../../src/lib/quran-continue-reading";
@@ -32,6 +33,8 @@ function TodayScreenInner() {
   const [planner, setPlanner] = useState({ done: 0, total: 0 });
   const [rhythmState, setRhythmState] = useState<RhythmState | null>(null);
   const rest = useRestMode();
+  const [setUp, setSetUp] = useState(false);
+  usePlusDiscovery(setUp);
   const day = rhythmDayKey(new Date(now));
 
   const load = useCallback(async () => {
@@ -63,7 +66,9 @@ function TodayScreenInner() {
   useEffect(() => {
     let alive = true;
     void AsyncStorage.getItem(ONBOARDING_DONE_KEY).then((v) => {
-      if (alive && v !== "1") router.replace("/onboarding");
+      if (!alive) return;
+      if (v !== "1") router.replace("/onboarding");
+      else setSetUp(true);
     });
     return () => {
       alive = false;

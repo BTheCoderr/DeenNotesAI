@@ -39,7 +39,7 @@ import { estimateJuz } from "../../lib/quran/juz-meta";
 import { showToast } from "../../lib/toast";
 import { cacheVerseAudioIfNeeded, prefetchAyahWindow } from "../../lib/quran/audio-cache";
 import type { QuranPreferenceContract } from "../../contracts/quran-preferences";
-import { placeStep } from "../../lib/quran/place-step";
+import { nextLook, placeStep } from "../../lib/quran/place-step";
 import { markTodayRhythm } from "../../lib/today-rhythm-storage";
 import { writeContinueReading } from "../../lib/quran-continue-reading";
 import { readMobileQuranPrefs, writeMobileQuranPrefs } from "../../lib/mobile-quran-prefs";
@@ -106,7 +106,7 @@ export function QuranSurahReader({
   const scrollRef = useRef<FlatList<VerseDto>>(null);
   const retryTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const target = useRef<number | null>(null);
-  const attempts = useRef(0);
+  const looking = useRef({ attempts: 0, looks: 0, from: 0 });
   const settled = useRef(0);
   const offset = useRef(0);
   const frame = useRef<ComponentRef<typeof View>>(null);
@@ -244,9 +244,13 @@ export function QuranSurahReader({
     const index = target.current;
     if (index === null || !scrollRef.current || !frame.current) return;
     /** Row heights are guesses until a row is drawn, so look at where the ayah really is and correct until it holds still. */
+    let answered = false;
     const next = (rowTop: number | null) => {
-      if (target.current !== index) return;
-      const step = placeStep({ rowTop, offset: offset.current, settled: settled.current, attempts: ++attempts.current });
+      if (answered || target.current !== index) return;
+      answered = true;
+      if (retryTimer.current != null) clearTimeout(retryTimer.current);
+      looking.current = nextLook(looking.current, offset.current);
+      const step = placeStep({ rowTop, offset: offset.current, settled: settled.current, attempts: looking.current.attempts });
       settled.current = step.settled;
       if (step.done) { cancelJump(); return; }
       if (step.offset != null) scrollRef.current?.scrollToOffset({ offset: step.offset, animated: false });
@@ -255,6 +259,9 @@ export function QuranSurahReader({
     };
     const row = rows.current.get(index);
     if (!row) { next(null); return; }
+    // A row that leaves the list while it is being measured never answers. Look again rather than stop on the way.
+    if (retryTimer.current != null) clearTimeout(retryTimer.current);
+    retryTimer.current = setTimeout(() => next(null), 400);
     frame.current.measureInWindow((_x, top) => row.measureInWindow((_rx, rowTop, _w, height) => next(height > 0 ? rowTop - top : null)));
   }, [cancelJump]);
   useEffect(() => { positionRef.current = positionTarget; }, [positionTarget]);
@@ -265,7 +272,7 @@ export function QuranSurahReader({
     if (index <= 0) return;
     cancelJump();
     restored.current = true;
-    attempts.current = 0;
+    looking.current = { attempts: 0, looks: 0, from: offset.current };
     settled.current = 0;
     target.current = index;
     positionTarget();
@@ -641,7 +648,7 @@ export function QuranSurahReader({
           if (target.current !== index) return;
           scrollRef.current?.scrollToOffset({ offset: index * (averageItemLength || 260), animated: false });
           if (retryTimer.current == null) {
-            attempts.current = 0;
+            looking.current = { ...looking.current, attempts: 0 };
             settled.current = 0;
             retryTimer.current = setTimeout(positionTarget, 90);
           }

@@ -78,6 +78,8 @@ export function decideSubscriptionPresentation(input: {
     if (input.trigger === "onboarding_complete") return { type: "inline", reason: "optional_intro" };
     if (input.memory.meaningfulSessions < 3) return { type: "none", reason: "too_early" };
     if (input.memory.cooldownUntil && input.nowMs < input.memory.cooldownUntil) return { type: "none", reason: "cooldown" };
+    // Plus is mentioned once to someone who did not ask, and never again.
+    if (input.trigger === "engaged_user_discovery" && input.memory.lastUnsolicitedAt) return { type: "none", reason: "already_mentioned" };
     if (input.memory.lastUnsolicitedAt && input.nowMs - input.memory.lastUnsolicitedAt < 7 * DAY) {
       return { type: "none", reason: "weekly_limit" };
     }
@@ -87,6 +89,10 @@ export function decideSubscriptionPresentation(input: {
   if (input.trigger === "settings_membership") return { type: "full", reason: "explicit_membership" };
   if (input.trigger === "free_ai_quota_exhausted") return { type: "sheet", reason: "quota" };
   return { type: "sheet", reason: "contextual" };
+}
+
+export function recordUnsolicited(memory: PresentationMemory, nowMs: number): PresentationMemory {
+  return { ...memory, lastUnsolicitedAt: nowMs };
 }
 
 export function recordDismissal(memory: PresentationMemory, nowMs: number): PresentationMemory {

@@ -44,6 +44,9 @@ export const recording: Palette = {
   emerald: "#F8F2E4", goldText: "#D6B570", mint: "#14503C", markShade: "#DCCFAF", red: "#F0998B",
 };
 
+/** Plus screen on emerald, for one side of the design test. Same in light and dark. */
+export const plusMihrab: Palette = { ...facing, mint: "#14503C" };
+
 /** Fixed colours that do not change with appearance. */
 export const fixed = {
   launchBg: "#0B4634", launchInk: "#F8F2E4", launchShade: "#DCCFAF", launchGold: "#D6B570",

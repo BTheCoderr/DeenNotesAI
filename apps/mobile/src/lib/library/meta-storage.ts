@@ -22,6 +22,13 @@ export async function readLibraryMeta(owner: string | null): Promise<LibraryMeta
   }
 }
 
+/** A later version of the app arranged this. It is left exactly as it is, because this version cannot read all of it. */
+export class NewerLibraryError extends Error {
+  constructor() {
+    super("This library was arranged in a newer version of DeenNotes");
+  }
+}
+
 let edits: Promise<unknown> = Promise.resolve();
 /** Edits run one after another. Resolves to the state before and after, for Undo. A damaged file is set aside, never written over. */
 export function editLibrary(owner: string | null, change: (meta: LibraryMeta) => LibraryMeta): Promise<{ before: LibraryMeta; after: LibraryMeta }> {
@@ -32,9 +39,12 @@ export function editLibrary(owner: string | null, change: (meta: LibraryMeta) =>
     if (raw) {
       try {
         const parsed: unknown = JSON.parse(raw);
-        if ((parsed as { version?: unknown } | null)?.version !== 1) throw new Error("Unknown library version");
+        const version = (parsed as { version?: unknown } | null)?.version;
+        if (typeof version === "number" && version > 1) throw new NewerLibraryError();
+        if (version !== 1) throw new Error("Unknown library version");
         before = normalizeMeta(parsed);
-      } catch {
+      } catch (error) {
+        if (error instanceof NewerLibraryError) throw error;
         await AsyncStorage.setItem(`${key}:damaged`, raw);
       }
     }

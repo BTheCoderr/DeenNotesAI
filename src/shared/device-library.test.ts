@@ -1,5 +1,5 @@
 import { test, expect } from "vitest";
-import { remainingRecordings, usableDraft, recordingIndex, ownedNoteKeys, restoreDraft } from "./device-library";
+import { remainingRecordings, usableDraft, recordingIndex, ownedNoteKeys, restoreDraft, staleDraft } from "./device-library";
 import { notePrefix } from "./ayah-note";
 
 test("isolates accounts, guest, drafts and shared data", () => {
@@ -31,4 +31,13 @@ test("cleanup attempts every safe id and retains failures", async () => {
   });
   expect(attempted).toEqual(["kb_a_1","kb_b_2","kb_c_3"]);
   expect(left).toEqual(rows.slice(1,4));
+});
+
+test("offers a draft whose saved thought changed, and nothing else", () => {
+  const raw = JSON.stringify({ original: "before", body: "unfinished words" });
+  expect(staleDraft(raw, "changed elsewhere")).toBe("unfinished words");
+  expect(staleDraft(raw, "before")).toBe("");
+  expect(staleDraft(raw, "changed, with unfinished words")).toBe("");
+  expect(staleDraft("{", "x")).toBe("");
+  expect(staleDraft(null, "x")).toBe("");
 });

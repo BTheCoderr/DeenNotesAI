@@ -51,6 +51,7 @@ import {
   writeLastRecitation,
   type LastRecitationPersisted,
 } from "../lib/quran/last-recitation-storage";
+import { resumePositionMs } from "../lib/quran/resume-recitation";
 import { readRecitersSnapshot } from "../lib/reciters-snapshot-storage";
 import { setActivityFlag } from "../lib/purchases/activity-flags";
 
@@ -466,15 +467,7 @@ export function QuranPlaybackProvider({ children }: { children: ReactNode }) {
 
         let resumeMs: number | undefined;
         if (args.resumeFromStorage) {
-          const last = await readLastRecitation();
-          if (
-            last &&
-            last.surahId === args.surahId &&
-            last.ayah === args.ayah &&
-            last.reciterId === reciter
-          ) {
-            resumeMs = last.positionMillis;
-          }
+          resumeMs = resumePositionMs(await readLastRecitation(), { surahId: args.surahId, ayah: args.ayah, reciterId: reciter });
         }
 
         const track = {
@@ -531,7 +524,7 @@ export function QuranPlaybackProvider({ children }: { children: ReactNode }) {
     const args = lastPlayArgsRef.current;
     if (!args) return;
     clearPlaybackError();
-    await playVerse(args);
+    await playVerse({ ...args, resumeFromStorage: true });
   }, [clearPlaybackError, playVerse]);
 
   const pause = useCallback(async () => {

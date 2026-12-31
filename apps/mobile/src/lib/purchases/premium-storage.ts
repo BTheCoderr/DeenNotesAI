@@ -6,29 +6,24 @@ import {
   STORAGE_TRIGGER_PAYWALL_AFTER_ONBOARD,
 } from "../../contracts/premium";
 
-export type PremiumCachePayload = {
-  active: boolean;
-  updatedAtEpochMs: number;
-};
+/** After this long without an answer from the store, what the phone remembers no longer counts. */
+const TRUSTED_MS = 14 * 24 * 60 * 60 * 1000;
 
-export async function readPremiumCache(): Promise<PremiumCachePayload | null> {
+/** Null when nothing is remembered for this account. An earlier version did not say whose it was, so that is not used. */
+export async function readPremiumCache(owner: string | null, nowMs = Date.now()): Promise<boolean | null> {
   try {
-    const raw = await AsyncStorage.getItem(STORAGE_PREMIUM_ENTITLEMENT_CACHE);
-    if (!raw) return null;
-    const o = JSON.parse(raw) as Partial<PremiumCachePayload>;
-    if (typeof o.active !== "boolean" || typeof o.updatedAtEpochMs !== "number") return null;
-    return { active: o.active, updatedAtEpochMs: o.updatedAtEpochMs };
+    const row = JSON.parse((await AsyncStorage.getItem(STORAGE_PREMIUM_ENTITLEMENT_CACHE)) ?? "null");
+    if (typeof row?.active !== "boolean" || typeof row.updatedAtEpochMs !== "number") return null;
+    if (row.owner !== (owner ?? "guest")) return null;
+    const age = nowMs - row.updatedAtEpochMs;
+    return age >= 0 && age < TRUSTED_MS ? row.active : null;
   } catch {
     return null;
   }
 }
 
-export async function writePremiumCache(next: PremiumCachePayload): Promise<void> {
-  await AsyncStorage.setItem(STORAGE_PREMIUM_ENTITLEMENT_CACHE, JSON.stringify(next));
-}
-
-export async function clearPremiumCache(): Promise<void> {
-  await AsyncStorage.removeItem(STORAGE_PREMIUM_ENTITLEMENT_CACHE);
+export async function writePremiumCache(owner: string | null, active: boolean, nowMs = Date.now()): Promise<void> {
+  await AsyncStorage.setItem(STORAGE_PREMIUM_ENTITLEMENT_CACHE, JSON.stringify({ owner: owner ?? "guest", active, updatedAtEpochMs: nowMs }));
 }
 
 export async function readFreeAiGenerationCount(): Promise<number> {

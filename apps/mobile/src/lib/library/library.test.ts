@@ -16,6 +16,7 @@ vi.mock("@react-native-async-storage/async-storage", () => ({
   },
 }));
 vi.mock("../supabase", () => ({ supabase: null }));
+vi.mock("../khutbah-pending", () => ({ movePendingToAccount: vi.fn(async () => {}), readPending: vi.fn(async () => []), removeOwnedPending: vi.fn(async () => {}) }));
 vi.mock("../today-rhythm-storage", () => ({ markTodayRhythm: vi.fn() }));
 vi.mock("../khutbah-recordings-storage", () => ({ listKhutbahRecordings: vi.fn(async () => []), removeOwnedRecordings: vi.fn() }));
 
