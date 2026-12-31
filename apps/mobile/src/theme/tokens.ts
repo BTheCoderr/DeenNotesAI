@@ -54,6 +54,8 @@ export const fixed = {
 } as const;
 
 export const space = { hair: 2, xs: 4, sm: 8, md: 12, lg: 16, xl: 20, gutter: 24, gutterCompact: 18, section: 30 } as const;
+/** Widest a page's content gets. Beyond it, an iPad adds margin on both sides instead of stretching. */
+export const columnWidth = 680;
 /** Screens at or below this width use the compact gutter, title and timer. */
 export const compactWidth = 380;
 

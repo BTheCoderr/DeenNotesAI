@@ -8,7 +8,7 @@
 import "server-only";
 
 import { createServerClient } from "@quranjs/api/server";
-import type { ServerClientConfig } from "@quranjs/api";
+import { Language, type ServerClientConfig } from "@quranjs/api";
 
 import {
   parseDefaultTranslationIds,
@@ -47,6 +47,8 @@ function buildServerSdkConfig(): ServerClientConfig {
     clientId,
     clientSecret,
     defaults: {
+      // The library asks for Arabic names unless told otherwise.
+      language: Language.ENGLISH,
       translationIds: parseDefaultTranslationIds(),
     },
     ...(hasServiceOverride

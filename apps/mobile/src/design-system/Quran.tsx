@@ -52,7 +52,7 @@ export const AyahBlock = memo(function AyahBlock(props: AyahBlockProps) {
     onAction,
     onOpenNote,
   } = props;
-  const { c, k, gutter, still } = useTheme();
+  const { c, k, rowGutter: gutter, still } = useTheme();
   const actions: { id: AyahAction; icon: IconName; label: string }[] = [
     { id: "reflect", icon: "pen", label: "Reflect" },
     { id: "tafsir", icon: "scroll", label: "Tafsir" },

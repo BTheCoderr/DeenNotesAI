@@ -12,14 +12,14 @@ import { safeBack } from "../src/lib/navigation/safe-back";
 import { ayahReference } from "../src/lib/quran/surah-names";
 import { readContinueReading, type ContinueReadingState } from "../src/lib/quran-continue-reading";
 import { useTheme } from "../src/theme/ThemeProvider";
-import { fixed, radius } from "../src/theme/tokens";
+import { columnWidth, fixed, radius, space } from "../src/theme/tokens";
 
 /** Ways to keep something. All but the last work without an account and without AI. */
 export default function NewSheetScreen() {
   const router = useRouter();
   const navigation = useNavigation();
   const insets = useSafeAreaInsets();
-  const { c, gutter } = useTheme();
+  const { c, rowGutter: gutter } = useTheme();
   const { isPremium, isHydrated, purchasesAvailable } = usePremium();
   const recordingLocked = purchasesAvailable && isHydrated && !isPremium;
   const [place, setPlace] = useState<ContinueReadingState | null>(null);
@@ -41,7 +41,7 @@ export default function NewSheetScreen() {
   return (
     <View style={{ flex: 1, justifyContent: "flex-end" }} accessibilityViewIsModal>
       <Pressable style={[StyleSheet.absoluteFill, { backgroundColor: fixed.scrim }]} onPress={close} accessibilityRole="button" accessibilityLabel="Close" />
-      <View style={{ maxHeight: "88%", backgroundColor: c.sheet, borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet, paddingTop: 22 }}>
+      <View style={{ width: "100%", maxWidth: columnWidth + 2 * space.gutter, alignSelf: "center", maxHeight: "88%", backgroundColor: c.sheet, borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet, paddingTop: 22 }}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: gutter, paddingBottom: 6 }}>
           <Text variant="heading" accessibilityRole="header" style={{ flex: 1 }}>
             What would you like to keep?

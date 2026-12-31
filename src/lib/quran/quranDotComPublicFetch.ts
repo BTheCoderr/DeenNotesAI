@@ -7,6 +7,7 @@
  */
 import "server-only";
 
+import { resolveVerseAudioUrl } from "./audio-url";
 import type { ChapterDto, TranslationLine, VerseAudioDto, VerseDto } from "./types";
 import {
   indexUthmaniByVerseKey,
@@ -16,7 +17,6 @@ import {
 import { parseVerseKeyString } from "./verses";
 
 export const QURAN_DOTCOM_API_V4 = "https://api.quran.com/api/v4";
-export const QURAN_DOTCOM_VERSES_CDN_BASE = "https://verses.quran.com/";
 
 export function resolvePublicTranslationIdForHttp(): number {
   const raw = process.env.QURAN_PUBLIC_TRANSLATION_ID?.trim();
@@ -284,7 +284,7 @@ function applyTranslationFallback(
 
 /** List chapters (114) from api.quran.com/v4/chapters → ChapterDto[] */
 export async function fetchChaptersFromQuranDotComHttp(): Promise<ChapterDto[]> {
-  const url = `${QURAN_DOTCOM_API_V4}/chapters`;
+  const url = `${QURAN_DOTCOM_API_V4}/chapters?language=en`;
   const raw = await fetchJson<{ chapters?: DotComChapterRow[] }>(url);
   const rows = raw.chapters ?? [];
   const out: ChapterDto[] = [];
@@ -364,7 +364,7 @@ export async function fetchVersesForChapterFromQuranDotComHttp(
 }
 
 /**
- * Resolve `verse_key` (e.g. 1:1) + recitation id → CDN mp3 URL on verses.quran.com.
+ * Resolve `verse_key` (e.g. 1:1) + recitation id → playable mp3 URL.
  */
 export async function fetchVerseAudioFromQuranDotComHttp(
   verseKey: string,
@@ -388,14 +388,13 @@ export async function fetchVerseAudioFromQuranDotComHttp(
   const rel = row?.url;
   if (!rel) return null;
 
-  const path = rel.replace(/^\/+/, "");
-  const audioUrl = `${QURAN_DOTCOM_VERSES_CDN_BASE}${path}`;
+  const audioUrl = resolveVerseAudioUrl(rel);
 
   return {
     verseKey: trimmed,
     reciterId,
     audioUrl,
-    format: path.toLowerCase().endsWith(".mp3") ? "mp3" : undefined,
+    format: audioUrl.toLowerCase().endsWith(".mp3") ? "mp3" : undefined,
   };
 }
 
