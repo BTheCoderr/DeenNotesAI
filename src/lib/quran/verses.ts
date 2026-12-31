@@ -1,6 +1,6 @@
 import "server-only";
 
-import type { ApiParams, ChapterId, Verse, VerseKey } from "@quranjs/api";
+import type { ApiParams, ChapterId, Verse } from "@quranjs/api";
 
 import { logQuranSdkError, withQuranSdk } from "./client";
 import { parseDefaultTafsirIds, usesOfflineQuranDataset } from "./config";
@@ -9,6 +9,7 @@ import {
   mockVerse,
   mockVersesForChapter,
 } from "./mock/mock-data";
+import { fetchVerseByKeyFromQuranDotComHttp } from "./quranDotComPublicFetch";
 import type { VerseDto } from "./types";
 
 function verseToDto(v: Verse): VerseDto {
@@ -87,7 +88,11 @@ export type QuranVerseFetchOptions = {
 };
 
 function mergeVerseQueryParams(opts?: QuranVerseFetchOptions): ApiParams {
-  const params: ApiParams = {};
+  // These are the library's own names. It accepts any name without complaint and then returns blank text.
+  const params: ApiParams = {
+    fields: { textUthmani: true, textImlaei: true, chapterId: true },
+    translationFields: { resourceName: true, languageName: true },
+  };
   const tafsirFromEnv = parseDefaultTafsirIds();
   const translations = opts?.translationIds?.filter(
     (id) => id !== "" && id !== undefined,
@@ -95,8 +100,8 @@ function mergeVerseQueryParams(opts?: QuranVerseFetchOptions): ApiParams {
   const tafsirs = (opts?.tafsirIds?.length ? opts.tafsirIds : tafsirFromEnv)?.filter(
     (id) => id !== "" && id !== undefined,
   );
-  if (translations?.length) params.translationIds = translations;
-  if (tafsirs?.length) params.tafsirIds = tafsirs;
+  if (translations?.length) params.translations = translations;
+  if (tafsirs?.length) params.tafsirs = tafsirs;
   return params;
 }
 
@@ -137,11 +142,10 @@ export async function fetchVerseByKey(
   }
 
   try {
-    const params = mergeVerseQueryParams(opts);
-    const v = await withQuranSdk((c) =>
-      c.content.v4.verses.byKey(key as VerseKey, params),
-    );
-    return verseToDto(v);
+    return await fetchVerseByKeyFromQuranDotComHttp(chapter, ayah, {
+      translationIds: opts?.translationIds,
+      tafsirIds: opts?.tafsirIds?.length ? opts.tafsirIds : parseDefaultTafsirIds(),
+    });
   } catch (e) {
     logQuranSdkError("fetchVerseByKey", e);
     throw e;
