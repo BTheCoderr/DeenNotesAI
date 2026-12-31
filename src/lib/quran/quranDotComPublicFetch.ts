@@ -8,7 +8,7 @@
 import "server-only";
 
 import { resolveVerseAudioUrl } from "./audio-url";
-import type { ChapterDto, TranslationLine, VerseAudioDto, VerseDto } from "./types";
+import type { ChapterDto, TafsirLineDto, TranslationLine, VerseAudioDto, VerseDto } from "./types";
 import {
   indexUthmaniByVerseKey,
   zipChapterTranslationsOrdered,
@@ -361,6 +361,46 @@ export async function fetchVersesForChapterFromQuranDotComHttp(
   }
 
   return verses;
+}
+
+/**
+ * One ayah, with any tafsir asked for. Tafsir has its own address: `/verses/by_key` accepts a tafsir id and
+ * returns none. A passage that cannot be fetched throws, so nobody is told a source has no commentary when it has.
+ */
+export async function fetchVerseByKeyFromQuranDotComHttp(
+  chapterId: number,
+  ayah: number,
+  opts: { translationIds?: (string | number)[]; tafsirIds?: (string | number)[] } = {},
+): Promise<VerseDto> {
+  const key = `${chapterId}:${ayah}`;
+  const params = new URLSearchParams({
+    language: "en",
+    words: "false",
+    fields: "text_uthmani,text_imlaei,text_uthmani_simple,chapter_id",
+    translations: (opts.translationIds?.length ? opts.translationIds : [resolvePublicTranslationIdForHttp()]).join(","),
+    translation_fields: "resource_name,language_name",
+  });
+  const [{ verse }, tafsirs] = await Promise.all([
+    fetchJson<{ verse?: DotComVerseRow }>(`${QURAN_DOTCOM_API_V4}/verses/by_key/${key}?${params.toString()}`),
+    Promise.all((opts.tafsirIds ?? []).slice(0, 5).map((id) => fetchTafsirForAyah(id, key))),
+  ]);
+  if (!verse || verse.verse_key !== key) throw new Error("quran_dotcom_verse_empty");
+  const dto = verseDtoFromDotComRow(verse, chapterId);
+  if (!dto.textUthmani) throw new Error("quran_dotcom_verse_empty");
+  const found = tafsirs.filter((row): row is TafsirLineDto => row !== null);
+  return found.length ? { ...dto, tafsirs: found } : dto;
+}
+
+async function fetchTafsirForAyah(id: string | number, key: string): Promise<TafsirLineDto | null> {
+  const { tafsir } = await fetchJson<{ tafsir?: { resource_id?: number; resource_name?: string; text?: string | null; verses?: Record<string, unknown> } }>(
+    `${QURAN_DOTCOM_API_V4}/tafsirs/${encodeURIComponent(String(id))}/by_ayah/${key}`,
+  );
+  if (!tafsir || tafsir.resource_id !== Number(id)) throw new Error("quran_dotcom_tafsir_unexpected");
+  const text = tafsir.text?.trim();
+  if (!text) return null;
+  // One passage can cover a few ayahs. Never show one that does not name this ayah.
+  if (tafsir.verses && !(key in tafsir.verses)) throw new Error("quran_dotcom_tafsir_unexpected");
+  return { text, resourceId: tafsir.resource_id, resourceName: tafsir.resource_name };
 }
 
 /**
