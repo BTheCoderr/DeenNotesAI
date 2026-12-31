@@ -5,7 +5,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import type { PrayerTodayPayload } from "../../api/types";
 import { AppScreenHeader } from "../../components/navigation/AppScreenHeader";
-import { QIBLA_ROUTE, SETTINGS_PROFILE_ROUTE } from "../../contracts/nav";
+import { QIBLA_ROUTE, RAMADAN_ROUTE, SETTINGS_PROFILE_ROUTE } from "../../contracts/nav";
 import { AyahReflectionSheet } from "../../components/quran/AyahReflectionSheet";
 import { Button } from "../../design-system/Button";
 import { Mark } from "../../design-system/Mark";
@@ -304,9 +304,9 @@ export function TodayTabScreen({ prayer, prayerLoading, noLocation, now, reading
       case "salahPlanner":
         return <Row first title={resting ? "Salah plan, paused" : "Salah planner"} onPress={() => router.push("/salah-planner")} />;
       case "ramadan":
-        return <Row first title="Ramadan" sub="Countdown and saved intentions" onPress={() => router.push("/ramadan-prep")} />;
+        return <Row first title="Ramadan" sub="Countdown and saved intentions" onPress={() => router.push(RAMADAN_ROUTE)} />;
       case "intentions":
-        if (!intentions.length) return <Row first title="Add a personal intention" sub="Optional, and kept on this phone" onPress={() => router.push("/ramadan-prep")} />;
+        if (!intentions.length) return <Row first title="Add a personal intention" sub="Optional, and kept on this phone" onPress={() => router.push(RAMADAN_ROUTE)} />;
         return (
           <Section title="Intentions" top={0}>
             {intentions.slice(0, 3).map((item) => (
