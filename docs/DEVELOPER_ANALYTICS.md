@@ -30,3 +30,17 @@ Error reports are separate from counts. They no longer carry page names, address
 
 ## Event links and event results
 `deep_link_success` and `deep_link_failure` count event links that reached a journey or were not ours. Which event it was is never sent. For how each event did, use App Store Connect, App Analytics, In-App Events, or import its file on this page.
+
+## Where each question can be answered (audited 2026-12-31)
+Production builds send no counts at all: neither `EXPO_PUBLIC_PRODUCT_ANALYTICS` nor a Sentry DSN is set. The "app" column stays empty until both are set and someone says yes in Settings. The other sources need no tracking in the app.
+
+| Question | Where it can be measured now | What the app could add | Limits |
+| --- | --- | --- | --- |
+| Do people see and open an event? | App Store Connect, In-App Events, per event | `deep_link_success`, `deep_link_failure` | The website has no visitor counter |
+| Do people take part? | Nowhere | `journey_viewed`, `journey_started`, `journey_resumed`, `journey_completed`, `reminder_enabled`, `share_completed` | Cannot be split by event, on purpose |
+| Do people finish setup? | Nowhere | `onboarding_started`, `onboarding_step_view` 1 to 6, `onboarding_completed`, `onboarding_skipped` | Setup comes before anyone can say yes, so first installs are missing. `onboarding_skipped` means finished without choosing a place, not left |
+| Do people write a first reflection? | Nowhere | `activated`, once per phone | Marked as counted even before a yes, so later consent does not bring it back |
+| Do people subscribe? | RevenueCat charts. App Store Connect, Sales and Subscriptions | `paywall_viewed`, `subscription_plan_selected`, `purchase_started`, `purchase_completed`, `purchase_cancelled`, `restore_completed` | RevenueCat's Paywall Conversion chart covers only pages RevenueCat draws, so it gets nothing from 1.1 |
+| Do people come back? | App Store Connect, Retention (people who share data with Apple). RevenueCat, Active Customers | `daily_open` with days since the first, 0 to 30 or later | It is not cohort retention |
+| Which features are used? | Nowhere | `collection_created`. Nothing for Quran, prayer, Qibla, recordings and rest mode, on purpose | Those say something about a person's worship |
+| Does the app crash? | App Store Connect and TestFlight crash reports | Sentry, once a DSN is set | |

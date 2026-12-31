@@ -1,28 +1,54 @@
 # DeenNotes 1.1 release readiness
 
-Updated 2026-12-30, for branch `release/1.1-consolidation`. The code is a release candidate. It is not in the App Store, not on TestFlight, and nobody has tried it on an iPhone.
+Updated 2026-12-31. Merged into `main` as `52da90e46a5b2755a877fe38e1dc74ed59bf28dd`, and the website is live with it. No iPhone build has been made from it, and nobody has tried it on an iPhone or iPad.
 
-## Checked on this branch
+## Tested
 
 | Check | Result |
 | --- | --- |
-| Tests | 373 passed. The AI budget test needs PostgreSQL and was also run on its own, and passed |
+| Tests | 374 passed, none skipped, with the AI budget test on a real PostgreSQL |
 | Types and lint, website and app | Passed |
-| Website production build | Passed. All ten event pages open, an unknown one says "not found" |
-| iPhone bundle (`expo export`) | Passed |
-| Expo Doctor | 18 of 18 |
-| iOS project (`expo prebuild`) | Generates, with the widget and Live Activity in one extension. Not compiled |
-| Widget | Drawn with the real `expo-widgets` runtime, all sizes. Not seen on an iPhone |
-| Event links | All ten open from a cold start as a guest, in a browser. A link opened before setup is kept for after it |
+| Website production build, iPhone bundle (`expo export`) | Passed |
+| Expo Doctor | 18 of 18, packages up to date |
+| GitHub checks on the merge | Passed |
+| Live event pages | All ten answer, with the right dates, words, picture and App Store link, and fit a phone. The wording before, during and after was checked by moving the browser's clock. An unknown event is a 404 |
+| Events in the app, in a browser | All ten open from their address as a guest and with a pretend sign-in. After A Gentle Return ended, the reflection was still in Reflections for both. After signing out, the account's reflection was not shown |
 | Large text (2x), dark mode, iPad | Main screens looked at in a browser |
-| Database | All tables have row level security. Nobody but the server can read the AI counters |
+| Widget | Drawn with the real `expo-widgets` runtime. Never compiled |
 
-## Waiting for the owner
+Not tested, because it takes a real iPhone: purchases, restore, `deennotes://` links from other apps, the widget, reminders, recording, VoiceOver and the compass.
 
-1. **Ayahs and pictures.** Done on 2026-12-31. `docs/EVENT_APPROVALS.md` lists them, and a changed ayah loses its approval.
-2. **Merging.** `main` deploys the website by itself. The event pages are not live until then, and the app shares links to them, so merge before the app is released.
-3. **An iPhone build.** Then `docs/DEENNOTES_V1_1_DEVICE_QA.md` on a real iPhone and iPad.
-4. **App Store Connect.** Events 01 and 02 must not go live before a version that opens them. Read the badge, purpose, dates and deep link of all ten and compare them with `src/shared/events.ts`.
+## What stops the release
+
+1. An iPhone build. It is the first one with the widget extension.
+2. `docs/DEENNOTES_V1_1_DEVICE_QA.md` on a real iPhone and iPad, its short list first.
+3. Apple's review, in time for January 11, 2027, when event 01 starts.
+
+## TestFlight build
+
+Production profile, App Store distribution, version 1.1.0. EAS sets the next build number, 30. Universal links and usage counts stay off.
+
+Build 29 had no widget. The new extension, `io.deennotes.app.ExpoWidgetsTarget`, needs its own signing profile, and both it and the app need the app group `group.io.deennotes.app`. So run the first build by hand, without `--non-interactive`, and sign in to Apple when EAS asks.
+
+From `apps/mobile`, on `main`. The first command makes the build, the second sends it to Apple.
+
+```bash
+eas build --platform ios --profile production
+```
+
+```bash
+eas submit --platform ios --profile production --latest
+```
+
+After 1.1 is in the App Store, set `SHOWS_UPCOMING_APP` to `false` in `src/lib/app-download.ts`.
+
+## By hand in App Store Connect
+
+- Events 01 and 02 must not go live before a version that opens them.
+- For all ten events compare the name, dates, badge, purpose and deep link with `src/shared/events.ts`.
+- Confirm the Production and Sandbox Server Notification addresses, version 2.
+- App Privacy: compare the answers with the live privacy page.
+- Version 1.1.0: words and pictures from the App Store package.
 
 ## Settings to check by hand
 
@@ -40,6 +66,30 @@ Updated 2026-12-30, for branch `release/1.1-consolidation`. The code is a releas
 ## Measuring where people come from
 
 Apple does this without code in the app. In App Store Connect, App Analytics, make a campaign link for each place a link is posted, and a custom product page for each audience. Event results are under In-App Events. `/developer/analytics` can read Apple's CSV files in the browser.
+
+## Branches and pull requests, kept until device testing passes
+
+| Branch | Safe to remove? |
+| --- | --- |
+| `claude/project-thread-0d3aob`, `claude/project-thread-3kubhb`, `feat/deennotes-growth-foundation`, `fix/reciters-surah-names-ipad`, `redesign/deennotes-v1.1`, `restore-qibla-salah-planner` | Yes. Every commit is in `main` |
+| `chore/repo-hardening` | Yes. Its 15 commits are not in `main`, but its files are, with small later changes to the checks, the changelog and the README |
+| `feature/ios-widgets-1.1.0` | Yes, once the new widget works on an iPhone. It holds an unfinished widget written another way |
+
+| Pull request | Asks for | Now installed |
+| --- | --- | --- |
+| 3 `@quranjs/api` | 3.10.0 | 3.21.0 |
+| 4 `expo-constants` | 58.0.7 | 58.0.16 |
+| 5 `expo-location` | 57.0.20 | 58.0.24 |
+| 6 `@sentry/react-native` | 8.28.0 | 8.28.1 |
+| 9 `expo-updates` | 58.0.9 | 58.0.25 |
+| 11 `react-native-purchases` | 10.10.2 | 10.16.2 |
+| 12 `react-native-safe-area-context` | 5.10.0 | 5.11.1 |
+| 13 `@tanstack/react-query` | 5.104.0 | 5.109.0 |
+| 10 `@react-navigation/native` | 7.4.1 | Not used any more |
+| 7 `dotenv` | 18.0.4 | 16.6.1. A major change, not needed for 1.1 |
+| 8 `@types/node` | 26.6.3 | 22.20.8. Should match Node 22, which the server uses |
+
+All eleven conflict with `main`, and all are safe to close.
 
 ## Known limits
 

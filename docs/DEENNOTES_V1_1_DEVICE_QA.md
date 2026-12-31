@@ -2,6 +2,21 @@
 
 Needs an iPhone and an iPad with a real build (TestFlight), not Expo Go. Write the build number, phone and iOS version beside each result. Use a Sandbox Apple Account for purchases.
 
+## Do these first
+
+If one of the first six fails, stop and fix it before going on.
+
+1. Update over the App Store version: old notes and recordings are there (section 1).
+2. Buy with a Sandbox account, then restore on a fresh install (section 6).
+3. Switch accounts: nothing from the first one shows (sections 3 and 6).
+4. Record with the phone locked, and through a phone call (section 2).
+5. Open the first two event links with the app closed (section 7).
+6. A prayer reminder arrives on time. On another install, say no to notifications first: the app says how to turn them on (section 5).
+7. The widget on the Home Screen and Lock Screen (section 5).
+8. VoiceOver and the largest text (section 8).
+9. The same pages on an iPad, upright and sideways (section 8).
+10. Everything else.
+
 ## 1. Update from the App Store version
 
 - [ ] Before updating: as a guest, make two notes and one recording. Update over the top. All three are still there and the recording plays.
