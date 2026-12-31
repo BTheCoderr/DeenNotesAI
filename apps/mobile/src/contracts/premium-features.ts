@@ -17,8 +17,6 @@ export type PremiumFeatureFlags = {
   /** Online playback remains available to everyone; offline bundles stay gated elsewhere. */
   canUseBackgroundQuranListening: boolean;
   canUseRamadanPlannerSurfaces: boolean;
-  /** Widgets are not paywalled today; reserved for future tuning. */
-  canUseWidgetPersonalization: boolean;
 };
 
 export function derivePremiumFeatureFlags(input: {
@@ -38,7 +36,6 @@ export function derivePremiumFeatureFlags(input: {
     canUseOfflineQuranAudio: hasPlusEntitlement,
     canUseBackgroundQuranListening: true,
     canUseRamadanPlannerSurfaces: hasPlusEntitlement,
-    canUseWidgetPersonalization: true,
   };
 }
 

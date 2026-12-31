@@ -15,7 +15,6 @@ import { OfflineNotice } from "../src/components/OfflineNotice";
 import { MobileMonitoringBootstrap } from "../src/components/MobileMonitoringBootstrap";
 import { PrayerEngineEffects } from "../src/components/PrayerEngineEffects";
 import { ProductLifecycleAnalytics } from "../src/components/ProductLifecycleAnalytics";
-import { WidgetSnapshotEffects } from "../src/components/WidgetSnapshotEffects";
 import { SessionBootstrap } from "../src/components/SessionBootstrap";
 import { NetworkStatusProvider } from "../src/context/NetworkStatusContext";
 import { PremiumProvider } from "../src/context/PremiumContext";
@@ -68,7 +67,6 @@ function RootLayoutInner() {
         <NotificationBootstrap />
         <MobileMonitoringBootstrap />
         <PrayerEngineEffects />
-        <WidgetSnapshotEffects />
         <SessionBootstrap />
         <StatusBar style={appearance === "dark" ? "light" : "dark"} />
           <View style={{ flex: 1 }}>

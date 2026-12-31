@@ -13,6 +13,7 @@ import {
   subscribePrayerNotificationSchedule,
 } from "../lib/notifications/prayer-schedule-signal";
 import { rescheduleLocalPrayerNotifications } from "../lib/notifications/prayer-scheduler";
+import { refreshPrayerWidget, removeOldWidgetCopy } from "../lib/widget/prayer-widget";
 
 function usePrayerPrefsTick(): number {
   const [v, rerender] = useReducer((x) => x + 1, 0);
@@ -43,6 +44,7 @@ export function PrayerEngineEffects() {
   const qc = useQueryClient();
   const { data, isFetching, isSuccess, dataUpdatedAt, errorUpdatedAt } = usePrayerToday();
   const tick = usePrayerPrefsTick();
+  useEffect(() => void removeOldWidgetCopy().catch(() => {}), []);
 
   useEffect(() => {
     if (isFetching || !(dataUpdatedAt || errorUpdatedAt)) return;
@@ -78,6 +80,8 @@ export function PrayerEngineEffects() {
       if (cancelled) return;
       const prefs = await readMobilePrayerLocationPrefs();
       await prayerDataMarkSynced(prefs);
+      // The widget and the reminders do not wait for each other.
+      void refreshPrayerWidget(data, prefs).catch(() => {});
 
       const rem = await readMobileReminderPrefs();
       const granted = (await getNotificationPermissionStatus()) === "granted";

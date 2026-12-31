@@ -17,7 +17,7 @@ import { usesApple } from "../../src/lib/account/social-sign-in";
 import { copyGuestLibrary, hasGuestLibrary } from "../../src/lib/notes/guest-notes";
 import { stopPrayerLiveActivity } from "../../src/lib/live-activity/runtime";
 import { supabase } from "../../src/lib/supabase";
-import { clearWidgetSnapshot } from "../../src/lib/widget-snapshot";
+import { removeOldWidgetCopy } from "../../src/lib/widget/prayer-widget";
 import { showToast } from "../../src/lib/toast";
 import { SettingsPage } from "../../src/screens/mihrab/SettingsPage";
 
@@ -60,7 +60,6 @@ export default function AccountSettingsScreen() {
     try {
       const { error } = await supabase.auth.signOut();
       queryClient.clear();
-      await clearWidgetSnapshot();
       if (error) Alert.alert("Sign out incomplete", "Please retry before sharing this device.");
     } catch {
       Alert.alert("Check sign out", "Please try signing out again before sharing this device.");
@@ -80,7 +79,7 @@ export default function AccountSettingsScreen() {
       try { if ((await supabase.auth.signOut()).error) incomplete = true; } catch { incomplete = true; }
       try { await clearAllLocalPersistedAppData(owner); } catch { incomplete = true; }
       queryClient.clear();
-      try { await clearWidgetSnapshot(); } catch { incomplete = true; }
+      try { await removeOldWidgetCopy(); } catch { incomplete = true; }
       await stopPrayerLiveActivity().catch(() => {});
       setDeleteOpen(false);
       Alert.alert("Account deleted", [
