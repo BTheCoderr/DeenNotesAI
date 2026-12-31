@@ -22,6 +22,15 @@
         "SHARP_IGNORE_GLOBAL_LIBVIPS": "1"
       }
     },
+    "posthog-testflight": {
+      "extends": "production",
+      "environment": "production",
+      "channel": "posthog-testflight",
+      "env": {
+        "EXPO_PUBLIC_PRODUCT_ANALYTICS": "true",
+        "EXPO_PUBLIC_ANALYTICS_PROVIDER": "posthog"
+      }
+    },
     "production": {
       "channel": "production",
       "autoIncrement": true,

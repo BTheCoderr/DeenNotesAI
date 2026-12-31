@@ -57,7 +57,7 @@ After 1.1 is in the App Store, set `SHOWS_UPCOMING_APP` to `false` in `src/lib/a
 ## Settings to check by hand
 
 - Netlify: `AI_PROVIDER=groq`, `GROQ_MODEL=openai/gpt-oss-20b`, `AI_DAILY_REQUEST_CAP=5`. Without a cap the AI is off, which is the safe side.
-- Usage counts: off, and they stay off. Turning them on takes `EXPO_PUBLIC_PRODUCT_ANALYTICS=true` in the build, the App Store privacy answers, and a Sentry plan whose free limit is enough. People still have to say yes in Settings.
+- Usage counts stay off in the ordinary production profile. The optional `posthog-testflight` profile requires separate consent in Settings. Follow the [device check](DEVELOPER_ANALYTICS.md#testflight-check) before rollout.
 - Universal links: prepared and off. Steps are in `docs/EVENTS.md`.
 
 ## Subscriptions

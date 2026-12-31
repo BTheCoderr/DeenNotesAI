@@ -2,10 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 import { PublicArticleLayout } from "@/components/marketing/PublicArticleLayout";
-import {
-  LEGAL_LAST_UPDATED,
-  publicPageMeta,
-} from "@/lib/site";
+import { publicPageMeta } from "@/lib/site";
 
 export const metadata: Metadata = publicPageMeta(
   "/privacy",
@@ -24,7 +21,7 @@ export default function PrivacyPolicyPage() {
           Privacy policy
         </h1>
         <p className="mt-3 text-sm text-muted">
-          Last updated {LEGAL_LAST_UPDATED}. This summary is written to be clear; have qualified counsel review it for your jurisdiction and product changes.
+          Last updated December 31, 2026. This summary is written to be clear; have qualified counsel review it for your jurisdiction and product changes.
         </p>
       </header>
 
@@ -103,7 +100,13 @@ export default function PrivacyPolicyPage() {
             Analytics
           </h2>
           <p>
-            We may use privacy-conscious analytics to understand performance without building individual advertising profiles. When optional mobile product analytics is available, sharing is off by default and can be changed in Privacy settings. Opted-in counts cover onboarding steps, general app opens, purchase flows, and whether a journey, a collection, a journey reminder, sharing or an event link was used, but never which one. They also count when saving on the phone fails. They omit account identifiers, note content, precise location and religious activity details. Technical network metadata such as IP may be processed by our diagnostics provider (Sentry). Turning sharing off stops future optional reports, not reports already delivered. If we introduce new analytics vendors, we will update this policy and provide appropriate choices.
+            Sharing usage counts is off by default. In supported builds, you can turn it on or off in Settings under Privacy and AI. Turning it off stops future counts. It cannot recall counts that were already sent.
+          </p>
+          <p>
+            With your permission, we count app opens, setup steps, first saves, purchase and restore activity, and saving errors. We also count actions like opening a journey, creating a collection, enabling a reminder, sharing or following an event link. Counts do not include which journey or link you used, your notes, recordings, worship details, location, account ID or device ID.
+          </p>
+          <p>
+            The switch names the service for your build. For PostHog, our server on Netlify receives each count and sends it with a fresh random ID. We do not forward your IP address or request headers to PostHog. Sharing with Sentry in an earlier build does not turn on sharing with PostHog. Netlify and our diagnostics provider Sentry can process network data such as IP addresses when your device contacts them.
           </p>
         </section>
 

@@ -1,7 +1,7 @@
 import type { CustomerInfo } from "react-native-purchases";
 
 import { getPremiumEntitlementId } from "../purchases/expo-extra";
-import { isProductAnalyticsConfigured, sendProductMetric } from "../sentry/mobile";
+import { sendUsageCount } from "./usage-counts";
 import { toProductMetric } from "@shared/product-analytics";
 import { hasAnalyticsConsent } from "./analytics-consent";
 
@@ -49,10 +49,7 @@ type SafeAttr = string | number | boolean;
 
 export function logProductEvent(event: ProductEventName, data?: Record<string, SafeAttr>): void {
   const metric = toProductMetric(event, data);
-  if (!metric || !isProductAnalyticsConfigured()) return;
-  void hasAnalyticsConsent().then((allowed) => {
-    if (allowed) sendProductMetric(metric);
-  }).catch(() => {});
+  if (metric) void sendUsageCount(metric).catch(() => {});
 }
 
 const once = new Set<string>();

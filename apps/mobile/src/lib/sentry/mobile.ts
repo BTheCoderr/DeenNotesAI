@@ -107,9 +107,11 @@ export function captureAppIssue(scope: string, err: unknown, extra?: Record<stri
   });
 }
 
-/** Explicit build flag; no new service, and no uploads by default. */
+/** Diagnostics are independent. Never duplicate counts from a PostHog build. */
 export function isProductAnalyticsConfigured(): boolean {
-  return !__DEV__ && process.env.EXPO_PUBLIC_PRODUCT_ANALYTICS === "true" && Boolean(resolveDsn());
+  const provider = process.env.EXPO_PUBLIC_ANALYTICS_PROVIDER;
+  return !__DEV__ && (!provider || provider === "sentry")
+    && process.env.EXPO_PUBLIC_PRODUCT_ANALYTICS === "true" && Boolean(resolveDsn());
 }
 
 export function sendProductMetric(metric: ProductMetric): void {

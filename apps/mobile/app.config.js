@@ -72,7 +72,7 @@ bridgeExpoPublicFromNextPublic();
 function assertProductionBuildHasStoreClientEnv() {
   if (process.env.EAS_BUILD !== "true") return;
   const profile = (process.env.EAS_BUILD_PROFILE ?? "").trim();
-  if (profile !== "production") return;
+  if (profile !== "production" && profile !== "posthog-testflight") return;
 
   bridgeExpoPublicFromNextPublic();
 
@@ -87,6 +87,12 @@ function assertProductionBuildHasStoreClientEnv() {
   }
   if (!rcKey || !/^appl_[A-Za-z0-9_-]+$/.test(rcKey)) missing.push("EXPO_PUBLIC_REVENUECAT_IOS_API_KEY (RevenueCat Apple public SDK key, appl_…)");
 
+  if (profile === "posthog-testflight") {
+    const origin = process.env.EXPO_PUBLIC_NEXT_ORIGIN?.trim().replace(/\/$/, "");
+    if (origin !== new URL(LEGAL_PRIVACY_URL).origin) missing.push("EXPO_PUBLIC_NEXT_ORIGIN (DeenNotes site)");
+    if (process.env.EXPO_PUBLIC_PRODUCT_ANALYTICS !== "true") missing.push("EXPO_PUBLIC_PRODUCT_ANALYTICS");
+    if (process.env.EXPO_PUBLIC_ANALYTICS_PROVIDER !== "posthog") missing.push("EXPO_PUBLIC_ANALYTICS_PROVIDER");
+  }
   if (missing.length === 0) return;
 
   throw new Error(

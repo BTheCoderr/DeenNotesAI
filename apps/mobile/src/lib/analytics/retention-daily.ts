@@ -2,7 +2,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { civilDayIndex, retentionAge } from "@shared/product-analytics";
 import { logProductEvent } from "./mobile-product-events";
 import { hasAnalyticsConsent, RETENTION_KEY } from "./analytics-consent";
-import { isProductAnalyticsConfigured } from "../sentry/mobile";
+import { isProductAnalyticsConfigured } from "./usage-counts";
 
 let running = false;
 
