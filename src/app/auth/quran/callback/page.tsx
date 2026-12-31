@@ -13,7 +13,7 @@ type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 export const metadata: Metadata = {
   title: "Quran account",
   description:
-    "OAuth callback for connecting DeenNotes AI to Quran Foundation — secure redirect handler.",
+    "OAuth callback for connecting DeenNotes to Quran Foundation — secure redirect handler.",
   robots: { index: false, follow: false },
   alternates: {
     canonical: `${getSiteUrl().replace(/\/$/, "")}/auth/quran/callback`,
@@ -38,7 +38,7 @@ export default async function QuranAuthCallbackPage({
           href="/"
           className="text-xs font-semibold text-goldText hover:underline"
         >
-          DeenNotes AI
+          DeenNotes
         </Link>
       </p>
       <QuranOAuthCallbackClient ok={ok} errorLabel={err} />

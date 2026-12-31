@@ -60,7 +60,7 @@ export function LaunchMark({ height = 190 }: { height?: number }) {
   const curve = Easing.bezier(...ease);
   const width = (height * 480) / 716;
   return (
-    <View style={{ width, height }} accessible accessibilityRole="image" accessibilityLabel="DeenNotes AI">
+    <View style={{ width, height }} accessible accessibilityRole="image" accessibilityLabel="DeenNotes">
       <Animated.View entering={still ? undefined : FadeInDown.duration(duration.launchArch).easing(curve).withInitialValues({ transform: [{ translateY: 60 }], opacity: 0 })}>
         <Svg width={width} height={height} viewBox={full}><Path d={markPaths.arch} fill={fixedGold} /></Svg>
       </Animated.View>

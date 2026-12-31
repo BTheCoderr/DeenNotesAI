@@ -86,7 +86,7 @@ export default function LandingPage() {
             <div className="mt-10 hidden items-center gap-5 border-t border-line pt-8 md:flex">
               <Image
                 src="/app-store-qr.svg"
-                alt="QR code that opens DeenNotes AI in the App Store"
+                alt="QR code that opens DeenNotes in the App Store"
                 width={96}
                 height={96}
                 unoptimized

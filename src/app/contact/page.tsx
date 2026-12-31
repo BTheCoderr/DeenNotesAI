@@ -7,7 +7,7 @@ import { publicPageMeta } from "@/lib/site";
 export const metadata: Metadata = publicPageMeta(
   "/contact",
   "Contact",
-  "Send the DeenNotes AI team a question, a problem or an idea.",
+  "Send the DeenNotes team a question, a problem or an idea.",
 );
 
 export default function ContactPage() {

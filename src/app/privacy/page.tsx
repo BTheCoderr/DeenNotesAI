@@ -10,7 +10,7 @@ import {
 export const metadata: Metadata = publicPageMeta(
   "/privacy",
   "Privacy Policy",
-  "How DeenNotes AI handles your notes, account data, AI features, cookies, and Quran-related integrations.",
+  "How DeenNotes handles your notes, account data, AI features, cookies, and Quran-related integrations.",
 );
 
 export default function PrivacyPolicyPage() {
@@ -34,7 +34,7 @@ export default function PrivacyPolicyPage() {
             Who we are
           </h2>
           <p>
-            DeenNotes AI (&quot;DeenNotes,&quot; &quot;we,&quot; &quot;us&quot;) provides a web and mobile experience for Muslims to capture, organise, and revisit Islamic learning — including notes from khutbahs, lectures, Qur&apos;an reflection, and personal reminders.
+            DeenNotes (&quot;we,&quot; &quot;us&quot;) provides a web and mobile experience for Muslims to capture, organise, and revisit Islamic learning — including notes from khutbahs, lectures, Qur&apos;an reflection, and personal reminders.
           </p>
         </section>
 

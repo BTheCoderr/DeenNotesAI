@@ -39,8 +39,8 @@ export const viewport: Viewport = {
 export const metadata: Metadata = {
   metadataBase: new URL(getSiteUrl()),
   title: {
-    default: "DeenNotes AI",
-    template: "%s · DeenNotes AI",
+    default: "DeenNotes",
+    template: "%s · DeenNotes",
   },
   description:
     SITE_DESCRIPTION,
@@ -48,15 +48,15 @@ export const metadata: Metadata = {
   itunes: { appId: APP_STORE_ID },
   openGraph: {
     type: "website",
-    siteName: "DeenNotes AI",
-    title: "DeenNotes AI",
+    siteName: "DeenNotes",
+    title: "DeenNotes",
     description: SITE_DESCRIPTION,
-    images: [{ url: "/og.png", width: 1200, height: 630, alt: "DeenNotes AI" }],
+    images: [{ url: "/og.png", width: 1200, height: 630, alt: "DeenNotes" }],
   },
   twitter: { card: "summary_large_image", images: ["/og.png"] },
   appleWebApp: {
     capable: true,
-    title: "DeenNotes AI",
+    title: "DeenNotes",
     statusBarStyle: "default",
   },
   formatDetection: {

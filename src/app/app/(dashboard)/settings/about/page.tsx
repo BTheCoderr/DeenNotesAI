@@ -18,7 +18,7 @@ export default function AboutSettingsPage() {
         </Link>
         <h1 className="font-display text-3xl font-medium text-accent">About DeenNotes</h1>
         <p className="text-goldText text-xs font-semibold mt-2">
-          DeenNotes AI
+          DeenNotes
         </p>
       </div>
       <p className="text-sm text-muted leading-relaxed">

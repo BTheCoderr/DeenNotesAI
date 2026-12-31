@@ -46,7 +46,7 @@ export async function generateNoteFromRaw(input: {
     return parseGeneratedNote(parsed, input.rawInput);
   } catch (e) {
     if (e instanceof z.ZodError) {
-      console.error("DeenNotes AI output failed validation");
+      console.error("AI output failed validation");
     }
     throw e;
   }

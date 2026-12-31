@@ -10,7 +10,7 @@ import {
 export const metadata: Metadata = publicPageMeta(
   "/terms",
   "Terms of Service",
-  "Educational reflection only — no fatwas. Responsible use of DeenNotes AI, accounts, acceptable use, AI limitations, warranties, and third-party Quran APIs.",
+  "Educational reflection only — no fatwas. Responsible use of DeenNotes, accounts, acceptable use, AI limitations, warranties, and third-party Quran APIs.",
 );
 
 export default function TermsOfServicePage() {
@@ -34,7 +34,7 @@ export default function TermsOfServicePage() {
             Acceptance
           </h2>
           <p>
-            By accessing DeenNotes AI (the &quot;Service&quot;) on the web or in future companion apps, you agree to these Terms and our{" "}
+            By accessing DeenNotes (the &quot;Service&quot;) on the web or in future companion apps, you agree to these Terms and our{" "}
             <Link href="/privacy" className="font-semibold text-accent hover:underline">
               Privacy Policy
             </Link>

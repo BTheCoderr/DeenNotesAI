@@ -49,18 +49,20 @@ function pad(value: number): string {
   return String(value).padStart(2, "0");
 }
 
-export function RamadanCompanion({
-  today,
-  query,
-}: {
-  today: PrayerTodayPayload | null;
-  query: UseQueryResult<PrayerRamadanResponse>;
-  now?: number;
-}) {
+type Props = { today: PrayerTodayPayload | null; query: UseQueryResult<PrayerRamadanResponse>; now?: number };
+
+/** A new copy for each account, so what one person typed can never be saved for the next. */
+export function RamadanCompanion(props: Props) {
+  const auth = useMobileSession();
+  if (!auth.ready) return null;
+  const owner = auth.session?.user.id ?? null;
+  return <Companion key={owner ?? "guest"} owner={owner} {...props} />;
+}
+
+function Companion({ owner, today, query }: Props & { owner: string | null }) {
   const router = useRouter();
   const { c } = useTheme();
   const rest = useRestMode();
-  const owner = useMobileSession().session?.user.id ?? null;
   const [companion, setCompanion] = useState<RamadanCompanionState>(EMPTY_RAMADAN_COMPANION);
   const [intention, setIntention] = useState("");
   const [dua, setDua] = useState("");

@@ -15,7 +15,6 @@ export function DeenNotesWordmark({ size = "md", className }: Props) {
       )}
     >
       DeenNotes
-      <span className="ml-[0.25em] text-[0.6em] text-goldText">AI</span>
     </span>
   );
 }

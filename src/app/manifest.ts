@@ -7,7 +7,7 @@ import { SITE_DESCRIPTION } from "@/lib/site";
 export default function manifest(): MetadataRoute.Manifest {
   return {
     id: "/",
-    name: "DeenNotes AI",
+    name: "DeenNotes",
     short_name: "DeenNotes",
     description:
       SITE_DESCRIPTION,

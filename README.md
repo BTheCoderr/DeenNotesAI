@@ -1,8 +1,8 @@
-# DeenNotes AI
+# DeenNotes
 
 
 <p>
-  <img src="apps/mobile/assets/icon.png" alt="DeenNotes AI app icon" width="96" />
+  <img src="apps/mobile/assets/icon.png" alt="DeenNotes app icon" width="96" />
 </p>
 
 [![CI](https://github.com/BTheCoderr/DeenNotesAI/actions/workflows/ci.yml/badge.svg)](https://github.com/BTheCoderr/DeenNotesAI/actions/workflows/ci.yml)
@@ -16,7 +16,7 @@
 
 
 <!-- repo-intro:start -->
-**Project snapshot:** DeenNotes AI is a shipped iPhone/iPad app for Islamic reflection, Quran study, prayer planning, journaling, reminders, and AI-assisted note organization. The product is intentionally scoped as a reflection and productivity companion—not a source of fatwas or religious rulings.
+**Project snapshot:** DeenNotes is a shipped iPhone/iPad app for Islamic reflection, Quran study, prayer planning, journaling, reminders, and AI-assisted note organization. The product is intentionally scoped as a reflection and productivity companion—not a source of fatwas or religious rulings.
 
 **Current product:** App Store version **1.0.4** · React Native / Expo mobile app · Next.js web companion/API · Supabase Auth/Postgres/RLS · RevenueCat subscriptions · pluggable AI providers.
 
@@ -26,7 +26,7 @@
 <!-- portfolio-refresh:start -->
 ## Shipped product
 
-**DeenNotes AI is live on the Apple App Store.**
+**DeenNotes is live on the Apple App Store.**
 
 - **App Store:** https://apps.apple.com/us/app/deennotes-ai/id6767057471
 - **Web companion:** https://deennotesai.netlify.app/
@@ -84,7 +84,7 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the system boundaries and p
 The technical challenge is broader than summarization: DeenNotes combines mobile product UX, faith-sensitive scope, subscriptions, account security, audio/device capabilities, and reliable AI output in one shipped consumer app.
 <!-- portfolio-refresh:end -->
 
-DeenNotes AI is mobile-first: the shipped React Native / Expo app is the primary product, with a Next.js web companion and API supporting the broader experience.
+DeenNotes is mobile-first: the shipped React Native / Expo app is the primary product, with a Next.js web companion and API supporting the broader experience.
 
 ## Public repo safety
 

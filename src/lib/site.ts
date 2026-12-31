@@ -30,7 +30,7 @@ export function publicPageMeta(
   const base = getSiteUrl();
   const path = pathname.startsWith("/") ? pathname : `/${pathname}`;
   const url = `${base}${path}`;
-  const fullTitle = `${titleSegment} · DeenNotes AI`;
+  const fullTitle = `${titleSegment} · DeenNotes`;
   return {
     title: titleSegment,
     description,
@@ -38,10 +38,10 @@ export function publicPageMeta(
     openGraph: {
       type: "website" as const,
       url,
-      siteName: "DeenNotes AI",
+      siteName: "DeenNotes",
       title: fullTitle,
       description,
-      images: [{ url: "/og.png", width: 1200, height: 630, alt: "DeenNotes AI" }],
+      images: [{ url: "/og.png", width: 1200, height: 630, alt: "DeenNotes" }],
     },
     twitter: {
       card: "summary_large_image" as const,

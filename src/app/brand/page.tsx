@@ -5,7 +5,7 @@ import { DeenNotesMark } from "@/components/brand/DeenNotesMark";
 
 export const metadata: Metadata = {
   title: "Brand",
-  description: "DeenNotes AI logo reference.",
+  description: "DeenNotes logo reference.",
   robots: { index: false },
 };
 

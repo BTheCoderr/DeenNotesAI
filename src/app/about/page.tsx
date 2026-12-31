@@ -7,7 +7,7 @@ import { publicPageMeta } from "@/lib/site";
 export const metadata: Metadata = publicPageMeta(
   "/about",
   "About",
-  "DeenNotes AI helps Muslims turn reminders into organised reflection — khutbahs, Qur'an study, lectures, and daily consistency without replacing scholars.",
+  "DeenNotes helps Muslims turn reminders into organised reflection — khutbahs, Qur'an study, lectures, and daily consistency without replacing scholars.",
 );
 
 export default function AboutPage() {
@@ -15,7 +15,7 @@ export default function AboutPage() {
     <PublicArticleLayout>
       <header className="text-center">
         <p className="text-xs font-semibold text-goldText">
-          DeenNotes AI
+          DeenNotes
         </p>
         <h1 className="mt-4 font-display text-[1.65rem] font-medium leading-tight tracking-tight text-accent sm:text-4xl sm:leading-[1.15]">
           Helping Muslims turn reminders into action.
@@ -31,7 +31,7 @@ export default function AboutPage() {
             What we do
           </h2>
           <p className="mt-4">
-            DeenNotes AI helps Muslims organise what they hear and read — khutbahs, lectures, circles, and Qur&apos;an reflection — into notes, reminders, dua prompts, and shareable cards. The focus is <strong className="text-ink">reflection, organisation, and spiritual consistency</strong>, not drowning in scattered screenshots or unfinished drafts.
+            DeenNotes helps Muslims organise what they hear and read — khutbahs, lectures, circles, and Qur&apos;an reflection — into notes, reminders, dua prompts, and shareable cards. The focus is <strong className="text-ink">reflection, organisation, and spiritual consistency</strong>, not drowning in scattered screenshots or unfinished drafts.
           </p>
         </section>
 
