@@ -1,12 +1,14 @@
 # DeenNotes 1.1 release readiness
 
-Updated 2026-12-31. `main` is `52da90e`, and the website is live with it. The final audit added a few fixes on `release/1.1-consolidation`: the name is DeenNotes everywhere, two rows on Today open the right page, and the Ramadan page starts afresh for each account. That branch goes into `main` as a fast-forward, so the commit that was checked is the commit that gets built. No iPhone build has been made, and nobody has tried 1.1 on an iPhone or iPad.
+Updated 2026-12-31. The release candidate is the tip of `release/1.1-consolidation`. It goes into `main` as a fast-forward, so the commit that was checked is the commit that gets built. No iPhone build has been made, and nobody has tried 1.1 on an iPhone or iPad.
+
+The last round finished what was left of the second Reflect version: sorting and removing bookmarks in the Quran tab, a Ramadan countdown to share, sharing a takeaway from a recording, changing the words for one share, and letters on a card that fit a long ayah. It also added a gratitude journal that is open all year, apart from the April journey, and a weekly recap. The recap is made on the phone, and remembers reading only after someone turns that on.
 
 ## Tested
 
 | Check | Result |
 | --- | --- |
-| Tests | 378 passed, none skipped, with the AI budget test on a real PostgreSQL |
+| Tests | 394 passed, none skipped, with the AI budget test on a real PostgreSQL |
 | Types and lint, website and app | Passed |
 | Website production build, iPhone bundle (`expo export`) | Passed |
 | Expo Doctor | 18 of 18, packages up to date |
