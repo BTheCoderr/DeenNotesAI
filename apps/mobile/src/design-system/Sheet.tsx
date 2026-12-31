@@ -6,7 +6,7 @@ import { scheduleOnRN } from "react-native-worklets";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { PageTheme, useTheme } from "../theme/ThemeProvider";
 import { haptic } from "../theme/haptics";
-import { duration, ease, fixed, radius, size } from "../theme/tokens";
+import { columnWidth, duration, ease, fixed, radius, size, space } from "../theme/tokens";
 import { IconButton } from "./Button";
 import { Text } from "./Text";
 
@@ -31,7 +31,7 @@ export function Sheet(props: Props) {
 }
 
 function SheetPanel({ open, title, onClose, canClose, onClosed, children }: Props) {
-  const { c, still, gutter } = useTheme();
+  const { c, still, rowGutter: gutter } = useTheme();
   const { height } = useWindowDimensions();
   const { bottom } = useSafeAreaInsets();
   const [mounted, setMounted] = useState(open);
@@ -85,7 +85,7 @@ function SheetPanel({ open, title, onClose, canClose, onClosed, children }: Prop
         </Animated.View>
         <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} pointerEvents="box-none" style={{ flex: 1, justifyContent: "flex-end" }}>
           <Animated.View accessibilityViewIsModal onLayout={(event) => { panel.set(event.nativeEvent.layout.height); }}
-            style={[{ maxHeight: height - 44, flexShrink: 1, backgroundColor: c.sheet, borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet }, sheet]}>
+            style={[{ width: "100%", maxWidth: columnWidth + 2 * space.gutter, alignSelf: "center", maxHeight: height - 44, flexShrink: 1, backgroundColor: c.sheet, borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet }, sheet]}>
             <GestureDetector gesture={pan}>
               <View style={{ paddingTop: 10, paddingHorizontal: gutter, paddingBottom: 6 }}>
                 <View style={{ width: size.grabberW, height: size.grabberH, borderRadius: 3, backgroundColor: c.line, alignSelf: "center", marginBottom: 10 }} />

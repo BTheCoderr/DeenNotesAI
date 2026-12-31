@@ -43,7 +43,7 @@ export function RecordingRow({
   onPress: () => void;
   first?: boolean;
 }) {
-  const { c, gutter } = useTheme();
+  const { c, rowGutter } = useTheme();
   return (
     <Pressable
       accessibilityRole="button"
@@ -51,8 +51,8 @@ export function RecordingRow({
       onPress={onPress}
       style={({ pressed }) => ({
         paddingVertical: 14,
-        paddingHorizontal: gutter,
-        marginHorizontal: -gutter,
+        paddingHorizontal: rowGutter,
+        marginHorizontal: -rowGutter,
         borderTopWidth: first ? 0 : 1,
         borderTopColor: c.line,
         backgroundColor: pressed ? c.mint : c.bg,
@@ -80,10 +80,10 @@ export function RecordingRow({
 
 /** A note in the Reflect tab. */
 export function NoteRow({ reference, when, body, onPress, first }: { reference: string; when: string; body: string; onPress: () => void; first?: boolean }) {
-  const { c, gutter } = useTheme();
+  const { c, gutter, rowGutter } = useTheme();
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={`${reference}, ${when}. ${body}`} onPress={onPress}
-      style={({ pressed }) => ({ paddingVertical: 14, paddingHorizontal: gutter, borderTopWidth: first ? 0 : 1, borderTopColor: c.line, backgroundColor: pressed ? c.mint : c.bg })}>
+      style={({ pressed }) => ({ paddingVertical: 14, paddingHorizontal: rowGutter, marginHorizontal: gutter - rowGutter, borderTopWidth: first ? 0 : 1, borderTopColor: c.line, backgroundColor: pressed ? c.mint : c.bg })}>
       <View style={{ flexDirection: "row", justifyContent: "space-between", gap: 10 }}>
         <Text variant="rowSub" tone="goldText" style={{ fontWeight: "600", flexShrink: 1 }}>{reference}</Text>
         <Text variant="rowSub">{when}</Text>

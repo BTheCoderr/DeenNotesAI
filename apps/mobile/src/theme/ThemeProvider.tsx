@@ -1,7 +1,8 @@
 import { createContext, useContext, useMemo, type ReactNode } from "react";
 import { useColorScheme, useWindowDimensions } from "react-native";
 import { useReducedMotion } from "react-native-reanimated";
-import { compactWidth, dark, facing, light, readingScale, recording, space, type Palette } from "./tokens";
+import { columnFor } from "./column";
+import { dark, facing, light, readingScale, recording, type Palette } from "./tokens";
 
 export type Appearance = "light" | "dark" | "auto";
 export type ReadingSize = keyof typeof readingScale;
@@ -11,7 +12,9 @@ type ThemeValue = {
   c: Palette;
   isDark: boolean;
   /** Reading text multiplier. */ k: number;
-  gutter: number;
+  /** Page margin. Grows on iPad so the content stays a centred column. */ gutter: number;
+  /** Margin inside a row, sheet or card that already sits in the column. */ rowGutter: number;
+  /** Room for more than one phone-width column, so an iPad. */ wide: boolean;
   compact: boolean;
   /** True when animation must be skipped. */ still: boolean;
   /** Inside a scene, the ordinary theme around it. Sheets use it, since they rise above the scene. */ page?: ThemeValue;
@@ -34,15 +37,13 @@ export function ThemeProvider({ appearance = "light", readingSize = "normal", re
   const { width } = useWindowDimensions();
   const systemStill = useReducedMotion();
   const isDark = appearance === "auto" ? system === "dark" : appearance === "dark";
-  const compact = width <= compactWidth;
   const value = useMemo<ThemeValue>(() => ({
     c: isDark ? dark : light,
     isDark,
     k: readingScale[readingSize],
-    gutter: compact ? space.gutterCompact : space.gutter,
-    compact,
+    ...columnFor(width),
     still: systemStill || reduceMotion,
-  }), [compact, isDark, readingSize, reduceMotion, systemStill]);
+  }), [isDark, readingSize, reduceMotion, systemStill, width]);
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 }
 
@@ -50,6 +51,13 @@ export function ThemeProvider({ appearance = "light", readingSize = "normal", re
 export function SceneTheme({ scene, children }: { scene: Scene | null; children: ReactNode }) {
   const parent = useTheme();
   const value = useMemo(() => (scene ? { ...parent, c: scenes[scene], isDark: true, page: parent.page ?? parent } : parent), [parent, scene]);
+  return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
+}
+
+/** For a page that is narrower than the window, such as Settings in its iPad sheet. */
+export function WidthTheme({ width, children }: { width: number | null; children: ReactNode }) {
+  const parent = useTheme();
+  const value = useMemo(() => (width ? { ...parent, ...columnFor(width) } : parent), [parent, width]);
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 }
 

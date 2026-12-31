@@ -8,6 +8,7 @@ import {
 } from "./config";
 import { logQuranSdkError, withQuranSdk } from "./client";
 import { mockRecitations, mockVerseAudio } from "./mock/mock-data";
+import { resolveVerseAudioUrl } from "./audio-url";
 import { parseVerseKey } from "./verses";
 import type { RecitationResourceDto, VerseAudioDto } from "./types";
 
@@ -57,14 +58,15 @@ export async function fetchVerseAudioPayload(
       ),
     );
     const first = data.audioFiles?.[0];
-    const audioUrl = first?.audioUrl;
-    if (!audioUrl) return null;
+    // The library's own `audioUrl` breaks addresses that start with "//", so build it from `url`.
+    if (!first?.url) return null;
+    const audioUrl = resolveVerseAudioUrl(first.url);
 
     return {
       verseKey: keyStr,
       reciterId,
       audioUrl,
-      format: first?.format,
+      format: first.format,
     };
   } catch (e) {
     logQuranSdkError("fetchVerseAudioPayload", e);

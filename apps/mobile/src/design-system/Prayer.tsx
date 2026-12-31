@@ -47,7 +47,7 @@ function pointAt(fraction: number): { x: number; y: number } {
 
 /** The day as an arch, Fajr at the lower left and Isha at the lower right. Epoch milliseconds in, nothing computed about prayer itself. */
 export function PrayerArch({ times, now, name, time, period, relative }: { times: number[]; now: number; name: string; time: string; period?: string; relative: string }) {
-  const { c } = useTheme();
+  const { c, wide } = useTheme();
   const { points, progress } = useMemo(() => {
     const first = times[0] ?? 0;
     const span = Math.max(1, (times[times.length - 1] ?? 1) - first);
@@ -56,7 +56,7 @@ export function PrayerArch({ times, now, name, time, period, relative }: { times
   }, [now, times]);
   const here = pointAt(progress);
   return (
-    <View accessible accessibilityRole="summary" accessibilityLabel={`Next prayer, ${name}, ${time} ${period ?? ""}, ${relative}`} style={{ marginTop: 4, marginHorizontal: -4 }}>
+    <View accessible accessibilityRole="summary" accessibilityLabel={`Next prayer, ${name}, ${time} ${period ?? ""}, ${relative}`} style={[{ marginTop: 4 }, wide ? { width: 480, alignSelf: "center" } : { marginHorizontal: -4 }]}>
       <Svg width="100%" style={{ aspectRatio: 360 / 304 }} viewBox="0 0 360 304">
         <Path d={archPath} fill="none" stroke={c.line} strokeWidth={5} />
         {progress > 0 ? <Path d={archPath} fill="none" stroke={c.gold} strokeWidth={5} strokeDasharray={[archLength * progress, archLength]} /> : null}

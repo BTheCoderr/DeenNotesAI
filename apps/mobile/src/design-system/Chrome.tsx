@@ -50,10 +50,10 @@ const tabs: { id: TabId; label: string; icon: IconName; a11y: string }[] = [
 
 /** Same five destinations, order and labels as @shared/navigation. New opens a sheet and never becomes "selected". */
 export function TabBar({ active, onSelect }: { active: Exclude<TabId, "new">; onSelect: (id: TabId) => void }) {
-  const { c, compact } = useTheme();
+  const { c, compact, gutter, rowGutter } = useTheme();
   const { bottom } = useSafeAreaInsets();
   return (
-    <View accessibilityRole="tablist" style={{ flexDirection: "row", justifyContent: "space-between", paddingTop: 8, paddingBottom: Math.max(bottom, 10), paddingHorizontal: compact ? 4 : 12, backgroundColor: c.bg, borderTopWidth: 1, borderTopColor: c.line }}>
+    <View accessibilityRole="tablist" style={{ flexDirection: "row", justifyContent: "space-between", paddingTop: 8, paddingBottom: Math.max(bottom, 10), paddingHorizontal: (compact ? 4 : 12) + gutter - rowGutter, backgroundColor: c.bg, borderTopWidth: 1, borderTopColor: c.line }}>
       {tabs.map((tab) => {
         if (tab.id === "new") return (
           <PressScale key={tab.id} scale={press.create} accessibilityRole="button" accessibilityLabel={tab.a11y} onPress={() => onSelect("new")}
@@ -77,7 +77,7 @@ export function TabBar({ active, onSelect }: { active: Exclude<TabId, "new">; on
 export type ToastData = { id: number; message: string; undo?: () => void };
 /** Leaves after 2.6 seconds, or 6 when it offers Undo. */
 export function Toast({ toast, onDone, bottom }: { toast: ToastData | null; onDone: () => void; bottom: number }) {
-  const { still } = useTheme();
+  const { still, gutter, rowGutter } = useTheme();
   const [shown, setShown] = useState<ToastData | null>(toast);
   const value = useSharedValue(0);
   const done = useRef(onDone);
@@ -95,7 +95,7 @@ export function Toast({ toast, onDone, bottom }: { toast: ToastData | null; onDo
   if (!shown) return null;
   return (
     <Animated.View pointerEvents={toast ? "auto" : "none"} accessibilityLiveRegion="polite" accessibilityElementsHidden={!toast}
-      style={[{ position: "absolute", left: 16, right: 16, bottom, minHeight: 50, borderRadius: radius.toast, backgroundColor: fixed.toastBg, paddingVertical: 6, paddingLeft: 18, paddingRight: 8, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 }, style]}>
+      style={[{ position: "absolute", left: 16 + gutter - rowGutter, right: 16 + gutter - rowGutter, bottom, minHeight: 50, borderRadius: radius.toast, backgroundColor: fixed.toastBg, paddingVertical: 6, paddingLeft: 18, paddingRight: 8, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 }, style]}>
       <Text variant="secondary" style={{ color: fixed.toastInk, flex: 1 }}>{shown.message}</Text>
       {shown.undo ? (
         <Pressable accessibilityRole="button" onPress={() => { shown.undo?.(); done.current(); }} style={{ minHeight: 44, paddingHorizontal: 12, justifyContent: "center" }}>

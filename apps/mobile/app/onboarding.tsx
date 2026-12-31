@@ -259,9 +259,10 @@ export default function OnboardingScreen() {
 function Launch({ onBegin, onAccount }: { onBegin: () => void; onAccount: () => void }) {
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
+  const { gutter } = useTheme();
   const open = (url: string) => void Linking.openURL(url).catch(() => {});
   return (
-    <View style={{ flex: 1, backgroundColor: fixed.launchBg, paddingHorizontal: 28, paddingBottom: Math.max(insets.bottom, 14) + 10, overflow: "hidden" }}>
+    <View style={{ flex: 1, backgroundColor: fixed.launchBg, paddingHorizontal: Math.max(28, gutter), paddingBottom: Math.max(insets.bottom, 14) + 10, overflow: "hidden" }}>
       <StatusBar style="light" />
       <View style={{ position: "absolute", top: -0.06 * height, left: -0.425 * width }}>
         <GhostMark width={width * 1.85} opacity={0.075} />
