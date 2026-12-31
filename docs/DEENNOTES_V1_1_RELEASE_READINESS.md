@@ -1,16 +1,18 @@
 # DeenNotes 1.1 release readiness
 
-Updated 2026-12-31. Merged into `main` as `52da90e46a5b2755a877fe38e1dc74ed59bf28dd`, and the website is live with it. No iPhone build has been made from it, and nobody has tried it on an iPhone or iPad.
+Updated 2026-12-31. `main` is `52da90e`, and the website is live with it. The final audit added a few fixes on `release/1.1-consolidation`: the name is DeenNotes everywhere, two rows on Today open the right page, and the Ramadan page starts afresh for each account. That branch goes into `main` as a fast-forward, so the commit that was checked is the commit that gets built. No iPhone build has been made, and nobody has tried 1.1 on an iPhone or iPad.
 
 ## Tested
 
 | Check | Result |
 | --- | --- |
-| Tests | 374 passed, none skipped, with the AI budget test on a real PostgreSQL |
+| Tests | 378 passed, none skipped, with the AI budget test on a real PostgreSQL |
 | Types and lint, website and app | Passed |
 | Website production build, iPhone bundle (`expo export`) | Passed |
 | Expo Doctor | 18 of 18, packages up to date |
-| GitHub checks on the merge | Passed |
+| GitHub checks | Run on `main` and on every release branch |
+| Build archive (`eas build:inspect --stage archive`) | Every tracked file is in it, and no key, password or local setting |
+| iPhone project made from that archive with production settings | Name DeenNotes, version 1.1.0, `io.deennotes.app`, the three icons, the splash, the widget extension and the app group |
 | Live event pages | All ten answer, with the right dates, words, picture and App Store link, and fit a phone. The wording before, during and after was checked by moving the browser's clock. An unknown event is a 404 |
 | Events in the app, in a browser | All ten open from their address as a guest and with a pretend sign-in. After A Gentle Return ended, the reflection was still in Reflections for both. After signing out, the account's reflection was not shown |
 | Large text (2x), dark mode, iPad | Main screens looked at in a browser |
