@@ -5,6 +5,7 @@ One list feeds the app and the website: `src/shared/events.ts`. It has Apple's e
 Addresses are made from the list: `deennotes://events/<slug>`, `<website>/events/<slug>`, and `https://apps.apple.com/us/app/id6767057471?eventid=<number>`.
 
 ## Before each release
+0. `docs/EVENT_APPROVALS.md` lists every ayah, question and picture, and which ones still need the owner's yes. It is made from the code. Record a yes in `apps/mobile/src/lib/journeys/approvals.ts`.
 1. Compare the dates in the list with App Store Connect. They are planning dates. `badge` and `purpose` are empty until someone reads them there.
 2. Set `publication` to `published` only once Apple shows the event. Until then, and after it ends, the website uses the normal App Store page.
 3. Submit an event only when a version with these pages is in the App Store. Build 29 and everything before it has no event pages.

@@ -630,7 +630,7 @@ export function QuranSurahReader({
             style={{ minWidth: 44, minHeight: 44, alignItems: "center", justifyContent: "center" }}
             onPress={() => setAppearanceOpen(true)}
           >
-            <Text tone="emerald" style={{ fontWeight: "700", fontSize: 21 }}>Aa</Text>
+            <Text tone="emerald" maxFontSizeMultiplier={1.3} style={{ fontWeight: "700", fontSize: 21 }}>Aa</Text>
           </Pressable>
         }
       />
