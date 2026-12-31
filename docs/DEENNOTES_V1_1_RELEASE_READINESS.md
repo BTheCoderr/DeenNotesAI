@@ -19,7 +19,7 @@ Updated 2026-12-30, for branch `release/1.1-consolidation`. The code is a releas
 
 ## Waiting for the owner
 
-1. **Ayahs and pictures.** `docs/EVENT_APPROVALS.md`: ayahs for events 02 to 06 and 08, pictures for 03 to 10.
+1. **Ayahs and pictures.** Done on 2026-12-31. `docs/EVENT_APPROVALS.md` lists them, and a changed ayah loses its approval.
 2. **Merging.** `main` deploys the website by itself. The event pages are not live until then, and the app shares links to them, so merge before the app is released.
 3. **An iPhone build.** Then `docs/DEENNOTES_V1_1_DEVICE_QA.md` on a real iPhone and iPad.
 4. **App Store Connect.** Events 01 and 02 must not go live before a version that opens them. Read the badge, purpose, dates and deep link of all ten and compare them with `src/shared/events.ts`.

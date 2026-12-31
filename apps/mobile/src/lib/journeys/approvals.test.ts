@@ -34,7 +34,9 @@ function manifest(): string {
     "",
     "Made from `content.ts`, `events.ts` and `approvals.ts` by `approvals.test.ts`. Do not edit it by hand: run `npx vitest run approvals -u`.",
     "",
-    `Waiting: ayahs for ${waiting.ayahs} events, pictures for ${waiting.artwork}. Do not put a version in the App Store while anything here needs a yes.`,
+    waiting.ayahs || waiting.artwork
+      ? `Waiting: ayahs for ${waiting.ayahs} events, pictures for ${waiting.artwork}. Do not put a version in the App Store while anything here needs a yes.`
+      : "Nothing is waiting. Every ayah and picture below has the owner's yes.",
     "",
     ...parts.flatMap((part) => [part, ""]),
   ].join("\n");

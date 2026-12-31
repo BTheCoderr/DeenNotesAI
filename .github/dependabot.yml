@@ -1,30 +1,23 @@
 version: 2
-# The app and the website share one lockfile, so they are updated together from the root, in one pull request.
 updates:
   - package-ecosystem: npm
     directory: /
     schedule:
       interval: weekly
       day: monday
-    open-pull-requests-limit: 3
+    open-pull-requests-limit: 5
     labels:
       - dependencies
     commit-message:
       prefix: deps
-    groups:
-      compatible:
-        patterns: ["*"]
-        update-types: [minor, patch]
-    ignore:
-      # Expo decides these versions. Update them with `npx expo install --fix`, never one at a time.
-      - dependency-name: "expo*"
-      - dependency-name: "@expo/*"
-      - dependency-name: "react"
-      - dependency-name: "react-dom"
-      - dependency-name: "react-native"
-      - dependency-name: "react-native-*"
-      - dependency-name: "@react-native*"
-      - dependency-name: "@sentry/react-native"
-      # Follows the Node version in `engines`.
-      - dependency-name: "@types/node"
-        update-types: ["version-update:semver-major"]
+
+  - package-ecosystem: npm
+    directory: /apps/mobile
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    labels:
+      - dependencies
+    commit-message:
+      prefix: deps-mobile

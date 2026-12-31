@@ -2,7 +2,7 @@
 
 Made from `content.ts`, `events.ts` and `approvals.ts` by `approvals.test.ts`. Do not edit it by hand: run `npx vitest run approvals -u`.
 
-Waiting: ayahs for 6 events, pictures for 8. Do not put a version in the App Store while anything here needs a yes.
+Nothing is waiting. Every ayah and picture below has the owner's yes.
 
 ## 01. 7 Days of Quran Reflection
 
@@ -26,7 +26,7 @@ January 11 to 17, 2027. One ayah. One reflection. Seven days.
 
 January 18 to 24, 2027. An easy way back, wherever you left off.
 
-- Ayahs: **Needs your yes**
+- Ayahs: Approved
 - Picture: Approved. `public/events-art/gentle-return.jpg` and `gentle-return-tall.jpg`
 - Said before joining: However long it has been, begin here. Each day has one ayah, one small step and one question. Go at your own pace. Each day waits for you, and there is no streak to keep.
 
@@ -44,8 +44,8 @@ January 18 to 24, 2027. An easy way back, wherever you left off.
 
 January 25 to February 7, 2027. Make a little room before the month arrives.
 
-- Ayahs: **Needs your yes**
-- Picture: **Needs your yes**. `public/events-art/prepare-for-ramadan.jpg` and `prepare-for-ramadan-tall.jpg`
+- Ayahs: Approved
+- Picture: Approved. `public/events-art/prepare-for-ramadan.jpg` and `prepare-for-ramadan-tall.jpg`
 - Said before joining: A few short steps to plan the month your way: your reading, your intentions, your duas and, if you like, your giving. Do them in any order.
 
 | Step | Theme | Ayah | Question |
@@ -61,8 +61,8 @@ January 25 to February 7, 2027. Make a little room before the month arrives.
 
 February 8 to March 8, 2027. Fasting times, intentions and duas through the month.
 
-- Ayahs: **Needs your yes**
-- Picture: **Needs your yes**. `public/events-art/ramadan-companion.jpg` and `ramadan-companion-tall.jpg`
+- Ayahs: Approved
+- Picture: Approved. `public/events-art/ramadan-companion.jpg` and `ramadan-companion-tall.jpg`
 - Said before joining: Your fasting times, your plan and one quiet question a day. If you are not fasting, for any reason, the reflections are for you too.
 
 | Day | Theme | Ayah | Question |
@@ -101,8 +101,8 @@ February 8 to March 8, 2027. Fasting times, intentions and duas through the mont
 
 February 27 to March 8, 2027. A quiet place for the last nights of the month.
 
-- Ayahs: **Needs your yes**
-- Picture: **Needs your yes**. `public/events-art/last-ten-nights.jpg` and `last-ten-nights-tall.jpg`
+- Ayahs: Approved
+- Picture: Approved. `public/events-art/last-ten-nights.jpg` and `last-ten-nights-tall.jpg`
 - Said before joining: Your duas, your saved ayahs and a few lines for each night. No one knows for certain which night is Laylat al-Qadr, so every night has a page. Use them on any night you like.
 
 | Night | Theme | Ayah | Question |
@@ -122,8 +122,8 @@ February 27 to March 8, 2027. A quiet place for the last nights of the month.
 
 March 9 to 22, 2027. Keep something small from the month.
 
-- Ayahs: **Needs your yes**
-- Picture: **Needs your yes**. `public/events-art/after-ramadan.jpg` and `after-ramadan-tall.jpg`
+- Ayahs: Approved
+- Picture: Approved. `public/events-art/after-ramadan.jpg` and `after-ramadan-tall.jpg`
 - Said before joining: Look back at what you wrote, choose one thing to carry forward, and return to an ordinary week without losing all of it.
 
 | Step | Theme | Ayah | Question |
@@ -141,7 +141,7 @@ March 9 to 22, 2027. Keep something small from the month.
 April 1 to 30, 2027. One thing to be thankful for at a time.
 
 - Ayahs: Uses one ayah, already approved for event 01
-- Picture: **Needs your yes**. `public/events-art/30-days-of-gratitude.jpg` and `30-days-of-gratitude-tall.jpg`
+- Picture: Approved. `public/events-art/30-days-of-gratitude.jpg` and `30-days-of-gratitude-tall.jpg`
 - Said before joining: Thirty small prompts. A line or two is enough for any of them. Go at your own pace. Each day waits for you, and there is no streak to keep.
 
 | Day | Theme | Ayah | Question |
@@ -181,8 +181,8 @@ April 1 to 30, 2027. One thing to be thankful for at a time.
 
 May 3 to 9, 2027. Begin a journal of your own.
 
-- Ayahs: **Needs your yes**
-- Picture: **Needs your yes**. `public/events-art/quran-journal.jpg` and `quran-journal-tall.jpg`
+- Ayahs: Approved
+- Picture: Approved. `public/events-art/quran-journal.jpg` and `quran-journal-tall.jpg`
 - Said before joining: Seven short lessons. Each one adds something real to a journal you keep. Go at your own pace. Each day waits for you, and there is no streak to keep.
 
 | Day | Theme | Ayah | Question |
@@ -200,7 +200,7 @@ May 3 to 9, 2027. Begin a journal of your own.
 June 7 to 13, 2027. A week with the opening surah.
 
 - Ayahs: The surah itself, verse by verse
-- Picture: **Needs your yes**. `public/events-art/discover-al-fatihah.jpg` and `discover-al-fatihah-tall.jpg`
+- Picture: Approved. `public/events-art/discover-al-fatihah.jpg` and `discover-al-fatihah-tall.jpg`
 - Said before joining: The opening surah, one verse a day. Read it, hear it, and keep what you want to remember in prayer. Go at your own pace. Each day waits for you, and there is no streak to keep.
 
 | Day | Theme | Ayah | Question |
@@ -218,7 +218,7 @@ June 7 to 13, 2027. A week with the opening surah.
 July 1 to 30, 2027. Thirty small moments to think.
 
 - Ayahs: None used
-- Picture: **Needs your yes**. `public/events-art/month-of-reflection.jpg` and `month-of-reflection-tall.jpg`
+- Picture: Approved. `public/events-art/month-of-reflection.jpg` and `month-of-reflection-tall.jpg`
 - Said before joining: One question a day, with a look back every week. Go at your own pace. Each day waits for you, and there is no streak to keep.
 
 | Day | Theme | Ayah | Question |
