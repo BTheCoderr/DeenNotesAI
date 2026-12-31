@@ -20,6 +20,11 @@ it("rejects fallback sources and malformed responses", () => {
   expect(attributedPassage("live", { key: "94:5" }, "94:5", 8)).toBeNull();
 });
 
+it("leaves out the four tafsirs that never open", () => {
+  const list = [169, 231, 925, 926, 1119].map((id) => ({ id, name: `Tafsir ${id}` }));
+  expect(liveSources("live", list).map((item) => item.id)).toEqual([169]);
+});
+
 it("strips Al-Fatihah footnote markup without changing wording", () => {
   expect(plainQuranText("In the name of Allah, the Entirely Merciful, the Especially Merciful.<sup foot_note=195932>1</sup>"))
     .toBe("In the name of Allah, the Entirely Merciful, the Especially Merciful.");

@@ -1,12 +1,18 @@
 export type TafsirSource = { id: number; name: string; authorName?: string; languageName?: string };
 
+/**
+ * Listed by the Quran service, but it never answers for an ayah from them. Seen on production, 2026-12-30.
+ * Hidden so nobody picks one that cannot open. Take an id out once it answers.
+ */
+const NEVER_ANSWERS: ReadonlySet<number> = new Set([231, 925, 926, 1119]);
+
 export function liveSources(mode: unknown, list: unknown): TafsirSource[] {
   if (mode !== "live" || !Array.isArray(list)) return [];
   const sources: TafsirSource[] = [];
   for (const item of list) {
     if (!item || !Number.isSafeInteger(item.id) || item.id <= 0 ||
         typeof item.name !== "string" || !item.name.trim() || /\bmock\b/i.test(item.name)) continue;
-    if (sources.some(s => s.id === item.id)) continue;
+    if (NEVER_ANSWERS.has(item.id) || sources.some(s => s.id === item.id)) continue;
     sources.push({ id: item.id, name: item.name.trim(),
       authorName: typeof item.authorName === "string" ? item.authorName.trim() : undefined,
       languageName: typeof item.languageName === "string" ? item.languageName.trim() : undefined });

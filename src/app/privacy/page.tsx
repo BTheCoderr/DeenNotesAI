@@ -81,7 +81,7 @@ export default function PrivacyPolicyPage() {
               <strong className="text-ink">Messages you send us:</strong> the name, email and message you enter in our contact form. Our website host, Netlify, stores and delivers them, and we use them to reply.
             </li>
             <li>
-              <strong className="text-ink">AI-generated reflections:</strong> outputs produced when you invoke AI-assisted features — clearly labelled as assists, not rulings — which we process to deliver the feature you requested and to maintain product safety and quality.
+              <strong className="text-ink">AI-generated reflections:</strong> outputs produced when you invoke AI-assisted features — clearly labelled as assists, not rulings — which we process to deliver the feature you requested and to maintain product safety and quality. When you ask for one, the words you chose to send go to Groq, the AI service we use. Nothing is sent to it until you ask.
             </li>
             <li>
               <strong className="text-ink">Technical &amp; diagnostic data:</strong> limited logs and device/browser metadata to operate, secure, and improve reliability (e.g. error reports, approximate region from IP for abuse prevention where applicable).
@@ -103,7 +103,7 @@ export default function PrivacyPolicyPage() {
             Analytics
           </h2>
           <p>
-            We may use privacy-conscious analytics to understand performance without building individual advertising profiles. When optional mobile product analytics is available, sharing is off by default and can be changed in Privacy settings. Opted-in counts cover onboarding steps, general app opens and purchase flows; they omit account identifiers, note content, precise location and religious activity details. Technical network metadata such as IP may be processed by our diagnostics provider (Sentry). Turning sharing off stops future optional reports, not reports already delivered. If we introduce new analytics vendors, we will update this policy and provide appropriate choices.
+            We may use privacy-conscious analytics to understand performance without building individual advertising profiles. When optional mobile product analytics is available, sharing is off by default and can be changed in Privacy settings. Opted-in counts cover onboarding steps, general app opens, purchase flows, and whether a journey, a collection, a journey reminder, sharing or an event link was used, but never which one. They also count when saving on the phone fails. They omit account identifiers, note content, precise location and religious activity details. Technical network metadata such as IP may be processed by our diagnostics provider (Sentry). Turning sharing off stops future optional reports, not reports already delivered. If we introduce new analytics vendors, we will update this policy and provide appropriate choices.
           </p>
         </section>
 
