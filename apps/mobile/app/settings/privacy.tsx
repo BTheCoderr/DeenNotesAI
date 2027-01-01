@@ -7,11 +7,11 @@ import { ErrorNote } from "../../src/design-system/Status";
 import { Text } from "../../src/design-system/Text";
 import { useMobileSession } from "../../src/hooks/useMobileSession";
 import { grantAiReflectionConsent, hasAiReflectionConsent, revokeAiReflectionConsent } from "../../src/lib/ai-consent";
-import { hasAnalyticsConsent, setAnalyticsConsent } from "../../src/lib/analytics/analytics-consent";
+import { hasAnalyticsConsent, setAnalyticsConsent, usesPostHog } from "../../src/lib/analytics/analytics-consent";
 import { maybeLogRetentionDailyOpen } from "../../src/lib/analytics/retention-daily";
 import { LEGAL_PRIVACY_URL } from "../../src/lib/legal-urls";
 import { allNotesAsText } from "../../src/lib/notes/export";
-import { isProductAnalyticsConfigured } from "../../src/lib/sentry/mobile";
+import { isProductAnalyticsConfigured } from "../../src/lib/analytics/usage-counts";
 import { showToast } from "../../src/lib/toast";
 import { SettingsPage } from "../../src/screens/mihrab/SettingsPage";
 
@@ -69,7 +69,9 @@ export default function PrivacySettingsScreen() {
         <Row
           kind="switch"
           title="Share usage counts"
-          sub="Helps us see what works. Never your notes, account, location or worship."
+          sub={usesPostHog
+            ? "Send counts through DeenNotes to PostHog. No notes, account IDs, location or worship details. Switch off anytime."
+            : "Share counts with Sentry. Never your notes, account, location or worship."}
           value={counts}
           disabled={busy}
           onPress={() =>

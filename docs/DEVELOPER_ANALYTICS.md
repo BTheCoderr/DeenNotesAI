@@ -2,7 +2,23 @@
 
 `/developer/analytics` on the website. It is not in the iPhone app and nothing links to it.
 
-## Opening it
+## Mobile reports in PostHog
+
+Open [DeenNotes mobile usage](https://us.posthog.com/project/241663/dashboard/2586699) for count trends. Each report filters on `$app_namespace = io.deennotes.app`. The relay prefixes each approved name with `deennotes_`. The [Voxa dashboard](https://us.posthog.com/project/241663/dashboard/2586691) uses its own app identifier. The original unfiltered project reports can include both apps.
+
+The DeenNotes dashboard counts events only. Each event has a fresh random ID. Do not use unique users, paths, per person conversion, or retention charts for these events. A phone can contribute one daily open per local day after consent. First saves before consent stay private. First run onboarding normally happens before consent. Use RevenueCat for subscription totals.
+
+### TestFlight check
+
+1. Check that the DeenNotes site has `DEENNOTES_POSTHOG_HOST` and `DEENNOTES_POSTHOG_PROJECT_TOKEN` in the production function environment. The token must be the shared project's public ingestion token. Keep the values out of the repository. Check both providers' usage limits before rollout.
+2. After review, publish the privacy page and the `deennotes-count` function together. The function accepts one small JSON body with an approved metric and optional dimension. It drops unknown fields, uses a new ID for each count and disables person profiles and GeoIP. It does not forward phone headers. Netlify enforces a limit of 60 requests per IP each minute.
+3. Use the `posthog-testflight` build profile for the device check. This profile inherits the store configuration and uses a separate update channel. The ordinary production profile is unchanged. Confirm the App Store privacy disclosures before any public release.
+4. On a fresh install, leave **Share usage counts** off. Open and resume the app. Check that the phone sends no count request. Record the UTC time. Turn sharing on in **Settings → Privacy and AI**. Expect a single `deennotes_daily_open` with dimension `0` in PostHog. Confirm the app identifier, allowlisted fields and absence of a phone IP, account, persistent ID, path or content.
+5. Resume twice on the same day. Expect no additional daily open. Turn sharing off and use a journey. Confirm no further count requests. Previously delivered counts remain. Verify the Voxa reports exclude these events. The DeenNotes charts can include consenting testers.
+
+The relay has no durable queue. A successful HTTP response alone does not prove ingestion. Check PostHog Activity. To stop sending, disable the build flag or remove the relay configuration and redeploy the site.
+
+## Opening the developer page
 1. Put your Supabase account id (not your email) in `DEVELOPER_ADMIN_USER_IDS` on the server.
 2. Sign in on the website, then open `/developer/analytics`.
 
@@ -18,7 +34,7 @@ Everyone else, signed in or not, gets the ordinary "not found" page. An empty li
 All keys stay on the server. A source without a key says so. No missing number is shown as zero.
 
 ## What the counts mean
-- They are events, not people. They come only from builds with `EXPO_PUBLIC_PRODUCT_ANALYTICS=true` and a Sentry DSN, and only from people who turned on "Share usage counts". It is off by default.
+- The app column on this page reads Sentry only. It does not fetch PostHog counts. Sentry counts come only from Sentry builds with `EXPO_PUBLIC_PRODUCT_ANALYTICS=true` and a Sentry DSN, and only from people who turned on "Share usage counts". It is off by default.
 - Day 1, 7 and 30 openings are not cohort retention. The app sends no identity, so openings on different days cannot be linked.
 - Setup counts are far too low, because on a first install nobody has said yes yet.
 - App names on the left are the code's names. The brief's `first_value_completed` is the existing `activated`, `paywall_dismissed` is `premium_dismissed`.
@@ -32,7 +48,7 @@ Error reports are separate from counts. They no longer carry page names, address
 `deep_link_success` and `deep_link_failure` count event links that reached a journey or were not ours. Which event it was is never sent. For how each event did, use App Store Connect, App Analytics, In-App Events, or import its file on this page.
 
 ## Where each question can be answered (audited 2026-12-31)
-Production builds send no counts at all: neither `EXPO_PUBLIC_PRODUCT_ANALYTICS` nor a Sentry DSN is set. The "app" column stays empty until both are set and someone says yes in Settings. The other sources need no tracking in the app.
+At this audit, production builds sent no counts. Neither `EXPO_PUBLIC_PRODUCT_ANALYTICS` nor a Sentry DSN is set. The "app" column stays empty until both are set and someone says yes in Settings. The other sources need no tracking in the app.
 
 | Question | Where it can be measured now | What the app could add | Limits |
 | --- | --- | --- | --- |

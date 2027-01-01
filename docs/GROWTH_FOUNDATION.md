@@ -1,5 +1,7 @@
 # DeenNotes growth foundation (proposed v1.1)
 
+For the optional PostHog TestFlight build, use the [current mobile analytics guide](DEVELOPER_ANALYTICS.md). The original proposal below describes Sentry builds.
+
 ## Scope and rollout
 - No new dependency, vendor, subscription, deployment, schema migration, or paid service.
 - Existing Sentry DSN is reused only after setting EXPO_PUBLIC_PRODUCT_ANALYTICS=true in an explicitly approved release build. Default is off, and even enabled builds require user opt-in.
